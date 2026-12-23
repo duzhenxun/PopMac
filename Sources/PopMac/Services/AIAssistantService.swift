@@ -381,7 +381,9 @@ actor AIAssistantService {
             throw NSError(domain: "PopMac.AI", code: -1, userInfo: [NSLocalizedDescriptionKey: "No valid HTTP response"])
         }
 
-        if let remStr = http.value(forHTTPHeaderField: "X-PopMac-Credits-Remaining"),
+        let isMemberHeader = http.value(forHTTPHeaderField: "X-PopMac-Lifetime-Member") == "1"
+        if !isMemberHeader,
+           let remStr = http.value(forHTTPHeaderField: "X-PopMac-Credits-Remaining"),
            let remaining = Int(remStr) {
             DispatchQueue.main.async {
                 NotificationCenter.default.post(

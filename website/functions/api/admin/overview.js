@@ -146,6 +146,7 @@ export async function onRequestPost({ request, env }) {
       const allowedKeys = [
         "app_public_url",
         "free_signup_credits",
+        "member_daily_ai_limit",
         "credits_per_chat",
         "credits_per_batch",
         "lite_price_usd",

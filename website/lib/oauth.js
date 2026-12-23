@@ -166,7 +166,7 @@ export async function completeOAuthLogin({
   }
 
   if (!user) {
-    const defaultBonus = Math.max(0, Math.floor(Number(settings.free_signup_credits || "15") || 0));
+    const defaultBonus = Math.max(0, Math.floor(Number(settings.free_signup_credits ?? "2") || 0));
     const ip = getClientIp(request);
     const ipQuota = await consumeRateLimit(db, `signup_bonus:ip:${ip}`, 1, 24 * 60 * 60 * 1000);
     const bonus = ipQuota.allowed ? defaultBonus : 0;

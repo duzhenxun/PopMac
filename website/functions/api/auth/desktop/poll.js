@@ -1,6 +1,7 @@
 import {
   errorResponse,
   getSettingsMap,
+  isUserLifetimeMember,
   jsonResponse,
 } from "../../../../lib/core.js";
 
@@ -59,6 +60,8 @@ export async function onRequestGet({ request, env }) {
     const friendlyLabel = user?.display_name
       ? (String(rawEmail).endsWith("@wechat.popmac.local") ? `${user.display_name} (微信)` : rawEmail)
       : rawEmail;
+    const isLifetimeMember = user ? await isUserLifetimeMember(env.DB, user) : false;
+    const trialRemaining = isLifetimeMember ? 0 : Math.max(0, Number(user?.credit_balance ?? 0));
 
     return jsonResponse({
       status: "approved",
@@ -67,10 +70,12 @@ export async function onRequestGet({ request, env }) {
         id: user?.id || row.user_id,
         email: friendlyLabel,
         displayName: user?.display_name || friendlyLabel,
+        isLifetimeMember,
+        trialRemaining,
         creditBalance: Number(user?.credit_balance ?? 0),
       },
       creditsPerChat: Number(settings.credits_per_chat || "1"),
-      creditsPerBatch: Number(settings.credits_per_batch || "2"),
+      creditsPerBatch: Number(settings.credits_per_batch || "1"),
       aiModel: settings.ai_upstream_model || "deepseek-chat",
     });
   } catch (err) {

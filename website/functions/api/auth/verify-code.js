@@ -4,6 +4,7 @@ import {
   getClientIp,
   getSettingsMap,
   grantCredits,
+  isUserLifetimeMember,
   jsonResponse,
   makeSessionCookie,
   randomId,
@@ -65,7 +66,7 @@ export async function onRequestPost({ request, env }) {
     if (!user) {
       isNewUser = true;
       const settings = await getSettingsMap(env.DB);
-      const defaultBonus = Math.max(0, Math.floor(Number(settings.free_signup_credits || "15") || 0));
+      const defaultBonus = Math.max(0, Math.floor(Number(settings.free_signup_credits ?? "2") || 0));
       const ip = getClientIp(request);
       const ipQuota = await consumeRateLimit(
         env.DB,
@@ -104,6 +105,8 @@ export async function onRequestPost({ request, env }) {
 
     const token = await signSessionToken(env.DB, env, user);
     const isHttps = request.url.startsWith("https://");
+    const isLifetimeMember = await isUserLifetimeMember(env.DB, user);
+    const trialRemaining = isLifetimeMember ? 0 : Math.max(0, Number(user.credit_balance ?? 0));
 
     return jsonResponse(
       {
@@ -114,6 +117,8 @@ export async function onRequestPost({ request, env }) {
         user: {
           id: user.id,
           email: user.email,
+          isLifetimeMember,
+          trialRemaining,
           creditBalance: Number(user.credit_balance ?? 0),
           createdAt: Number(user.created_at),
         },

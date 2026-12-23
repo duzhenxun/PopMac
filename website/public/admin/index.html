@@ -230,18 +230,14 @@
             <input id="s_ai_upstream_api_key" placeholder="sk-..." />
           </div>
         </div>
-        <div class="grid-3" style="margin-bottom:14px;">
+        <div class="grid-2" style="margin-bottom:14px;">
           <div>
-            <label>新用户注册赠送免费 Credits</label>
-            <input id="s_free_signup_credits" type="number" min="0" />
+            <label>新注册账号免费 AI 试用次数（默认 2 次）</label>
+            <input id="s_free_signup_credits" type="number" min="0" placeholder="2" />
           </div>
           <div>
-            <label>单次对话 / 单项询问扣除 Credits</label>
-            <input id="s_credits_per_chat" type="number" min="1" />
-          </div>
-          <div>
-            <label>批量智能分析（端口/启动项/缓存）扣除 Credits</label>
-            <input id="s_credits_per_batch" type="number" min="1" />
+            <label>终身会员每日 AI 调用上限（默认 100 次，仅后台生效，App 不显示）</label>
+            <input id="s_member_daily_ai_limit" type="number" min="1" placeholder="100" />
           </div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -505,7 +501,7 @@
 
       const fields = [
         "ai_upstream_base_url", "ai_upstream_model", "ai_upstream_api_key",
-        "free_signup_credits", "credits_per_chat", "credits_per_batch",
+        "free_signup_credits", "member_daily_ai_limit",
         "resend_api_key", "resend_from_email",
         "google_client_id", "google_client_secret",
         "wechat_app_id", "wechat_app_secret",
@@ -688,7 +684,7 @@
     }
 
     function saveAISettings() {
-      saveKeys(["ai_upstream_base_url", "ai_upstream_model", "ai_upstream_api_key", "free_signup_credits", "credits_per_chat", "credits_per_batch"]);
+      saveKeys(["ai_upstream_base_url", "ai_upstream_model", "ai_upstream_api_key", "free_signup_credits", "member_daily_ai_limit"]);
     }
     function saveEmailSettings() {
       saveKeys(["resend_api_key", "resend_from_email"]);

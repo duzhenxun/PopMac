@@ -2,6 +2,7 @@ import {
   errorResponse,
   getAuthenticatedUser,
   getSettingsMap,
+  isUserLifetimeMember,
   jsonResponse,
 } from "../../../lib/core.js";
 
@@ -37,8 +38,8 @@ export async function onRequestGet({ request, env }) {
     ]);
 
     const displayLabel = user.display_name || (String(user.email || "").endsWith("@wechat.popmac.local") ? "微信用户" : user.email);
-    const hasPaidOrder = (ordersRes.results || []).some((o) => o.status === "paid");
-    const isLifetimeMember = hasPaidOrder || Number(user.credit_balance ?? 0) > 0;
+    const isLifetimeMember = await isUserLifetimeMember(env.DB, user);
+    const trialRemaining = isLifetimeMember ? 0 : Math.max(0, Number(user.credit_balance ?? 0));
 
     return jsonResponse({
       authenticated: true,
@@ -50,6 +51,7 @@ export async function onRequestGet({ request, env }) {
         hasGoogle: Boolean(user.google_sub),
         hasWeChat: Boolean(user.wechat_openid),
         isLifetimeMember,
+        trialRemaining,
         creditBalance: Number(user.credit_balance ?? 0),
         createdAt: Number(user.created_at),
       },

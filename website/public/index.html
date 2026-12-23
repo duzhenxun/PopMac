@@ -954,11 +954,11 @@
           <div class="price-card">
             <h3 style="font-size:18px;">免费版 · Free</h3>
             <div class="price-val">$0 <span>永久免费</span></div>
-            <div class="price-credits">✦ 六大原生工具全免费</div>
+            <div class="price-credits">✦ 六大原生工具免费 + 注册试用 2 次 AI</div>
             <ul class="price-list">
               <li>✓ 深度垃圾与开发缓存清理</li>
-              <li>✓ 实时性能监控、应用完整卸载</li>
-              <li>✓ 端口进程溯源、启动项签名核验与安全审计</li>
+              <li>✓ 实时性能监控、应用完整卸载、安全审计</li>
+              <li>✓ 注册登录即可免费体验 2 次内置 AI 诊断</li>
             </ul>
             <a class="btn btn-secondary" href="/releases/latest/PopMac-universal.dmg" style="text-align:center;text-decoration:none;">免费下载安装</a>
           </div>
@@ -1383,11 +1383,15 @@
         const shortName = currentUser.displayName
           ? currentUser.displayName.slice(0, 14)
           : currentUser.email.split("@")[0];
-        navText.textContent = currentUser.isLifetimeMember ? `${shortName} · 终身会员` : `${shortName} · 免费版`;
+        navText.textContent = currentUser.isLifetimeMember
+          ? `${shortName} · 终身会员`
+          : `${shortName} · 试用剩 ${currentUser.trialRemaining ?? 0} 次`;
         document.getElementById("accEmailText").textContent = currentUser.displayName && currentUser.email.endsWith("@wechat.popmac.local")
           ? `${currentUser.displayName}（微信登录）`
           : currentUser.email;
-        document.getElementById("accCreditsVal").textContent = currentUser.isLifetimeMember ? "终身会员（AI 已解锁）" : "未开通会员";
+        document.getElementById("accCreditsVal").textContent = currentUser.isLifetimeMember
+          ? "终身会员（AI 已永久解锁）"
+          : `免费试用（剩余 ${currentUser.trialRemaining ?? 0} 次）`;
       } else {
         loginView.style.display = "block";
         accView.style.display = "none";

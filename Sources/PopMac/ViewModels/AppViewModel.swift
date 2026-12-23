@@ -236,7 +236,10 @@ final class AppViewModel: ObservableObject {
         ) { [weak self] note in
             if let remaining = note.userInfo?["remaining"] as? Int {
                 Task { @MainActor in
-                    self?.cloudAccount?.creditBalance = remaining
+                    if self?.cloudAccount?.isLifetimeMember == false {
+                        self?.cloudAccount?.trialRemaining = max(0, remaining)
+                        self?.cloudAccount?.creditBalance = max(0, remaining)
+                    }
                 }
             }
         }
@@ -1641,7 +1644,9 @@ final class AppViewModel: ObservableObject {
             aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
             aiConfig.apiKey = token
 
-            let msg = "已登录 \(account.email) · 剩余 \(account.creditBalance) AI Credits"
+            let msg = account.isLifetimeMember
+                ? "已登录 \(account.email) · 终身会员"
+                : "已登录 \(account.email) · 剩余 \(account.trialRemaining) 次免费试用"
             cloudStatusMessage = msg
             showToast(msg)
             NSApp.activate(ignoringOtherApps: true)
@@ -1701,9 +1706,14 @@ final class AppViewModel: ObservableObject {
             aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
             aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
             aiConfig.apiKey = data.token
-            let msg = data.bonusGranted > 0
-                ? "登录成功！获赠 +\(data.bonusGranted) AI Credits"
-                : "登录成功 · 剩余 \(data.account.creditBalance) AI Credits"
+            let msg: String
+            if data.account.isLifetimeMember {
+                msg = "登录成功 · 终身会员已激活"
+            } else if data.bonusGranted > 0 {
+                msg = "登录成功！获赠 \(data.bonusGranted) 次免费 AI 试用"
+            } else {
+                msg = "登录成功 · 剩余 \(data.account.trialRemaining) 次免费试用"
+            }
             cloudStatusMessage = msg
             showToast(msg)
             return true
@@ -1752,15 +1762,18 @@ final class AppViewModel: ObservableObject {
         isRedeemingCode = false
         switch res {
         case .success(let info):
+            cloudAccount?.isLifetimeMember = true
+            cloudAccount?.trialRemaining = 0
             cloudAccount?.creditBalance = info.balanceAfter
             cloudStatusMessage = info.message
             logStore.append(
                 module: "Cloud AI",
                 action: "Redeem Code",
-                target: "\(code) (+\(info.creditsGranted) Credits)",
+                target: "\(code) (Lifetime Member Unlocked)",
                 succeeded: true
             )
             showToast(info.message)
+            Task { await refreshCloudAccount() }
             return true
         case .failure(let err):
             cloudStatusMessage = err.localizedDescription

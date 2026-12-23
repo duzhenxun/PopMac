@@ -1,8 +1,11 @@
 import {
   consumeRateLimit,
+  deductCredits,
   errorResponse,
   getAuthenticatedUser,
   getSettingsMap,
+  grantCredits,
+  isUserLifetimeMember,
   randomId,
 } from "../../../../lib/core.js";
 
@@ -35,42 +38,53 @@ export async function onRequestPost({ request, env }) {
       return errorResponse("Invalid OpenAI chat completions payload (messages required).", 400);
     }
 
-    // Determine action type & verify Lifetime Membership
+    // Determine action type & check Lifetime Membership vs 2-time Free Trial
     const rawAction = (request.headers.get("x-popmac-action") || "chat").toLowerCase();
     const isBatch = rawAction.includes("batch") || Number(body.max_tokens || 0) >= 3000;
     const action = isBatch ? "batch" : rawAction === "quick_ask" ? "quick_ask" : "chat";
 
-    const paidOrder = await env.DB.prepare(
-      "SELECT id FROM orders WHERE user_id = ? AND status = 'paid' LIMIT 1"
-    )
-      .bind(user.id)
-      .first();
-    const isLifetimeMember = Boolean(paidOrder) || Number(user.credit_balance ?? 0) > 0;
+    const isLifetimeMember = await isUserLifetimeMember(env.DB, user);
     const origin = (settings.app_public_url || env.APP_URL || "https://popmac.app").replace(/\/+$/, "");
-
-    if (!isLifetimeMember) {
-      return errorResponse(
-        `AI 智能功能仅限 PopMac 终身会员使用（$${settings.pro_price_usd || "1.99"} 一次性买断永久解锁），请前往官网开通或使用兑换码激活。`,
-        402,
-        {
-          code: "membership_required",
-          isLifetimeMember: false,
-          creditBalance: 0,
-          pricingUrl: `${origin}/#pricing`,
-        }
-      );
-    }
-
-    // Fair-use anti-abuse rate limit for Lifetime Members (200 calls / 24h)
-    const rl = await consumeRateLimit(env.DB, `ai_daily:${user.id}`, 200, 24 * 60 * 60 * 1000);
-    if (!rl.allowed) {
-      return errorResponse("今日 AI 调用次数已达公平使用上限，请稍后再试。", 429, {
-        code: "rate_limited",
-      });
-    }
-
     const reqId = randomId("ai");
-    const cost = 0;
+    let trialBalanceAfter = Number(user.credit_balance ?? 0);
+    let cost = 0;
+
+    if (isLifetimeMember) {
+      // Lifetime member daily cap configurable in /admin (default 100/day, hidden in App UI)
+      const dailyLimit = Math.max(1, Math.floor(Number(settings.member_daily_ai_limit || "100") || 100));
+      const dayKey = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      const rl = await consumeRateLimit(env.DB, `ai_day:${user.id}:${dayKey}`, dailyLimit, 26 * 60 * 60 * 1000);
+      if (!rl.allowed) {
+        return errorResponse("今日 AI 使用已达公平使用上限，请明天再试。", 429, {
+          code: "rate_limited",
+        });
+      }
+    } else {
+      // Free registered user: consume 1 free trial per AI call (default 2 trials total)
+      cost = 1;
+      const deduction = await deductCredits(env.DB, {
+        userId: user.id,
+        amount: 1,
+        kind: "ai_trial",
+        refId: reqId,
+        note: `PopMac AI 免费试用 (${action})`,
+      });
+      trialBalanceAfter = deduction.balanceAfter;
+
+      if (!deduction.ok) {
+        return errorResponse(
+          `免费 AI 试用次数已用完，请升级 PopMac 终身会员（$${settings.pro_price_usd || "1.99"} 一次性买断）解锁全部 AI 功能。`,
+          402,
+          {
+            code: "membership_required",
+            isLifetimeMember: false,
+            trialRemaining: 0,
+            creditBalance: 0,
+            pricingUrl: `${origin}/#pricing`,
+          }
+        );
+      }
+    }
 
     const upstreamBase = (settings.ai_upstream_base_url || "https://api.deepseek.com/v1")
       .trim()
@@ -102,6 +116,15 @@ export async function onRequestPost({ request, env }) {
       const latencyMs = Date.now() - startedAt;
 
       if (!upRes.ok) {
+        if (!isLifetimeMember && cost > 0) {
+          await grantCredits(env.DB, {
+            userId: user.id,
+            amount: cost,
+            kind: "ai_refund",
+            refId: reqId,
+            note: `Auto-refund trial: upstream HTTP ${upRes.status}`,
+          });
+        }
         await env.DB.prepare(
           `INSERT INTO ai_usage_logs (id, user_id, action, model, prompt_tokens, completion_tokens, credits_charged, status, error_message, latency_ms, created_at)
            VALUES (?, ?, ?, ?, 0, 0, 0, 'error', ?, ?, ?)`
@@ -132,19 +155,32 @@ export async function onRequestPost({ request, env }) {
         .bind(reqId, user.id, action, upstreamModel, promptTokens, completionTokens, cost, latencyMs, Date.now())
         .run();
 
+      const respHeaders = {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store, private",
+        "X-PopMac-Lifetime-Member": isLifetimeMember ? "1" : "0",
+        "X-PopMac-Model": upstreamModel,
+      };
+      if (!isLifetimeMember) {
+        respHeaders["X-PopMac-Credits-Remaining"] = String(trialBalanceAfter);
+        respHeaders["X-PopMac-Credits-Charged"] = String(cost);
+      }
+
       return new Response(rawText, {
         status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store, private",
-          "X-PopMac-Credits-Remaining": String(Math.max(1, Number(user.credit_balance ?? 999999))),
-          "X-PopMac-Credits-Charged": "0",
-          "X-PopMac-Lifetime-Member": "1",
-          "X-PopMac-Model": upstreamModel,
-        },
+        headers: respHeaders,
       });
     } catch (upErr) {
       const latencyMs = Date.now() - startedAt;
+      if (!isLifetimeMember && cost > 0) {
+        await grantCredits(env.DB, {
+          userId: user.id,
+          amount: cost,
+          kind: "ai_refund",
+          refId: reqId,
+          note: "Auto-refund trial: upstream network error",
+        });
+      }
       await env.DB.prepare(
         `INSERT INTO ai_usage_logs (id, user_id, action, model, prompt_tokens, completion_tokens, credits_charged, status, error_message, latency_ms, created_at)
          VALUES (?, ?, ?, ?, 0, 0, 0, 'error', ?, ?, ?)`

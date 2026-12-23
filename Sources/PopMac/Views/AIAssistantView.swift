@@ -763,47 +763,67 @@ struct AIConfigFormView: View {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
-                            Image(systemName: "checkmark.seal.fill")
+                            Image(systemName: acc.isLifetimeMember ? "crown.fill" : "checkmark.seal.fill")
                                 .foregroundColor(PulseTheme.primary)
                             Text(acc.email)
                                 .font(.system(size: 13.5, weight: .bold))
                                 .foregroundColor(PulseTheme.textPrimary)
                         }
-                        Text("单次对话 \(acc.creditsPerChat) Credit · 批量分析 \(acc.creditsPerBatch) Credits · 免配 API Key")
-                            .font(.system(size: 11.5))
-                            .foregroundColor(PulseTheme.textSecondary)
+                        Text(
+                            acc.isLifetimeMember
+                                ? "免配 API Key · 全部内置 AI 智能分析已永久解锁"
+                                : "免费试用账号 · 升级 $1.99 终身会员永久解锁全部 AI 功能"
+                        )
+                        .font(.system(size: 11.5))
+                        .foregroundColor(PulseTheme.textSecondary)
                     }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(acc.creditBalance)")
-                            .font(.system(size: 22, weight: .heavy, design: .rounded))
-                            .foregroundColor(acc.creditBalance > 0 ? PulseTheme.primaryDark : PulseTheme.coral)
-                        Text("AI Credits")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundColor(PulseTheme.textSecondary)
+                    if acc.isLifetimeMember {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("终身会员")
+                                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                                .foregroundColor(PulseTheme.primaryDark)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color.white.opacity(0.85)))
+                            Text("AI 已永久解锁")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(PulseTheme.textSecondary)
+                        }
+                    } else {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(acc.trialRemaining > 0 ? "剩余 \(acc.trialRemaining) 次" : "试用已用完")
+                                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                                .foregroundColor(acc.trialRemaining > 0 ? PulseTheme.primaryDark : PulseTheme.coral)
+                            Text(acc.trialRemaining > 0 ? "AI 免费试用" : "需升级终身会员")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(PulseTheme.textSecondary)
+                        }
                     }
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 12).fill(PulseTheme.primaryTint))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(PulseTheme.primaryBorder.opacity(0.6), lineWidth: 1))
 
-                // In-app Activation / Redeem Code input
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("激活码 / 兑换码充值")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(PulseTheme.textPrimary)
-                    HStack(spacing: 8) {
-                        TextField("POPMAC-XXXX-XXXX-XXXX", text: $redeemCodeInput)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 12.5, design: .monospaced))
-                        PrimaryGreenButton(
-                            title: viewModel.isRedeemingCode ? "..." : "立即兑换",
-                            icon: "ticket.fill",
-                            disabled: viewModel.isRedeemingCode || redeemCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ) {
-                            Task {
-                                if await viewModel.redeemCloudCode(redeemCodeInput) {
-                                    redeemCodeInput = ""
+                // In-app Activation / Redeem Code input (shown for non-members)
+                if !acc.isLifetimeMember {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("激活码 / 兑换码解锁终身会员")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(PulseTheme.textPrimary)
+                        HStack(spacing: 8) {
+                            TextField("POPMAC-XXXX-XXXX-XXXX", text: $redeemCodeInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12.5, design: .monospaced))
+                            PrimaryGreenButton(
+                                title: viewModel.isRedeemingCode ? "..." : "立即兑换",
+                                icon: "ticket.fill",
+                                disabled: viewModel.isRedeemingCode || redeemCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ) {
+                                Task {
+                                    if await viewModel.redeemCloudCode(redeemCodeInput) {
+                                        redeemCodeInput = ""
+                                    }
                                 }
                             }
                         }
@@ -811,10 +831,12 @@ struct AIConfigFormView: View {
                 }
 
                 HStack(spacing: 10) {
-                    SecondaryOutlineButton(title: "前往官网购买 / 订购", icon: "safari") {
-                        viewModel.openCloudPricingPage()
+                    if !acc.isLifetimeMember {
+                        PrimaryGreenButton(title: "升级终身会员 ($1.99)", icon: "crown.fill") {
+                            viewModel.openCloudPricingPage()
+                        }
                     }
-                    SecondaryOutlineButton(title: "刷新余额", icon: "arrow.clockwise") {
+                    SecondaryOutlineButton(title: "刷新状态", icon: "arrow.clockwise") {
                         Task { await viewModel.refreshCloudAccount() }
                     }
                     Spacer()
@@ -833,10 +855,10 @@ struct AIConfigFormView: View {
                         Image(systemName: "sparkles")
                             .foregroundColor(PulseTheme.primary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("登录 PopMac Cloud AI（免配 Key · 新用户送 15 Credits）")
+                            Text("登录 PopMac Cloud AI（注册免费试用 2 次）")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(PulseTheme.textPrimary)
-                            Text("点击按钮将在浏览器打开 popmac.app 完成授权，授权后客户端自动登录并同步余额。")
+                            Text("点击按钮将在浏览器打开 popmac.app 完成授权，登录即享 2 次免费试用；升级 $1.99 终身会员永久解锁。")
                                 .font(.system(size: 11.5))
                                 .foregroundColor(PulseTheme.textSecondary)
                         }

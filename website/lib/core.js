@@ -8,9 +8,10 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 365; // 365 days
 
 export const DEFAULT_SETTINGS = {
   app_public_url: "https://popmac.app",
-  free_signup_credits: "0",
+  free_signup_credits: "2",
+  member_daily_ai_limit: "100",
   credits_per_chat: "1",
-  credits_per_batch: "2",
+  credits_per_batch: "1",
   lite_price_usd: "1.99",
   lite_credits: "999999",
   starter_price_usd: "1.99",
@@ -383,6 +384,16 @@ export async function deductCredits(db, { userId, amount, kind, refId = null, no
     .run();
 
   return { ok: true, balanceAfter };
+}
+
+export async function isUserLifetimeMember(db, user) {
+  if (!user || !user.id) return false;
+  if (Number(user.credit_balance ?? 0) >= 99999) return true;
+  const [paidOrder, redemption] = await Promise.all([
+    db.prepare("SELECT id FROM orders WHERE user_id = ? AND status = 'paid' LIMIT 1").bind(user.id).first(),
+    db.prepare("SELECT id FROM code_redemptions WHERE user_id = ? LIMIT 1").bind(user.id).first(),
+  ]);
+  return Boolean(paidOrder || redemption);
 }
 
 export function normalizePlanKey(_raw) {

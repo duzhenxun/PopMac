@@ -20,6 +20,8 @@ enum DesktopAuthPollStatus: Sendable {
 
 struct PopMacCloudAccount: Sendable, Equatable {
     let email: String
+    var isLifetimeMember: Bool
+    var trialRemaining: Int
     var creditBalance: Int
     let creditsPerChat: Int
     let creditsPerBatch: Int
@@ -143,11 +145,16 @@ actor PopMacCloudService {
                       let email = userObj["email"] as? String else {
                     return .failure(makeError(500, "Incomplete approved payload"))
                 }
+                let isMember = (userObj["isLifetimeMember"] as? Bool) ?? false
+                let balance = (userObj["creditBalance"] as? Int) ?? 0
+                let trialRem = (userObj["trialRemaining"] as? Int) ?? (isMember ? 0 : balance)
                 let account = PopMacCloudAccount(
                     email: email,
-                    creditBalance: (userObj["creditBalance"] as? Int) ?? 0,
+                    isLifetimeMember: isMember,
+                    trialRemaining: trialRem,
+                    creditBalance: balance,
                     creditsPerChat: (json["creditsPerChat"] as? Int) ?? 1,
-                    creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 2,
+                    creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 1,
                     aiModel: (json["aiModel"] as? String) ?? "popmac-cloud"
                 )
                 return .success(.approved(token: token, account: account))
@@ -194,13 +201,17 @@ actor PopMacCloudService {
                   let userEmail = userObj["email"] as? String else {
                 return .failure(makeError(500, "Invalid login response"))
             }
+            let isMember = (userObj["isLifetimeMember"] as? Bool) ?? false
             let balance = (userObj["creditBalance"] as? Int) ?? 0
+            let trialRem = (userObj["trialRemaining"] as? Int) ?? (isMember ? 0 : balance)
             let bonus = (json["bonusGranted"] as? Int) ?? 0
             let account = PopMacCloudAccount(
                 email: userEmail,
+                isLifetimeMember: isMember,
+                trialRemaining: trialRem,
                 creditBalance: balance,
                 creditsPerChat: 1,
-                creditsPerBatch: 2,
+                creditsPerBatch: 1,
                 aiModel: "popmac-cloud"
             )
             return .success((token, account, bonus))
@@ -233,11 +244,16 @@ actor PopMacCloudService {
                   let userEmail = userObj["email"] as? String else {
                 return .failure(makeError(401, "Session expired, please sign in again"))
             }
+            let isMember = (userObj["isLifetimeMember"] as? Bool) ?? false
+            let balance = (userObj["creditBalance"] as? Int) ?? 0
+            let trialRem = (userObj["trialRemaining"] as? Int) ?? (isMember ? 0 : balance)
             let account = PopMacCloudAccount(
                 email: userEmail,
-                creditBalance: (userObj["creditBalance"] as? Int) ?? 0,
+                isLifetimeMember: isMember,
+                trialRemaining: trialRem,
+                creditBalance: balance,
                 creditsPerChat: (json["creditsPerChat"] as? Int) ?? 1,
-                creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 2,
+                creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 1,
                 aiModel: (json["aiModel"] as? String) ?? "popmac-cloud"
             )
             return .success(account)
@@ -261,7 +277,7 @@ actor PopMacCloudService {
             }
             let granted = (json["creditsGranted"] as? Int) ?? 0
             let balance = (json["balanceAfter"] as? Int) ?? 0
-            let message = (json["message"] as? String) ?? "+\(granted) AI Credits"
+            let message = (json["message"] as? String) ?? "兑换成功！已解锁 PopMac 终身会员"
             return .success((granted, balance, message))
         } catch {
             return .failure(error)

@@ -103,10 +103,11 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({
       ok: true,
       code,
-      planLabel: row.plan_label || "pack",
+      planLabel: row.plan_label || "pro",
+      isLifetimeMember: true,
       creditsGranted: credits,
       balanceAfter: grant.balanceAfter,
-      message: `兑换成功！已入账 +${credits} AI Credits，当前余额 ${grant.balanceAfter}`,
+      message: "兑换成功！已永久解锁 PopMac 终身会员 AI 功能",
     });
   } catch (err) {
     console.error("redeem error:", err);
