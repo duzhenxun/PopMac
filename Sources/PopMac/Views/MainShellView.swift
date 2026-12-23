@@ -5,6 +5,8 @@ struct MainShellView: View {
     @State private var hoveredSection: NavSection? = nil
     @State private var showLanguagePopover: Bool = false
     @State private var hoverLanguageBtn: Bool = false
+    @State private var hoverUpdateCheckBtn: Bool = false
+    @State private var hoverUpgradeCardBtn: Bool = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -150,19 +152,182 @@ struct MainShellView: View {
 
             Spacer(minLength: 8)
 
-            // Local privacy footer
+            // Version & Auto-Update footer
+            sidebarVersionFooter
+        }
+        .background(PulseTheme.sidebarGradient)
+    }
+
+    private var sidebarVersionFooter: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let update = viewModel.availableUpdate {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(red: 1.0, green: 0.84, blue: 0.30))
+                            .frame(width: 7, height: 7)
+                            .shadow(color: Color.yellow.opacity(0.6), radius: 3)
+
+                        Text(L10n.fmt("update.availableTitle", update.version))
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+
+                        Spacer(minLength: 2)
+
+                        Button {
+                            viewModel.openUpdateReleasePage()
+                        } label: {
+                            Image(systemName: "arrow.up.right.square")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.82))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("update.viewNotes"))
+                    }
+
+                    if viewModel.isUpdatingApp {
+                        updateProgressSection
+                    } else {
+                        let metaText: String = {
+                            if update.sizeBytes > 0 {
+                                return "v\(L10n.appVersion) → v\(update.version) · \(ByteFormatter.string(update.sizeBytes))"
+                            }
+                            return "v\(L10n.appVersion) → v\(update.version)"
+                        }()
+                        Text(metaText)
+                            .font(.system(size: 10, design: .rounded))
+                            .foregroundColor(.white.opacity(0.82))
+                            .lineLimit(1)
+
+                        Button {
+                            Task { await viewModel.startAutoUpgrade() }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text(L10n.t("update.autoUpgradeBtn"))
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(PulseTheme.primaryDark)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.white.opacity(hoverUpgradeCardBtn ? 1.0 : 0.94))
+                                    .shadow(color: Color.black.opacity(0.10), radius: 4, y: 2)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hoverUpgradeCardBtn = $0 }
+                    }
+                }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.white.opacity(0.16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .stroke(Color.white.opacity(0.32), lineWidth: 0.9)
+                        )
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.t("sidebar.localOnly"))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.85))
+                HStack(spacing: 6) {
+                    Text(L10n.t("sidebar.localOnly"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.90))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    if viewModel.isCheckingUpdate {
+                        SidebarRunningSpinner(isActiveRow: false)
+                    } else if !viewModel.isUpdatingApp {
+                        Button {
+                            Task { await viewModel.checkForUpdates(manual: true) }
+                        } label: {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(.white.opacity(hoverUpdateCheckBtn ? 1.0 : 0.72))
+                                .padding(4)
+                                .background(
+                                    Circle()
+                                        .fill(Color.white.opacity(hoverUpdateCheckBtn ? 0.18 : 0.0))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hoverUpdateCheckBtn = $0 }
+                        .help(L10n.t("update.checkNow"))
+                    }
+                }
+
                 Text(L10n.t("sidebar.noUpload"))
                     .font(.system(size: 10.5))
                     .foregroundColor(.white.opacity(0.72))
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 4)
         }
-        .background(PulseTheme.sidebarGradient)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 14)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.availableUpdate?.version)
+    }
+
+    @ViewBuilder
+    private var updateProgressSection: some View {
+        switch viewModel.updatePhase {
+        case .downloading(let progress, let received, let total):
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(L10n.fmt("update.downloadingPct", Int(progress * 100)))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.92))
+                    Spacer()
+                    if total > 0 {
+                        Text("\(ByteFormatter.string(received))/\(ByteFormatter.string(total))")
+                            .font(.system(size: 9.5, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.78))
+                    }
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.24))
+                        Capsule()
+                            .fill(Color.white)
+                            .frame(width: max(6, geo.size.width * CGFloat(progress)))
+                    }
+                }
+                .frame(height: 5)
+            }
+        case .verifying:
+            HStack(spacing: 6) {
+                SidebarRunningSpinner(isActiveRow: false)
+                Text(L10n.t("update.verifying"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.white.opacity(0.9))
+            }
+        case .installing:
+            HStack(spacing: 6) {
+                SidebarRunningSpinner(isActiveRow: false)
+                Text(L10n.t("update.installing"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.white.opacity(0.9))
+            }
+        case .relaunching:
+            HStack(spacing: 6) {
+                SidebarRunningSpinner(isActiveRow: false)
+                Text(L10n.t("update.relaunching"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.white.opacity(0.9))
+            }
+        case .idle, .checking:
+            EmptyView()
+        }
     }
 
     private var languagePopoverContent: some View {

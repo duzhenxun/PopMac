@@ -1074,6 +1074,134 @@ enum L10nCatalog {
                 .de: "In Papierkorb",
                 .ko: "휴지통으로 이동",
                 .fr: "Mettre à la Corbeille"
+            ],
+
+            // In-App Auto-Update
+            "update.checkNow": [
+                .en: "Check for Updates",
+                .zhHans: "检查新版本",
+                .zhHant: "檢查新版本",
+                .ja: "アップデートを確認",
+                .de: "Nach Updates suchen",
+                .ko: "업데이트 확인",
+                .fr: "Vérifier les mises à jour"
+            ],
+            "update.availableTitle": [
+                .en: "Update v%@ Ready",
+                .zhHans: "发现新版本 v%@",
+                .zhHant: "發現新版本 v%@",
+                .ja: "新バージョン v%@",
+                .de: "Update v%@ verfügbar",
+                .ko: "새 버전 v%@ 출시",
+                .fr: "Mise à jour v%@"
+            ],
+            "update.autoUpgradeBtn": [
+                .en: "Auto Upgrade",
+                .zhHans: "立即自动升级",
+                .zhHant: "立即自動升級",
+                .ja: "自動アップデート",
+                .de: "Automatisch aktualisieren",
+                .ko: "지금 자동 업그레이드",
+                .fr: "Mettre à jour"
+            ],
+            "update.viewNotes": [
+                .en: "View Release Page",
+                .zhHans: "查看版本发布页",
+                .zhHant: "檢視版本發佈頁",
+                .ja: "リリースノートを見る",
+                .de: "Release-Seite öffnen",
+                .ko: "릴리스 페이지 열기",
+                .fr: "Voir les notes de version"
+            ],
+            "update.downloadingPct": [
+                .en: "Downloading %d%%...",
+                .zhHans: "正在下载 %d%%...",
+                .zhHant: "正在下載 %d%%...",
+                .ja: "ダウンロード中 %d%%...",
+                .de: "Herunterladen %d%%...",
+                .ko: "다운로드 중 %d%%...",
+                .fr: "Téléchargement %d%%..."
+            ],
+            "update.verifying": [
+                .en: "Verifying checksum...",
+                .zhHans: "正在校验安装包...",
+                .zhHant: "正在校驗安裝包...",
+                .ja: "チェックサム検証中...",
+                .de: "Prüfsumme wird verifiziert...",
+                .ko: "체크섬 검증 중...",
+                .fr: "Vérification en cours..."
+            ],
+            "update.installing": [
+                .en: "Installing update...",
+                .zhHans: "正在安装新版本...",
+                .zhHant: "正在安裝新版本...",
+                .ja: "アップデート適用中...",
+                .de: "Update wird installiert...",
+                .ko: "업데이트 설치 중...",
+                .fr: "Installation en cours..."
+            ],
+            "update.relaunching": [
+                .en: "Relaunching PopMac...",
+                .zhHans: "正在重启 PopMac...",
+                .zhHant: "正在重啟 PopMac...",
+                .ja: "PopMac を再起動中...",
+                .de: "PopMac wird neu gestartet...",
+                .ko: "PopMac 다시 시작 중...",
+                .fr: "Redémarrage de PopMac..."
+            ],
+            "update.foundToast": [
+                .en: "New version v%@ is available",
+                .zhHans: "发现新版本 v%@，可在左下角一键自动升级",
+                .zhHant: "發現新版本 v%@，可在左下角一鍵自動升級",
+                .ja: "新バージョン v%@ が利用可能です",
+                .de: "Neue Version v%@ ist verfügbar",
+                .ko: "새 버전 v%@을(를) 사용할 수 있습니다",
+                .fr: "Nouvelle version v%@ disponible"
+            ],
+            "update.upToDateToast": [
+                .en: "PopMac v%@ is up to date",
+                .zhHans: "当前已是最新版本 v%@",
+                .zhHant: "目前已是最新版本 v%@",
+                .ja: "PopMac v%@ は最新です",
+                .de: "PopMac v%@ ist aktuell",
+                .ko: "PopMac v%@은(는) 최신 버전입니다",
+                .fr: "PopMac v%@ est à jour"
+            ],
+            "update.checkFailedToast": [
+                .en: "Update check failed: %@",
+                .zhHans: "检查更新失败：%@",
+                .zhHant: "檢查更新失敗：%@",
+                .ja: "アップデート確認失敗：%@",
+                .de: "Update-Prüfung fehlgeschlagen: %@",
+                .ko: "업데이트 확인 실패: %@",
+                .fr: "Échec de vérification : %@"
+            ],
+            "update.relaunchingToast": [
+                .en: "Upgrading to v%@ and relaunching...",
+                .zhHans: "正在升级到 v%@ 并自动重启...",
+                .zhHant: "正在升級至 v%@ 並自動重啟...",
+                .ja: "v%@ へアップグレードして再起動します...",
+                .de: "Aktualisiere auf v%@ und starte neu...",
+                .ko: "v%@으로 업그레이드 후 다시 시작합니다...",
+                .fr: "Mise à jour vers v%@ et redémarrage..."
+            ],
+            "update.openedDMGToast": [
+                .en: "Update DMG downloaded and opened — drag PopMac.app into Applications.",
+                .zhHans: "新版本 DMG 已下载并打开，请拖入 Applications 完成覆盖升级",
+                .zhHant: "新版本 DMG 已下載並開啟，請拖入 Applications 完成升級",
+                .ja: "更新 DMG を開きました。Applications へドラッグしてください。",
+                .de: "Update-DMG geöffnet — ziehe PopMac.app in Programme.",
+                .ko: "업데이트 DMG가 열렸습니다. Applications로 드래그하세요.",
+                .fr: "DMG ouvert — glissez PopMac.app dans Applications."
+            ],
+            "update.failedToast": [
+                .en: "Auto upgrade failed: %@",
+                .zhHans: "自动升级失败：%@",
+                .zhHant: "自動升級失敗：%@",
+                .ja: "自動アップデート失敗：%@",
+                .de: "Auto-Update fehlgeschlagen: %@",
+                .ko: "자동 업그레이드 실패: %@",
+                .fr: "Échec de la mise à jour : %@"
             ]
         ]
     }

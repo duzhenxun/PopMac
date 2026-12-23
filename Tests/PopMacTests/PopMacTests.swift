@@ -382,4 +382,51 @@ final class PopMacTests: XCTestCase {
         )
         XCTAssertEqual(target3, "demo-site · http.server")
     }
+
+    func testAppUpdateVersionComparisonAndManifestParsing() {
+        XCTAssertTrue(AppUpdateService.isNewerVersion("0.0.2", than: "0.0.1"))
+        XCTAssertTrue(AppUpdateService.isNewerVersion("v0.1.0", than: "0.0.9"))
+        XCTAssertTrue(AppUpdateService.isNewerVersion("0.10.0", than: "0.2.0"))
+        XCTAssertTrue(AppUpdateService.isNewerVersion("1.0.0", than: "1.0.0-beta.1"))
+        XCTAssertFalse(AppUpdateService.isNewerVersion("0.0.1", than: "0.0.1"))
+        XCTAssertFalse(AppUpdateService.isNewerVersion("0.0.1", than: "0.0.2"))
+        XCTAssertFalse(AppUpdateService.isNewerVersion("1.0.0-beta.1", than: "1.0.0"))
+
+        let r2JSON = """
+        {
+          "version": "0.0.2",
+          "tag": "v0.0.2",
+          "sizeBytes": 12345678,
+          "sha256": "5d7c6d9fbea8f0c297aeaa1e8d66804f01bd29e9696914165a4f1f4dc9831553",
+          "notarized": false,
+          "downloadUrl": "https://popmac.xs25.cn/releases/v0.0.2/PopMac-0.0.2-universal.dmg",
+          "githubReleaseUrl": "https://github.com/duzhenxun/PopMac/releases/tag/v0.0.2"
+        }
+        """.data(using: .utf8)!
+        let r2Info = AppUpdateService.parseR2Manifest(r2JSON)
+        XCTAssertNotNil(r2Info)
+        XCTAssertEqual(r2Info?.version, "0.0.2")
+        XCTAssertEqual(r2Info?.sizeBytes, 12345678)
+        XCTAssertEqual(r2Info?.downloadURL.absoluteString, "https://popmac.xs25.cn/releases/v0.0.2/PopMac-0.0.2-universal.dmg")
+
+        let ghJSON = """
+        {
+          "tag_name": "v0.0.3",
+          "draft": false,
+          "prerelease": false,
+          "html_url": "https://github.com/duzhenxun/PopMac/releases/tag/v0.0.3",
+          "assets": [
+            {
+              "name": "PopMac-0.0.3-universal.dmg",
+              "size": 9876543,
+              "browser_download_url": "https://github.com/duzhenxun/PopMac/releases/download/v0.0.3/PopMac-0.0.3-universal.dmg"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+        let ghInfo = AppUpdateService.parseGitHubRelease(ghJSON)
+        XCTAssertNotNil(ghInfo)
+        XCTAssertEqual(ghInfo?.version, "0.0.3")
+        XCTAssertEqual(ghInfo?.sizeBytes, 9876543)
+    }
 }

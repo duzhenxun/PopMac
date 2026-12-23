@@ -74,6 +74,22 @@ final class AppViewModel: ObservableObject {
     private let largeFileService = LargeFileScannerService()
     private let uninstallerService = AppUninstallerService()
     private let aiService = AIAssistantService()
+    private let updateService = AppUpdateService()
+
+    // App Version & Auto-Update State
+    @Published var availableUpdate: AppReleaseInfo? = nil
+    @Published var updatePhase: AppUpdatePhase = .idle
+    @Published var isCheckingUpdate: Bool = false
+    @Published var lastUpdateCheckAt: Date? = nil
+
+    var isUpdatingApp: Bool {
+        switch updatePhase {
+        case .downloading, .verifying, .installing, .relaunching:
+            return true
+        case .idle, .checking:
+            return false
+        }
+    }
 
     // AI Assistant & Configuration State
     @Published var aiConfig: AIConfig = AIConfig.load() {
@@ -260,6 +276,100 @@ final class AppViewModel: ObservableObject {
             group.addTask { await self.scanStartupItems() }
         }
         await runRiskScan()
+        startPeriodicUpdateChecker()
+    }
+
+    // MARK: - App Version Check & Auto-Upgrade
+
+    private func startPeriodicUpdateChecker() {
+        Task { [weak self] in
+            // Delay slightly after bootstrap so initial scans stay snappy
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.checkForUpdates(manual: false)
+                // Re-check every 6 hours while PopMac stays running
+                try? await Task.sleep(nanoseconds: 6 * 3600 * 1_000_000_000)
+            }
+        }
+    }
+
+    func checkForUpdates(manual: Bool = false) async {
+        guard !isCheckingUpdate, !isUpdatingApp else { return }
+        isCheckingUpdate = true
+        if manual {
+            updatePhase = .checking
+        }
+        let result = await updateService.checkForUpdate(currentVersion: L10n.appVersion)
+        isCheckingUpdate = false
+        if updatePhase == .checking {
+            updatePhase = .idle
+        }
+        lastUpdateCheckAt = Date()
+
+        switch result {
+        case .success(let release):
+            availableUpdate = release
+            if manual {
+                if let release {
+                    showToast(L10n.fmt("update.foundToast", release.version))
+                } else {
+                    showToast(L10n.fmt("update.upToDateToast", L10n.appVersion))
+                }
+            }
+        case .failure(let error):
+            if manual {
+                showToast(L10n.fmt("update.checkFailedToast", error.localizedDescription), isError: true)
+            }
+        }
+    }
+
+    func startAutoUpgrade() async {
+        guard let release = availableUpdate, !isUpdatingApp else { return }
+        updatePhase = .downloading(progress: 0, receivedBytes: 0, totalBytes: release.sizeBytes)
+
+        let result = await updateService.downloadAndInstall(release) { [weak self] phase in
+            Task { @MainActor in
+                self?.updatePhase = phase
+            }
+        }
+
+        switch result {
+        case .success(.relaunchingApp(let targetPath)):
+            logStore.append(
+                module: "Updater",
+                action: "Auto Upgrade",
+                target: "v\(L10n.appVersion) -> v\(release.version) (\(targetPath))",
+                succeeded: true
+            )
+            showToast(L10n.fmt("update.relaunchingToast", release.version))
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            NSApp.terminate(nil)
+        case .success(.openedInstallerDMG(let dmgPath)):
+            updatePhase = .idle
+            logStore.append(
+                module: "Updater",
+                action: "Download Update DMG",
+                target: dmgPath,
+                succeeded: true
+            )
+            showToast(L10n.t("update.openedDMGToast"))
+        case .failure(let error):
+            updatePhase = .idle
+            logStore.append(
+                module: "Updater",
+                action: "Auto Upgrade Failed",
+                target: "v\(release.version)",
+                succeeded: false,
+                note: error.localizedDescription
+            )
+            showToast(L10n.fmt("update.failedToast", error.localizedDescription), isError: true)
+        }
+    }
+
+    func openUpdateReleasePage() {
+        let url = availableUpdate?.releasePageURL ?? AppUpdateService.defaultReleasePageURL
+        NSWorkspace.shared.open(url)
     }
 
     func refreshPermissionStatus() {
