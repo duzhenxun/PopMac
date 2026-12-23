@@ -51,6 +51,9 @@ struct MainShellView: View {
         .sheet(isPresented: $viewModel.showAIConfigSheet) {
             AIConfigSheet(viewModel: viewModel)
         }
+        .sheet(item: $viewModel.aiGatePrompt) { reason in
+            AIAccessGateSheet(viewModel: viewModel, reason: reason)
+        }
     }
 
     private var sidebarView: some View {

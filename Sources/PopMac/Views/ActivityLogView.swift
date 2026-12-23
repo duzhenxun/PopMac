@@ -110,6 +110,7 @@ struct ActivityLogView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .onTapGesture {
                     guard !logStore.entries.isEmpty else { return }
+                    guard viewModel.ensureAIAccessOrPrompt() else { return }
                     showAIReportSheet = true
                     if viewModel.activityLogAIReport == nil || viewModel.activityLogAIReport?.entryCount != logStore.entries.count {
                         Task { await viewModel.generateActivityLogAIReport() }

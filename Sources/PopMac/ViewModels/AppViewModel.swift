@@ -79,6 +79,7 @@ final class AppViewModel: ObservableObject {
 
     // PopMac Cloud AI Membership State
     @Published var cloudAccount: PopMacCloudAccount? = nil
+    @Published var aiGatePrompt: AIAccessGateReason? = nil
     @Published var isCloudAuthBusy: Bool = false
     @Published var isWaitingBrowserLogin: Bool = false
     @Published var isRedeemingCode: Bool = false
@@ -667,6 +668,7 @@ final class AppViewModel: ObservableObject {
     // MARK: - Ports Actions
 
     func analyzeTopProcessesWithAI(visibleProcesses: [ProcessItem]) async {
+        guard ensureAIAccessOrPrompt() else { return }
         guard !isAnalyzingProcessesAI else { return }
         if processes.isEmpty {
             await sampleTelemetryOnce(includeProcesses: true)
@@ -713,6 +715,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeAllPortsWithAI() async {
+        guard ensureAIAccessOrPrompt() else { return }
         guard !isAnalyzingPortsAI else { return }
         if ports.isEmpty {
             await scanPorts()
@@ -732,6 +735,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeAllStartupItemsWithAI() async {
+        guard ensureAIAccessOrPrompt() else { return }
         guard !isAnalyzingStartupAI else { return }
         if startupItems.isEmpty {
             await scanStartupItems()
@@ -751,6 +755,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeJunkCategoryWithAI(_ category: JunkCategory) async {
+        guard ensureAIAccessOrPrompt() else { return }
         guard !isAnalyzingJunkDetailAI, !category.items.isEmpty else { return }
         isAnalyzingJunkDetailAI = true
         let outcome = await aiService.analyzeJunkItemsBatch(category: category, config: effectiveAIConfig)
@@ -840,6 +845,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func generateActivityLogAIReport() async {
+        guard ensureAIAccessOrPrompt() else { return }
         guard !isGeneratingLogReport else { return }
         let entries = logStore.entries
         guard !entries.isEmpty else { return }
@@ -1503,6 +1509,7 @@ final class AppViewModel: ObservableObject {
     // MARK: - AI Assistant & "能不能删" Actions
 
     func askAI(target: AIAskTarget) {
+        guard ensureAIAccessOrPrompt() else { return }
         aiAskTarget = target
         aiAskAnswer = nil
         isAIAskLoading = true
@@ -1526,6 +1533,7 @@ final class AppViewModel: ObservableObject {
     func sendAIChatMessage(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isAIChatLoading else { return }
+        guard ensureAIAccessOrPrompt() else { return }
         let historySnapshot = aiMessages
         aiMessages.append(AIChatMessage(isUser: true, content: trimmed))
         isAIChatLoading = true
@@ -1541,6 +1549,15 @@ final class AppViewModel: ObservableObject {
         case .success(let reply):
             aiMessages.append(AIChatMessage(isUser: false, content: reply))
         case .failure(let err):
+            let code = (err as NSError).code
+            if code == 401 {
+                signOutCloudAccount()
+                aiGatePrompt = .loginRequired
+            } else if code == 402 {
+                cloudAccount?.trialRemaining = 0
+                cloudAccount?.creditBalance = 0
+                aiGatePrompt = .upgradeRequired
+            }
             aiMessages.append(AIChatMessage(isUser: false, content: "⚠️ \(err.localizedDescription)"))
             showToast(err.localizedDescription, isError: true)
         }
@@ -1555,6 +1572,28 @@ final class AppViewModel: ObservableObject {
 
     var isLifetimeMember: Bool {
         cloudAccount?.isLifetimeMember == true
+    }
+
+    var canUseAIFeatures: Bool {
+        guard let acc = cloudAccount else { return false }
+        return acc.isLifetimeMember || acc.trialRemaining > 0
+    }
+
+    /// Unified AI gate called before every AI action (single ask, batch analysis, log summary, chat).
+    /// Blocks unauthenticated users (prompts login) and exhausted trial users (prompts $1.99 Lifetime upgrade).
+    @discardableResult
+    func ensureAIAccessOrPrompt() -> Bool {
+        guard let acc = cloudAccount else {
+            inspectingJunkCategory = nil
+            aiGatePrompt = .loginRequired
+            return false
+        }
+        if acc.isLifetimeMember || acc.trialRemaining > 0 {
+            return true
+        }
+        inspectingJunkCategory = nil
+        aiGatePrompt = .upgradeRequired
+        return false
     }
 
     /// Only Lifetime Members may use custom AI providers (DeepSeek / Qwen / OpenAI / GLM / Ollama / Custom).
@@ -1675,6 +1714,11 @@ final class AppViewModel: ObservableObject {
                 ? "已登录 \(account.email) · 终身会员"
                 : "已登录 \(account.email) · 剩余 \(account.trialRemaining) 次免费试用"
             cloudStatusMessage = msg
+            if account.isLifetimeMember || account.trialRemaining > 0 {
+                aiGatePrompt = nil
+            } else if aiGatePrompt == .loginRequired {
+                aiGatePrompt = .upgradeRequired
+            }
             showToast(msg)
             NSApp.activate(ignoringOtherApps: true)
             return true
@@ -1764,6 +1808,11 @@ final class AppViewModel: ObservableObject {
         case .success(let account):
             cloudAccount = account
             enforceMembershipProviderGuard()
+            if account.isLifetimeMember {
+                aiGatePrompt = nil
+            } else if aiGatePrompt == .loginRequired && account.trialRemaining > 0 {
+                aiGatePrompt = nil
+            }
         case .failure(let err):
             if (err as NSError).code == 401 {
                 PopMacCloudKeychain.clearToken()
@@ -1792,6 +1841,7 @@ final class AppViewModel: ObservableObject {
             cloudAccount?.trialRemaining = 0
             cloudAccount?.creditBalance = info.balanceAfter
             cloudStatusMessage = info.message
+            aiGatePrompt = nil
             logStore.append(
                 module: "Cloud AI",
                 action: "Redeem Code",

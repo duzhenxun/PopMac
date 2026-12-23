@@ -1137,3 +1137,145 @@ struct AIConfigSheet: View {
         .frame(width: 620, height: 460)
     }
 }
+
+enum AIAccessGateReason: String, Identifiable {
+    case loginRequired
+    case upgradeRequired
+    var id: String { rawValue }
+}
+
+struct AIAccessGateSheet: View {
+    @ObservedObject var viewModel: AppViewModel
+    let reason: AIAccessGateReason
+    @Environment(\.dismiss) private var dismiss
+    @State private var codeInput = ""
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                Circle()
+                    .fill(PulseTheme.primaryTint)
+                    .frame(width: 58, height: 58)
+                Image(systemName: reason == .loginRequired ? "sparkles" : "crown.fill")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(PulseTheme.primary)
+            }
+            .padding(.top, 6)
+
+            VStack(spacing: 8) {
+                Text(reason == .loginRequired ? "登录账号即可体验 AI 智能分析" : "2 次免费 AI 试用已用完")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(PulseTheme.textPrimary)
+
+                Text(
+                    reason == .loginRequired
+                        ? "注册登录 PopMac 账号即享 2 次免费 AI 诊断试用；升级 $1.99 终身会员即可永久解锁全部 AI 功能与自定义模型。"
+                        : "一次性 $1.99 买断升级 PopMac 终身会员，即可永久解锁内置 AI 智能诊断、一键批量分类与自定义模型（无包月、无包年）。"
+                )
+                .font(.system(size: 13))
+                .foregroundColor(PulseTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.horizontal, 12)
+            }
+
+            if reason == .loginRequired {
+                if viewModel.isWaitingBrowserLogin {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text("正在等待浏览器授权，登录完成后将自动关闭弹窗...")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(PulseTheme.primaryDark)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(PulseTheme.primaryTint))
+
+                    HStack(spacing: 10) {
+                        SecondaryOutlineButton(title: "重新打开网页", icon: "safari") {
+                            viewModel.reopenBrowserAuthPage()
+                        }
+                        SecondaryOutlineButton(title: "取消", icon: "xmark") {
+                            viewModel.cancelBrowserCloudLogin()
+                        }
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        PrimaryGreenButton(
+                            title: viewModel.isCloudAuthBusy ? "正在打开网页..." : "打开网页一键登录（免费试用 2 次）",
+                            icon: "arrow.up.right.square.fill",
+                            disabled: viewModel.isCloudAuthBusy
+                        ) {
+                            Task { await viewModel.startBrowserCloudLogin() }
+                        }
+
+                        HStack(spacing: 10) {
+                            SecondaryOutlineButton(title: "前往设置页登录", icon: "gearshape") {
+                                dismiss()
+                                viewModel.selectedSection = .settings
+                            }
+                            SecondaryOutlineButton(title: "稍后再说", icon: "xmark") {
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+            } else {
+                VStack(spacing: 12) {
+                    PrimaryGreenButton(
+                        title: "$1.99 立即升级终身会员",
+                        icon: "crown.fill"
+                    ) {
+                        viewModel.openCloudPricingPage()
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("已有激活码 / 兑换码？直接输入解锁")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(PulseTheme.textSecondary)
+                        HStack(spacing: 8) {
+                            TextField("POPMAC-XXXX-XXXX-XXXX", text: $codeInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12.5, design: .monospaced))
+                            SecondaryOutlineButton(
+                                title: viewModel.isRedeemingCode ? "..." : "立即兑换",
+                                icon: "ticket.fill",
+                                disabled: viewModel.isRedeemingCode || codeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ) {
+                                Task {
+                                    if await viewModel.redeemCloudCode(codeInput) {
+                                        codeInput = ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(PulseTheme.canvasBg))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(PulseTheme.cardBorder, lineWidth: 1))
+
+                    HStack(spacing: 10) {
+                        SecondaryOutlineButton(title: "已付款？刷新会员状态", icon: "arrow.clockwise") {
+                            Task {
+                                await viewModel.refreshCloudAccount()
+                                if viewModel.isLifetimeMember {
+                                    viewModel.showToast("终身会员已激活，AI 功能已永久解锁！")
+                                    dismiss()
+                                } else {
+                                    viewModel.showToast("暂未检测到终身会员状态，请确认已完成支付", isError: true)
+                                }
+                            }
+                        }
+                        SecondaryOutlineButton(title: "关闭", icon: "xmark") {
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+        .background(Color.white)
+        .preferredColorScheme(.light)
+    }
+}
