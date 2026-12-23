@@ -42,6 +42,11 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL || 'https://popmac.xs25.cn' }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
@@ -69,6 +74,13 @@ jobs:
             HAS_NOTARY="true"
           fi
 
+          HAS_R2="false"
+          if [[ -n "$R2_ACCOUNT_ID" && -n "$R2_ACCESS_KEY_ID" && -n "$R2_SECRET_ACCESS_KEY" && -n "$R2_BUCKET_NAME" ]]; then
+            HAS_R2="true"
+          fi
+
+          R2_BASE="${R2_PUBLIC_BASE_URL%/}"
+
           {
             echo "tag=$TAG"
             echo "version=$VERSION"
@@ -76,10 +88,12 @@ jobs:
             echo "is_prerelease=$IS_PRERELEASE"
             echo "has_signing=$HAS_SIGNING"
             echo "has_notary=$HAS_NOTARY"
+            echo "has_r2=$HAS_R2"
+            echo "r2_public_base_url=$R2_BASE"
             echo "dmg_name=PopMac-${VERSION}-universal.dmg"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Resolved version=$VERSION is_tag=$IS_TAG has_signing=$HAS_SIGNING has_notary=$HAS_NOTARY"
+          echo "Resolved version=$VERSION is_tag=$IS_TAG has_signing=$HAS_SIGNING has_notary=$HAS_NOTARY has_r2=$HAS_R2 r2_base=$R2_BASE"
 
       - name: Import Apple Developer ID certificate (optional)
         if: steps.meta.outputs.has_signing == 'true'
@@ -114,7 +128,7 @@ jobs:
           POPMAC_SIGN_ID: ${{ steps.meta.outputs.has_signing == 'true' && secrets.APPLE_SIGN_IDENTITY || '' }}
           POPMAC_ADHOC: ${{ steps.meta.outputs.has_signing == 'true' && '0' || '1' }}
         run: |
-          chmod +x scripts/build-app.sh scripts/package-dmg.sh
+          chmod +x scripts/build-app.sh scripts/package-dmg.sh scripts/upload-r2.sh
           ./scripts/build-app.sh release --no-install
           lipo -info build/PopMac.app/Contents/MacOS/PopMac
           codesign --verify --deep --strict --verbose=2 build/PopMac.app
@@ -148,6 +162,24 @@ jobs:
           )
           cat build/SHA256SUMS.txt
 
+      - name: Upload DMG and manifest to Cloudflare R2 (optional)
+        if: steps.meta.outputs.is_tag == 'true' && steps.meta.outputs.has_r2 == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ steps.meta.outputs.r2_public_base_url }}
+          POPMAC_TAG: ${{ steps.meta.outputs.tag }}
+          POPMAC_VERSION: ${{ steps.meta.outputs.version }}
+          POPMAC_BUILD_NUMBER: ${{ github.run_number }}
+          POPMAC_ARCH: universal
+          POPMAC_DMG_NAME: ${{ steps.meta.outputs.dmg_name }}
+          POPMAC_IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+          POPMAC_IS_NOTARIZED: ${{ steps.meta.outputs.has_notary }}
+        run: |
+          ./scripts/upload-r2.sh "build/${{ steps.meta.outputs.dmg_name }}"
+
       - name: Upload DMG build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -165,6 +197,8 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
           DMG_NAME: ${{ steps.meta.outputs.dmg_name }}
           HAS_NOTARY: ${{ steps.meta.outputs.has_notary }}
+          HAS_R2: ${{ steps.meta.outputs.has_r2 }}
+          R2_PUBLIC_BASE_URL: ${{ steps.meta.outputs.r2_public_base_url }}
           IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
         run: |
           NOTES_FILE="$RUNNER_TEMP/release-notes.md"
@@ -176,6 +210,14 @@ jobs:
             SIGN_NOTE="> **Note:** This build is ad-hoc signed (not Apple notarized). If macOS Gatekeeper blocks first launch, right-click **PopMac.app** -> **Open**, or run \`xattr -cr /Applications/PopMac.app\` in Terminal."
           fi
 
+          R2_SECTION=""
+          if [[ "$HAS_R2" == "true" ]]; then
+            R2_SECTION="### Fast Mirror Download (Cloudflare R2)
+          - Direct DMG: ${R2_PUBLIC_BASE_URL}/releases/${TAG}/${DMG_NAME}
+          - Latest DMG: ${R2_PUBLIC_BASE_URL}/releases/latest/PopMac-universal.dmg
+          "
+          fi
+
           cat > "$NOTES_FILE" <<EOF
           ## PopMac ${VERSION} (macOS Universal: Apple Silicon & Intel)
 
@@ -184,7 +226,7 @@ jobs:
           2. Open the DMG and drag **PopMac.app** into **Applications**.
           3. Launch **PopMac** from Applications.
 
-          ${SIGN_NOTE}
+          ${R2_SECTION}${SIGN_NOTE}
 
           ### SHA-256 Checksum
           \`\`\`text

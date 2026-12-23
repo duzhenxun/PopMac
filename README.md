@@ -55,3 +55,20 @@ Without extra secrets, releases are built with ad-hoc signing so the workflow wo
 | `APPLE_ID` | Apple ID email for `xcrun notarytool` (optional, enables notarization) |
 | `APPLE_TEAM_ID` | 10-character Apple Developer Team ID |
 | `APPLE_APP_PASSWORD` | App-specific password generated at [appleid.apple.com](https://appleid.apple.com) |
+
+### Optional: Cloudflare R2 Mirror Distribution (`popmac.xs25.cn`)
+
+To automatically mirror every tagged `.dmg`, `SHA256SUMS.txt`, and `latest.json` to Cloudflare R2 (zero egress fee, fast downloads in China and globally), configure these repository secrets in GitHub (**Settings → Secrets and variables → Actions**):
+
+| Secret / Variable | Description |
+| --- | --- |
+| `R2_ACCOUNT_ID` (Secret) | Cloudflare Account ID |
+| `R2_ACCESS_KEY_ID` (Secret) | Cloudflare R2 API Token Access Key ID (Object Read & Write) |
+| `R2_SECRET_ACCESS_KEY` (Secret) | Cloudflare R2 API Token Secret Access Key |
+| `R2_BUCKET_NAME` (Secret) | Target R2 bucket name |
+| `R2_PUBLIC_BASE_URL` (Variable, optional) | Public base URL (defaults to `https://popmac.xs25.cn`) |
+
+Uploaded paths on `https://popmac.xs25.cn`:
+- Versioned DMG: `https://popmac.xs25.cn/releases/v<version>/PopMac-<version>-universal.dmg`
+- Stable latest DMG: `https://popmac.xs25.cn/releases/latest/PopMac-universal.dmg`
+- Update manifest: `https://popmac.xs25.cn/releases/latest.json`
