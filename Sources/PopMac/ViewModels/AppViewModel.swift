@@ -680,7 +680,7 @@ final class AppViewModel: ObservableObject {
         let topRAM = processes.sorted { $0.memoryBytes > $1.memoryBytes }.prefix(30)
         let ordered = visibleProcesses + Array(topCPU) + Array(topRAM)
 
-        let outcome = await aiService.analyzeProcessesBatch(ordered, config: aiConfig)
+        let outcome = await aiService.analyzeProcessesBatch(ordered, config: effectiveAIConfig)
         for (key, ann) in outcome.annotations {
             processAIAnnotations[key] = ann
         }
@@ -719,7 +719,7 @@ final class AppViewModel: ObservableObject {
         }
         guard !ports.isEmpty else { return }
         isAnalyzingPortsAI = true
-        let outcome = await aiService.analyzePortsBatch(ports, config: aiConfig)
+        let outcome = await aiService.analyzePortsBatch(ports, config: effectiveAIConfig)
         portAIAnnotations = outcome.annotations
         portAIUsedLLM = outcome.usedLLM
         isAnalyzingPortsAI = false
@@ -738,7 +738,7 @@ final class AppViewModel: ObservableObject {
         }
         guard !startupItems.isEmpty else { return }
         isAnalyzingStartupAI = true
-        let outcome = await aiService.analyzeStartupItemsBatch(startupItems, config: aiConfig)
+        let outcome = await aiService.analyzeStartupItemsBatch(startupItems, config: effectiveAIConfig)
         startupAIAnnotations = outcome.annotations
         startupAIUsedLLM = outcome.usedLLM
         isAnalyzingStartupAI = false
@@ -753,7 +753,7 @@ final class AppViewModel: ObservableObject {
     func analyzeJunkCategoryWithAI(_ category: JunkCategory) async {
         guard !isAnalyzingJunkDetailAI, !category.items.isEmpty else { return }
         isAnalyzingJunkDetailAI = true
-        let outcome = await aiService.analyzeJunkItemsBatch(category: category, config: aiConfig)
+        let outcome = await aiService.analyzeJunkItemsBatch(category: category, config: effectiveAIConfig)
         for (path, ann) in outcome.annotations {
             junkItemAIAnnotations[path] = ann
         }
@@ -847,7 +847,7 @@ final class AppViewModel: ObservableObject {
         let report = await aiService.generateActivityLogReport(
             entries: entries,
             telemetry: telemetry,
-            config: aiConfig
+            config: effectiveAIConfig
         )
         activityLogAIReport = report
         isGeneratingLogReport = false
@@ -1506,7 +1506,7 @@ final class AppViewModel: ObservableObject {
         aiAskTarget = target
         aiAskAnswer = nil
         isAIAskLoading = true
-        let cfg = aiConfig
+        let cfg = effectiveAIConfig
         Task {
             let answer = await aiService.askAboutTarget(target, config: cfg)
             self.aiAskAnswer = answer
@@ -1535,7 +1535,7 @@ final class AppViewModel: ObservableObject {
             history: historySnapshot,
             userText: trimmed,
             systemSummary: summary,
-            config: aiConfig
+            config: effectiveAIConfig
         )
         switch result {
         case .success(let reply):
@@ -1552,6 +1552,33 @@ final class AppViewModel: ObservableObject {
     }
 
     // MARK: - PopMac Cloud AI Membership & Redemption Actions
+
+    var isLifetimeMember: Bool {
+        cloudAccount?.isLifetimeMember == true
+    }
+
+    /// Only Lifetime Members may use custom AI providers (DeepSeek / Qwen / OpenAI / GLM / Ollama / Custom).
+    /// Non-members are always routed through PopMac Cloud (2 free trials).
+    var effectiveAIConfig: AIConfig {
+        if isLifetimeMember {
+            return aiConfig
+        }
+        var cloud = aiConfig
+        cloud.provider = .popmacCloud
+        cloud.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+        cloud.model = AIProviderPreset.popmacCloud.defaultModel
+        cloud.apiKey = PopMacCloudKeychain.loadToken() ?? ""
+        return cloud
+    }
+
+    private func enforceMembershipProviderGuard() {
+        if !isLifetimeMember && aiConfig.provider != .popmacCloud {
+            aiConfig.provider = .popmacCloud
+            aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+            aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
+            aiConfig.apiKey = PopMacCloudKeychain.loadToken() ?? ""
+        }
+    }
 
     /// Standard desktop OAuth-style login: opens popmac.app/auth/desktop in default browser
     /// and completes login automatically via either `popmac://auth/callback` deep link or 2s polling.
@@ -1736,13 +1763,12 @@ final class AppViewModel: ObservableObject {
         switch res {
         case .success(let account):
             cloudAccount = account
+            enforceMembershipProviderGuard()
         case .failure(let err):
             if (err as NSError).code == 401 {
                 PopMacCloudKeychain.clearToken()
                 cloudAccount = nil
-                if aiConfig.provider == .popmacCloud {
-                    aiConfig.apiKey = ""
-                }
+                enforceMembershipProviderGuard()
             }
         }
     }
@@ -1786,9 +1812,10 @@ final class AppViewModel: ObservableObject {
         PopMacCloudKeychain.clearToken()
         cloudAccount = nil
         cloudStatusMessage = nil
-        if aiConfig.provider == .popmacCloud {
-            aiConfig.apiKey = ""
-        }
+        aiConfig.provider = .popmacCloud
+        aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+        aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
+        aiConfig.apiKey = ""
         showToast("已退出 PopMac Cloud 账号")
     }
 
@@ -1799,7 +1826,7 @@ final class AppViewModel: ObservableObject {
     func testAIConnection() async {
         isTestingAI = true
         aiTestResultText = nil
-        let result = await aiService.testConnection(config: aiConfig)
+        let result = await aiService.testConnection(config: effectiveAIConfig)
         switch result {
         case .success(let msg):
             aiTestSucceeded = true

@@ -693,68 +693,168 @@ struct AIConfigFormView: View {
     @State private var cloudOTPInput = ""
     @State private var otpSent = false
     @State private var redeemCodeInput = ""
+    @State private var lockedPreviewPreset: AIProviderPreset? = nil
+
+    private var isMember: Bool { viewModel.isLifetimeMember }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Provider preset selector
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.t("ai.providerLabel"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(PulseTheme.textPrimary)
+            // 1. Always-visible PopMac Account & Membership card
+            popMacCloudCard
+
+            Divider()
+                .opacity(0.45)
+
+            // 2. Model Provider Selector (all providers visible; custom models locked to Lifetime Members)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(L10n.t("ai.providerLabel"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                    if isMember {
+                        BadgePill(
+                            text: "已解锁自定义模型",
+                            fg: PulseTheme.primaryDark,
+                            bg: PulseTheme.primaryTint
+                        )
+                    } else {
+                        BadgePill(
+                            text: "自定义模型仅限终身会员",
+                            fg: PulseTheme.textSecondary,
+                            bg: PulseTheme.canvasBg
+                        )
+                    }
+                    Spacer()
+                }
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(AIProviderPreset.allCases) { preset in
-                            let active = viewModel.aiConfig.provider == preset
-                            Button(preset.localizedName) {
-                                viewModel.aiConfig.provider = preset
-                                viewModel.aiConfig.baseURL = preset.defaultBaseURL
-                                viewModel.aiConfig.model = preset.defaultModel
-                                if preset == .popmacCloud {
-                                    viewModel.aiConfig.apiKey = PopMacCloudKeychain.loadToken() ?? ""
+                            let isLocked = !isMember && preset != .popmacCloud
+                            let active = isLocked
+                                ? (lockedPreviewPreset == preset)
+                                : (lockedPreviewPreset == nil && viewModel.aiConfig.provider == preset)
+
+                            Button {
+                                if isLocked {
+                                    withAnimation(.easeInOut(duration: 0.15)) {
+                                        lockedPreviewPreset = (lockedPreviewPreset == preset) ? nil : preset
+                                    }
+                                } else {
+                                    lockedPreviewPreset = nil
+                                    viewModel.aiConfig.provider = preset
+                                    viewModel.aiConfig.baseURL = preset.defaultBaseURL
+                                    viewModel.aiConfig.model = preset.defaultModel
+                                    if preset == .popmacCloud {
+                                        viewModel.aiConfig.apiKey = PopMacCloudKeychain.loadToken() ?? ""
+                                    }
+                                    viewModel.aiTestResultText = nil
                                 }
-                                viewModel.aiTestResultText = nil
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if isLocked {
+                                        Image(systemName: "lock.fill")
+                                            .font(.system(size: 9.5))
+                                    }
+                                    Text(preset.localizedName)
+                                }
+                                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                                .foregroundColor(
+                                    isLocked
+                                        ? (active ? PulseTheme.textPrimary : PulseTheme.textMuted)
+                                        : (active ? .white : PulseTheme.textSecondary)
+                                )
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5.5)
+                                .background(
+                                    Capsule().fill(
+                                        isLocked
+                                            ? (active ? PulseTheme.primaryTint : PulseTheme.canvasBg.opacity(0.85))
+                                            : (active ? PulseTheme.primary : PulseTheme.canvasBg)
+                                    )
+                                )
+                                .overlay(
+                                    Capsule().stroke(
+                                        isLocked
+                                            ? (active ? PulseTheme.primaryBorder : PulseTheme.cardBorder.opacity(0.85))
+                                            : (active ? Color.clear : PulseTheme.cardBorder),
+                                        lineWidth: 1
+                                    )
+                                )
                             }
                             .buttonStyle(.plain)
-                            .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                            .foregroundColor(active ? .white : PulseTheme.textSecondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5.5)
-                            .background(Capsule().fill(active ? PulseTheme.primary : PulseTheme.canvasBg))
-                            .overlay(Capsule().stroke(active ? Color.clear : PulseTheme.cardBorder, lineWidth: 1))
+                            .help(isLocked ? "升级 $1.99 终身会员即可解锁 \(preset.localizedName) 自定义配置" : preset.localizedName)
                         }
                     }
                 }
             }
 
-            if viewModel.aiConfig.provider == .popmacCloud {
-                popMacCloudCard
-            } else {
+            // 3. Locked prompt for non-members OR editable BYOK fields for Lifetime Members
+            if !isMember {
+                if let preview = lockedPreviewPreset {
+                    lockedCustomProviderBanner(for: preview)
+                }
+            } else if viewModel.aiConfig.provider != .popmacCloud {
                 byokFields
             }
 
-            // Test connectivity row
-            HStack(spacing: 10) {
-                PrimaryGreenButton(
-                    title: viewModel.isTestingAI ? "..." : L10n.t("ai.testConnection"),
-                    icon: "bolt.horizontal.circle.fill",
-                    disabled: viewModel.isTestingAI
-                ) {
-                    Task { await viewModel.testAIConnection() }
-                }
+            // 4. Test connectivity row (shown once logged in or using unlocked custom model)
+            if viewModel.cloudAccount != nil || (isMember && viewModel.aiConfig.provider != .popmacCloud) {
+                HStack(spacing: 10) {
+                    PrimaryGreenButton(
+                        title: viewModel.isTestingAI ? "..." : L10n.t("ai.testConnection"),
+                        icon: "bolt.horizontal.circle.fill",
+                        disabled: viewModel.isTestingAI
+                    ) {
+                        Task { await viewModel.testAIConnection() }
+                    }
 
-                if let res = viewModel.aiTestResultText {
-                    Text(res)
-                        .font(.system(size: 12))
-                        .foregroundColor(viewModel.aiTestSucceeded ? PulseTheme.primaryDark : PulseTheme.coral)
-                        .lineLimit(2)
+                    if let res = viewModel.aiTestResultText {
+                        Text(res)
+                            .font(.system(size: 12))
+                            .foregroundColor(viewModel.aiTestSucceeded ? PulseTheme.primaryDark : PulseTheme.coral)
+                            .lineLimit(2)
+                    }
+                    Spacer()
                 }
-                Spacer()
             }
 
             Text(L10n.t("ai.privacyNote"))
                 .font(.system(size: 11.5))
                 .foregroundColor(PulseTheme.textMuted)
         }
+        .onChange(of: viewModel.isLifetimeMember) { unlocked in
+            if unlocked {
+                lockedPreviewPreset = nil
+            } else if viewModel.aiConfig.provider != .popmacCloud {
+                viewModel.aiConfig.provider = .popmacCloud
+                viewModel.aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+                viewModel.aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
+            }
+        }
+    }
+
+    private func lockedCustomProviderBanner(for preset: AIProviderPreset) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "lock.circle.fill")
+                .font(.system(size: 22))
+                .foregroundColor(PulseTheme.primary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("「\(preset.localizedName)」为终身会员专属能力")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundColor(PulseTheme.textPrimary)
+                Text("免费账号可使用 PopMac Cloud 试用 2 次；一次性 $1.99 升级终身会员后，即可自由配置自有 API Key 或本地 Ollama 模型。")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(PulseTheme.textSecondary)
+            }
+            Spacer()
+            PrimaryGreenButton(title: "升级终身会员 ($1.99)", icon: "crown.fill") {
+                viewModel.openCloudPricingPage()
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 11).fill(PulseTheme.canvasBg))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(PulseTheme.primaryBorder.opacity(0.75), lineWidth: 1))
     }
 
     private var popMacCloudCard: some View {
