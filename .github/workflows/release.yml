@@ -93,7 +93,7 @@ jobs:
             echo "has_notary=$HAS_NOTARY"
             echo "has_r2=$HAS_R2"
             echo "r2_public_base_url=$R2_BASE"
-            echo "dmg_name=PopMac-${VERSION}-universal.dmg"
+            echo "dmg_name=PopMac-${VERSION}.dmg"
           } >> "$GITHUB_OUTPUT"
 
           echo "Resolved version=$VERSION is_tag=$IS_TAG has_signing=$HAS_SIGNING has_notary=$HAS_NOTARY has_r2=$HAS_R2 r2_base=$R2_BASE"
@@ -218,7 +218,7 @@ jobs:
           if [[ "$HAS_R2" == "true" ]]; then
             R2_SECTION="### Fast Mirror Download (Cloudflare R2)
           - Direct DMG: ${R2_PUBLIC_BASE_URL}/releases/${TAG}/${DMG_NAME}
-          - Latest DMG: ${R2_PUBLIC_BASE_URL}/releases/latest/PopMac-universal.dmg
+          - Latest DMG: ${R2_PUBLIC_BASE_URL}/releases/latest/PopMac.dmg
           "
           fi
 

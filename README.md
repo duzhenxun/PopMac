@@ -69,8 +69,8 @@ To automatically mirror every tagged `.dmg`, `SHA256SUMS.txt`, and `latest.json`
 | `R2_PUBLIC_BASE_URL` (Variable, optional) | Public base URL (defaults to `https://popmac.app`) |
 
 Uploaded paths on `https://popmac.app`:
-- Versioned DMG: `https://popmac.app/releases/v<version>/PopMac-<version>-universal.dmg`
-- Stable latest DMG: `https://popmac.app/releases/latest/PopMac-universal.dmg`
+- Versioned DMG: `https://popmac.app/releases/v<version>/PopMac-<version>.dmg`
+- Stable latest DMG: `https://popmac.app/releases/latest/PopMac.dmg`
 - Update manifest: `https://popmac.app/releases/latest.json`
 
 ## Official Website & Same-Domain R2 Hosting (`website/`)

@@ -39,7 +39,14 @@ if [[ -z "$TAG" && -n "$VERSION" ]]; then
 fi
 : "${VERSION:?POPMAC_VERSION or POPMAC_TAG is required}"
 
-DMG_NAME="${POPMAC_DMG_NAME:-PopMac-${VERSION}-${ARCH}.dmg}"
+if [[ "$ARCH" == "universal" ]]; then
+  DEFAULT_DMG_NAME="PopMac-${VERSION}.dmg"
+  LATEST_DMG_KEY="releases/latest/PopMac.dmg"
+else
+  DEFAULT_DMG_NAME="PopMac-${VERSION}-${ARCH}.dmg"
+  LATEST_DMG_KEY="releases/latest/PopMac-${ARCH}.dmg"
+fi
+DMG_NAME="${POPMAC_DMG_NAME:-$DEFAULT_DMG_NAME}"
 DMG_PATH="${1:-$BUILD_DIR/$DMG_NAME}"
 CHECKSUM_PATH="$BUILD_DIR/SHA256SUMS.txt"
 
@@ -121,7 +128,6 @@ PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
 VERSIONED_DMG_KEY="releases/${TAG}/${DMG_NAME}"
 VERSIONED_SHA_KEY="releases/${TAG}/SHA256SUMS.txt"
-LATEST_DMG_KEY="releases/latest/PopMac-${ARCH}.dmg"
 LATEST_SHA_KEY="releases/latest/SHA256SUMS.txt"
 LATEST_JSON_KEY="releases/latest.json"
 
@@ -167,6 +173,13 @@ if [[ "$IS_PRERELEASE" != "true" ]]; then
     "application/x-apple-diskimage" \
     "public, max-age=300" \
     "attachment; filename=\"${DMG_NAME}\""
+
+  if [[ "$ARCH" == "universal" ]]; then
+    upload_object "$DMG_PATH" "releases/latest/PopMac-universal.dmg" \
+      "application/x-apple-diskimage" \
+      "public, max-age=300" \
+      "attachment; filename=\"${DMG_NAME}\""
+  fi
 
   upload_object "$CHECKSUM_PATH" "$LATEST_SHA_KEY" \
     "text/plain; charset=utf-8" \

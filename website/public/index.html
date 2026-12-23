@@ -723,7 +723,7 @@
         <button class="account-pill" id="authNavBtn" type="button" onclick="openAuthModal()">
           <span id="authNavText" data-i18n="nav.login">邮箱登录</span>
         </button>
-        <a class="btn btn-primary btn-sm" id="navDownloadBtn" href="/releases/latest/PopMac-universal.dmg" data-i18n="nav.download">下载 macOS 版</a>
+        <a class="btn btn-primary btn-sm" id="navDownloadBtn" href="/releases/latest/PopMac.dmg" data-i18n="nav.download">下载 macOS 版</a>
       </div>
     </div>
   </header>
@@ -744,7 +744,7 @@
             原生 SwiftUI 打造的 macOS 清理与系统管家：深度缓存清理、实时 CPU/温度/GPU 监控、完整应用卸载、端口与启动项管控、安全审计与内置 AI 助手，一站搞定。
           </p>
           <div class="hero-cta">
-            <a class="btn btn-primary" id="heroDownloadBtn" href="/releases/latest/PopMac-universal.dmg">
+            <a class="btn btn-primary" id="heroDownloadBtn" href="/releases/latest/PopMac.dmg">
               <span>⬇</span>
               <span id="heroDownloadText" data-i18n="hero.download">免费下载 DMG（高速直连）</span>
             </a>
@@ -877,7 +877,7 @@
               <li data-i18n="plan.free.li2">✓ 实时性能监控、应用完整卸载、安全审计</li>
               <li data-i18n="plan.free.li3">✓ 注册登录即可免费体验 2 次内置 AI 诊断</li>
             </ul>
-            <a class="btn btn-secondary" href="/releases/latest/PopMac-universal.dmg" style="text-align:center;text-decoration:none;" data-i18n="plan.free.cta">免费下载安装</a>
+            <a class="btn btn-secondary" href="/releases/latest/PopMac.dmg" style="text-align:center;text-decoration:none;" data-i18n="plan.free.cta">免费下载安装</a>
           </div>
 
           <div class="price-card popular">
@@ -949,7 +949,7 @@
     <div class="container footer-inner">
       <div>© <span id="year"></span> PopMac · popmac.app</div>
       <div class="footer-links">
-        <a href="/releases/latest/PopMac-universal.dmg" data-i18n="foot.latest">下载最新版 DMG</a>
+        <a href="/releases/latest/PopMac.dmg" data-i18n="foot.latest">下载最新版 DMG</a>
         <a href="/releases/latest.json" target="_blank" rel="noopener">latest.json</a>
         <a href="/releases/latest/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS</a>
         <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
@@ -1299,7 +1299,7 @@
         : (currentLang === "zh" ? "Apple Silicon & Intel 通用版" : "Universal Binary"));
       metaText.textContent = parts.join(" · ");
 
-      const dlUrl = releaseData.downloadUrl || "/releases/latest/PopMac-universal.dmg";
+      const dlUrl = releaseData.downloadUrl || "/releases/latest/PopMac.dmg";
       document.getElementById("heroDownloadBtn").href = dlUrl;
       document.getElementById("navDownloadBtn").href = dlUrl;
       if (releaseData.githubReleaseUrl) {
