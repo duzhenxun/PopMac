@@ -405,7 +405,7 @@ actor ThreatIntelService {
         }
         var req = URLRequest(url: treeURL)
         req.timeoutInterval = 20
-        req.setValue("PopMac/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
 
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -438,7 +438,7 @@ actor ThreatIntelService {
                     }
                     var r = URLRequest(url: url)
                     r.timeoutInterval = 15
-                    r.setValue("PopMac/1.0", forHTTPHeaderField: "User-Agent")
+                    r.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
                     do {
                         let (d, res) = try await URLSession.shared.data(for: r)
                         guard let h = res as? HTTPURLResponse, (200...299).contains(h.statusCode),

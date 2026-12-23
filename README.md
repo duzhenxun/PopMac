@@ -30,8 +30,8 @@ PopMac is a native macOS system cleaner, real-time performance monitor, app unin
 swift test
 
 # Build Universal Binary + compressed DMG locally
-POPMAC_VERSION=1.0.0 POPMAC_ARCH=universal ./scripts/build-app.sh release --no-install
-POPMAC_VERSION=1.0.0 POPMAC_ARCH=universal ./scripts/package-dmg.sh build/PopMac.app
+POPMAC_VERSION=0.0.1 POPMAC_ARCH=universal ./scripts/build-app.sh release --no-install
+POPMAC_VERSION=0.0.1 POPMAC_ARCH=universal ./scripts/package-dmg.sh build/PopMac.app
 ```
 
 ## Automated GitHub Releases
@@ -39,8 +39,8 @@ POPMAC_VERSION=1.0.0 POPMAC_ARCH=universal ./scripts/package-dmg.sh build/PopMac
 Pushing a version tag matching `v*` triggers `.github/workflows/release.yml`, which runs tests, builds a macOS Universal Binary (`arm64` + `x86_64`), packages a `.dmg` with `SHA256SUMS.txt`, and publishes a GitHub Release automatically:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.0.1
+git push origin v0.0.1
 ```
 
 ### Optional: Apple Developer ID Signing & Notarization

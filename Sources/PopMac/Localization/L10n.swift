@@ -106,6 +106,14 @@ final class L10n: ObservableObject {
         return key
     }
 
+    static let appVersion: String = {
+        if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return v
+        }
+        return "0.0.1"
+    }()
+
     static func fmt(_ key: String, _ args: CVarArg...) -> String {
         let format = t(key)
         return String(format: format, arguments: args)
@@ -133,13 +141,13 @@ final class L10n: ObservableObject {
             .fr: "Nettoyeur & Moniteur sûr"
         ],
         "sidebar.localOnly": [
-            .en: "v1.0.0 · Runs Locally",
-            .zhHans: "v1.0.0 · 本地运行",
-            .zhHant: "v1.0.0 · 本地運行",
-            .ja: "v1.0.0 · ローカル動作",
-            .de: "v1.0.0 · Lokal ausgeführt",
-            .ko: "v1.0.0 · 로컬 실행",
-            .fr: "v1.0.0 · 100% Local"
+            .en: "v\(appVersion) · Runs Locally",
+            .zhHans: "v\(appVersion) · 本地运行",
+            .zhHant: "v\(appVersion) · 本地運行",
+            .ja: "v\(appVersion) · ローカル動作",
+            .de: "v\(appVersion) · Lokal ausgeführt",
+            .ko: "v\(appVersion) · 로컬 실행",
+            .fr: "v\(appVersion) · 100% Local"
         ],
         "sidebar.noUpload": [
             .en: "Zero file uploads or telemetry",

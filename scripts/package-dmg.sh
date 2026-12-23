@@ -12,7 +12,7 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
 fi
 
 INFO_PLIST="$APP_BUNDLE/Contents/Info.plist"
-PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST" 2>/dev/null || echo "1.0.0")"
+PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST" 2>/dev/null || echo "0.0.1")"
 APP_VERSION="${POPMAC_VERSION:-$PLIST_VERSION}"
 APP_VERSION="${APP_VERSION#v}"
 ARCH_SUFFIX="${POPMAC_ARCH:-$(uname -m)}"
