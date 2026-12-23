@@ -1,0 +1,1466 @@
+import AppKit
+import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+final class AppViewModel: ObservableObject {
+    // Navigation & UI (default to Live Resource Monitor for instant launch)
+    @Published var selectedSection: NavSection = .resources {
+        didSet {
+            completedUnreadSections.remove(selectedSection)
+        }
+    }
+    @Published var activeCleanupTab: StorageCleanupTab = .junk
+    @Published var activeSecurityTab: SecurityCenterTab = .risk
+    @Published var completedUnreadSections: Set<NavSection> = []
+    @Published var language: AppLanguage = L10n.shared.language {
+        didSet {
+            L10n.setLanguage(language)
+            // Clear cached batch AI text written in the previous language so UI stays 100% language-pure
+            portAIAnnotations.removeAll()
+            startupAIAnnotations.removeAll()
+            processAIAnnotations.removeAll()
+            junkItemAIAnnotations.removeAll()
+            activityLogAIReport = nil
+            if riskReport != nil {
+                Task { await self.runRiskScan() }
+            }
+        }
+    }
+    @Published var hasFullDiskAccess: Bool = false
+    @Published var toastMessage: String? = nil
+    @Published var toastIsError: Bool = false
+    @Published var menuBarMetrics: Set<MenuBarMetricItem> = [] {
+        didSet {
+            let raw = menuBarMetrics.map(\.rawValue)
+            UserDefaults.standard.set(raw, forKey: "popmac.menuBarMetrics.v1")
+        }
+    }
+
+    func toggleMenuBarMetric(_ metric: MenuBarMetricItem) {
+        if menuBarMetrics.contains(metric) {
+            menuBarMetrics.remove(metric)
+        } else {
+            menuBarMetrics.insert(metric)
+        }
+    }
+
+    func clearMenuBarMetrics() {
+        menuBarMetrics.removeAll()
+    }
+    @Published var refreshInterval: Double = 1.0 {
+        didSet {
+            UserDefaults.standard.set(refreshInterval, forKey: "popmac.refreshInterval")
+            restartTelemetryTimer()
+        }
+    }
+    @Published var exclusionPaths: [String] = [] {
+        didSet {
+            UserDefaults.standard.set(exclusionPaths, forKey: "popmac.exclusions")
+        }
+    }
+
+    // Services
+    let logStore = ActivityLogStore()
+    private let junkService = JunkCleanerService()
+    private let telemetryCollector = LiveTelemetryCollector()
+    private let processCollector = ProcessMonitorCollector()
+    private let portService = PortScannerService()
+    private let startupService = StartupManagerService()
+    private let riskService = RiskDetectorService()
+    private let threatIntelService = ThreatIntelService()
+    private let duplicateService = DuplicateScannerService()
+    private let largeFileService = LargeFileScannerService()
+    private let uninstallerService = AppUninstallerService()
+    private let aiService = AIAssistantService()
+
+    // AI Assistant & Configuration State
+    @Published var aiConfig: AIConfig = AIConfig.load() {
+        didSet { aiConfig.save() }
+    }
+    @Published var aiMessages: [AIChatMessage] = []
+    @Published var isAIChatLoading: Bool = false
+    @Published var aiAskTarget: AIAskTarget? = nil
+    @Published var aiAskAnswer: AIQuickAnswer? = nil
+    @Published var isAIAskLoading: Bool = false
+    @Published var showAIConfigSheet: Bool = false
+    @Published var detectedOllamaModels: [String] = []
+    @Published var aiTestResultText: String? = nil
+    @Published var aiTestSucceeded: Bool = false
+    @Published var isTestingAI: Bool = false
+    @Published var activityLogAIReport: ActivityLogAIReport? = nil
+    @Published var isGeneratingLogReport: Bool = false
+
+    // Junk Cleaner State
+    @Published var junkCategories: [JunkCategory] = []
+    @Published var isScanningJunk: Bool = false
+    @Published var junkScanProgress: JunkScanProgress? = nil
+    @Published var isCleaningJunk: Bool = false
+    @Published var lastJunkScanAt: Date? = nil
+    @Published var inspectingJunkCategory: JunkCategory? = nil
+    @Published var junkItemAIAnnotations: [String: AIBatchAnnotation] = [:]
+    @Published var isAnalyzingJunkDetailAI: Bool = false
+    @Published var junkDetailAIUsedLLM: Bool = false
+
+    // Real-time Telemetry & Process State
+    @Published var telemetry = TelemetrySnapshot()
+    @Published var telemetryHistory: [TelemetryPoint] = []
+    @Published var processes: [ProcessItem] = []
+    @Published var isSamplingProcesses: Bool = false
+    @Published var isProcessListPaused: Bool = false {
+        didSet {
+            if !isProcessListPaused && oldValue {
+                Task { await self.sampleTelemetryOnce(includeProcesses: true) }
+            }
+        }
+    }
+    @Published var processAIAnnotations: [String: AIBatchAnnotation] = [:]
+    @Published var isAnalyzingProcessesAI: Bool = false
+    @Published var processAIUsedLLM: Bool = false
+
+    // Port State
+    @Published var ports: [PortEntry] = []
+    @Published var isScanningPorts: Bool = false
+    @Published var portAIAnnotations: [String: AIBatchAnnotation] = [:]
+    @Published var isAnalyzingPortsAI: Bool = false
+    @Published var portAIUsedLLM: Bool = false
+
+    // Startup State
+    @Published var startupItems: [StartupItem] = []
+    @Published var isScanningStartup: Bool = false
+    @Published var isCleaningStartup: Bool = false
+    @Published var startupAIAnnotations: [String: AIBatchAnnotation] = [:]
+    @Published var isAnalyzingStartupAI: Bool = false
+    @Published var startupAIUsedLLM: Bool = false
+
+    // Risk Detection & Threat Intelligence State
+    @Published var riskReport: RiskScanReport? = nil
+    @Published var isScanningRisk: Bool = false
+    @Published var riskScanStep: String = ""
+    @Published var riskScanProgress: Double = 0
+    @Published var lastRiskScanAt: Date? = nil
+    @Published var threatIntelConfig: ThreatIntelConfig = ThreatIntelConfig.load() {
+        didSet { threatIntelConfig.save() }
+    }
+    @Published var threatDBStatus: ThreatDatabaseStatus = ThreatDatabaseStatus()
+    @Published var isUpdatingThreatDB: Bool = false
+    @Published var hashLookupFinding: RiskFinding? = nil
+    @Published var hashLookupResult: HashLookupResult? = nil
+    @Published var hashLookupError: String? = nil
+    @Published var isLookingUpHash: Bool = false
+    @Published var isDeepMalwareScanning: Bool = false
+    @Published var deepMalwareProgress: DeepMalwareScanProgress? = nil
+    @Published var deepMalwareResult: DeepMalwareScanResult? = nil
+    @Published var isModifyingTCC: Bool = false
+    @Published var riskWhitelist: [RiskWhitelistEntry] = RiskWhitelistEntry.load() {
+        didSet { RiskWhitelistEntry.save(riskWhitelist) }
+    }
+
+    // Large Files State
+    @Published var largeFileFolder: URL = FileManager.default.homeDirectoryForCurrentUser
+    @Published var largeFileThreshold: LargeFileThreshold = .mb100
+    @Published var largeFiles: [LargeFileItem] = []
+    @Published var isScanningLargeFiles: Bool = false
+    @Published var largeFileProgress: LargeFileProgress? = nil
+    @Published var isCleaningLargeFiles: Bool = false
+
+    // App Uninstaller State
+    @Published var installedApps: [InstalledAppInfo] = []
+    @Published var isScanningApps: Bool = false
+    @Published var selectedUninstallApp: InstalledAppInfo? = nil
+    @Published var appArtifacts: [AppArtifactItem] = []
+    @Published var isScanningAppArtifacts: Bool = false
+    @Published var isUninstallingApp: Bool = false
+
+    // Duplicate Files State
+    @Published var duplicateFolder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+    @Published var duplicateGroups: [DuplicateGroupModel] = []
+    @Published var isScanningDuplicates: Bool = false
+    @Published var duplicateProgress: DuplicateProgressInfo? = nil
+    @Published var isCleaningDuplicates: Bool = false
+
+    private var telemetryTimer: Timer?
+    private var tickCount: Int = 0
+    private var junkScanTask: Task<Void, Never>?
+    private var duplicateScanTask: Task<Void, Never>?
+    private var largeFileScanTask: Task<Void, Never>?
+    private var deepMalwareScanTask: Task<Void, Never>?
+
+    init() {
+        if let rawList = UserDefaults.standard.stringArray(forKey: "popmac.menuBarMetrics.v1") {
+            self.menuBarMetrics = Set(rawList.compactMap { MenuBarMetricItem(rawValue: $0) })
+        }
+        let savedInterval = UserDefaults.standard.double(forKey: "popmac.refreshInterval")
+        if savedInterval >= 0.5 && savedInterval <= 5.0 {
+            self.refreshInterval = savedInterval
+        }
+        self.exclusionPaths = UserDefaults.standard.stringArray(forKey: "popmac.exclusions")
+            ?? UserDefaults.standard.stringArray(forKey: "macpulse.exclusions") ?? []
+        self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
+
+        startTelemetryTimer()
+        Task {
+            await initialLoad()
+        }
+    }
+
+    // MARK: - Computed Summaries
+
+    var totalJunkFoundBytes: Int64 {
+        junkCategories.reduce(0) { $0 + $1.totalSize }
+    }
+
+    var selectedJunkBytes: Int64 {
+        junkCategories.filter(\.isSelected).reduce(0) { $0 + $1.totalSize }
+    }
+
+    var selectedJunkFileCount: Int {
+        junkCategories.filter(\.isSelected).reduce(0) { $0 + $1.fileCount }
+    }
+
+    var listeningPortCount: Int {
+        ports.filter(\.isListening).count
+    }
+
+    var highRiskCount: Int {
+        riskReport?.findings.filter { $0.severity >= .medium }.count ?? 0
+    }
+
+    var totalDuplicateReclaimBytes: Int64 {
+        duplicateGroups.reduce(0) { $0 + $1.reclaimableBytes }
+    }
+
+    var totalLargeFilesBytes: Int64 {
+        largeFiles.reduce(0) { $0 + $1.size }
+    }
+
+    var selectedLargeFilesBytes: Int64 {
+        largeFiles.filter(\.isSelected).reduce(0) { $0 + $1.size }
+    }
+
+    var selectedLargeFilesCount: Int {
+        largeFiles.filter(\.isSelected).count
+    }
+
+    var selectedUninstallBytes: Int64 {
+        appArtifacts.filter(\.isSelected).reduce(0) { $0 + $1.size }
+    }
+
+    var selectedUninstallCount: Int {
+        appArtifacts.filter(\.isSelected).count
+    }
+
+    // MARK: - Bootstrap & Telemetry Timer
+
+    func initialLoad() async {
+        await sampleTelemetryOnce(includeProcesses: true)
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.scanPorts() }
+            group.addTask { await self.scanStartupItems() }
+        }
+        await runRiskScan()
+    }
+
+    func refreshPermissionStatus() {
+        hasFullDiskAccess = PermissionService.hasFullDiskAccess()
+    }
+
+    func isSectionBusy(_ section: NavSection) -> Bool {
+        switch section {
+        case .resources: return isAnalyzingProcessesAI
+        case .cleaner:
+            return isScanningJunk || isCleaningJunk || isAnalyzingJunkDetailAI
+                || isScanningLargeFiles || isCleaningLargeFiles
+                || isScanningDuplicates || isCleaningDuplicates
+        case .uninstaller: return isScanningApps || isUninstallingApp
+        case .risk:
+            return isScanningRisk || isUpdatingThreatDB || isDeepMalwareScanning
+                || isScanningPorts || isAnalyzingPortsAI
+                || isScanningStartup || isCleaningStartup || isAnalyzingStartupAI
+        case .logs: return isGeneratingLogReport
+        case .aiAssistant: return isAIChatLoading
+        default: return false
+        }
+    }
+
+    func markSectionCompleted(_ section: NavSection) {
+        if selectedSection != section {
+            completedUnreadSections.insert(section)
+        }
+    }
+
+    func openFullDiskAccessGuide() {
+        refreshPermissionStatus()
+        if hasFullDiskAccess {
+            showToast(L10n.t("fda.grantedTitle"))
+            return
+        }
+        FDACompanionPanelController.shared.openBesideSettings(viewModel: self)
+    }
+
+    func startTelemetryTimer() {
+        telemetryTimer?.invalidate()
+        let timer = Timer(timeInterval: refreshInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.tickCount += 1
+                let shouldSampleProc = !self.isProcessListPaused && ((self.selectedSection == .resources) || (self.tickCount % 3 == 0))
+                await self.sampleTelemetryOnce(includeProcesses: shouldSampleProc)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        telemetryTimer = timer
+    }
+
+    private func restartTelemetryTimer() {
+        startTelemetryTimer()
+    }
+
+    func sampleTelemetryOnce(includeProcesses: Bool) async {
+        let snap = await telemetryCollector.sample()
+        self.telemetry = snap
+        let point = TelemetryPoint(
+            timestamp: Date(),
+            cpuPercent: snap.cpuTotalPercent,
+            gpuPercent: snap.gpuDevicePercent,
+            memoryPercent: snap.memoryPercent,
+            diskReadMBps: snap.diskReadMBps,
+            diskWriteMBps: snap.diskWriteMBps,
+            netDownBps: snap.netDownBps,
+            netUpBps: snap.netUpBps,
+            cpuPerCore: snap.cpuPerCore
+        )
+        self.telemetryHistory.append(point)
+        if self.telemetryHistory.count > 60 {
+            self.telemetryHistory.removeFirst(self.telemetryHistory.count - 60)
+        }
+
+        if includeProcesses && !isSamplingProcesses {
+            isSamplingProcesses = true
+            let procs = await processCollector.sampleProcesses()
+            self.processes = procs
+            isSamplingProcesses = false
+        }
+    }
+
+    // MARK: - Junk Cleaner Actions
+
+    func startJunkScan() {
+        junkScanTask?.cancel()
+        isScanningJunk = true
+        junkScanProgress = nil
+        refreshPermissionStatus()
+        let exclusions = exclusionPaths
+        junkScanTask = Task { [weak self] in
+            guard let self else { return }
+            let cats = await self.junkService.scanAll(exclusions: exclusions) { [weak self] prog in
+                Task { @MainActor [weak self] in
+                    self?.junkScanProgress = prog
+                }
+            }
+            if !Task.isCancelled {
+                self.junkCategories = cats
+                self.lastJunkScanAt = Date()
+                self.isScanningJunk = false
+                self.junkScanProgress = nil
+                self.markSectionCompleted(.cleaner)
+            }
+        }
+    }
+
+    func stopJunkScan() {
+        junkScanTask?.cancel()
+        isScanningJunk = false
+        junkScanProgress = nil
+    }
+
+    func scanJunk() async {
+        guard !isScanningJunk else { return }
+        isScanningJunk = true
+        junkScanProgress = nil
+        refreshPermissionStatus()
+        let cats = await junkService.scanAll(exclusions: exclusionPaths) { [weak self] prog in
+            Task { @MainActor [weak self] in
+                self?.junkScanProgress = prog
+            }
+        }
+        junkCategories = cats
+        lastJunkScanAt = Date()
+        isScanningJunk = false
+        junkScanProgress = nil
+        markSectionCompleted(.cleaner)
+    }
+
+    func toggleJunkCategory(id: String) {
+        guard let idx = junkCategories.firstIndex(where: { $0.id == id }) else { return }
+        if junkCategories[idx].totalSize == 0 || junkCategories[idx].accessDenied { return }
+        junkCategories[idx].isSelected.toggle()
+    }
+
+    func setGroupSelection(group: JunkGroup, selected: Bool) {
+        for idx in junkCategories.indices where junkCategories[idx].group == group {
+            if junkCategories[idx].totalSize > 0 && !junkCategories[idx].accessDenied {
+                junkCategories[idx].isSelected = selected
+            }
+        }
+    }
+
+    func cleanSelectedJunk() async {
+        guard !isCleaningJunk else { return }
+        let selectedCats = junkCategories.filter { $0.isSelected && !$0.items.isEmpty }
+        guard !selectedCats.isEmpty else {
+            showToast("Select at least one category first.", isError: true)
+            return
+        }
+        isCleaningJunk = true
+        let summary = await junkService.clean(categories: selectedCats, exclusions: exclusionPaths)
+        for item in summary.details.prefix(80) {
+            logStore.append(
+                module: "cleaner",
+                action: item.succeeded ? "Trash" : "Failed",
+                target: item.path,
+                bytesFreed: item.size,
+                succeeded: item.succeeded,
+                note: item.error ?? ""
+            )
+        }
+        isCleaningJunk = false
+        showToast("Cleaned \(summary.cleanedCount) items · Freed \(ByteFormatter.string(summary.bytesFreed))" + (summary.failedCount > 0 ? " (\(summary.failedCount) skipped)" : ""), isError: false)
+        await scanJunk()
+        await sampleTelemetryOnce(includeProcesses: false)
+    }
+
+    /// Safely trashes specific chosen items inside a JunkCategory detail sheet and updates state live.
+    func cleanSpecificJunkItems(categoryID: String, itemPaths: Set<String>) async -> (cleaned: Int, failed: Int, freed: Int64) {
+        guard !isCleaningJunk, !itemPaths.isEmpty,
+              let idx = junkCategories.firstIndex(where: { $0.id == categoryID }) else {
+            return (0, 0, 0)
+        }
+
+        var subset = junkCategories[idx]
+        subset.isSelected = true
+        subset.items = subset.items.filter { itemPaths.contains($0.path) }
+        guard !subset.items.isEmpty else { return (0, 0, 0) }
+
+        isCleaningJunk = true
+        let summary = await junkService.clean(categories: [subset], exclusions: exclusionPaths)
+        for detail in summary.details.prefix(80) {
+            logStore.append(
+                module: "cleaner",
+                action: detail.succeeded ? "Trash" : "Failed",
+                target: detail.path,
+                bytesFreed: detail.size,
+                succeeded: detail.succeeded,
+                note: detail.error ?? ""
+            )
+        }
+
+        let succeededPaths = Set(summary.details.filter(\.succeeded).map(\.path))
+        if !succeededPaths.isEmpty, let liveIdx = junkCategories.firstIndex(where: { $0.id == categoryID }) {
+            junkCategories[liveIdx].items.removeAll { succeededPaths.contains($0.path) }
+            junkCategories[liveIdx].totalSize = junkCategories[liveIdx].items.reduce(0) { $0 + $1.size }
+            if junkCategories[liveIdx].items.isEmpty {
+                junkCategories[liveIdx].isSelected = false
+            }
+            if inspectingJunkCategory?.id == categoryID {
+                inspectingJunkCategory = junkCategories[liveIdx]
+            }
+            for p in succeededPaths {
+                junkItemAIAnnotations.removeValue(forKey: p)
+            }
+        }
+
+        isCleaningJunk = false
+        if summary.cleanedCount > 0 {
+            showToast(L10n.fmt("cleaner.detailCleanedBanner", summary.cleanedCount, ByteFormatter.string(summary.bytesFreed)))
+            await sampleTelemetryOnce(includeProcesses: false)
+        } else if summary.failedCount > 0 {
+            showToast(summary.details.first?.error ?? "Unable to delete selected items", isError: true)
+        }
+        return (summary.cleanedCount, summary.failedCount, summary.bytesFreed)
+    }
+
+    // MARK: - Process Termination
+
+    func terminateProcess(_ process: ProcessItem, force: Bool = false) async {
+        let res = ProcessMonitorCollector.terminateProcess(
+            pid: process.pid,
+            name: process.name,
+            path: process.executablePath,
+            force: force
+        )
+        switch res {
+        case .success:
+            logStore.append(
+                module: "resources",
+                action: force ? "Force Quit" : "Quit",
+                target: "\(process.name) (PID \(process.pid))",
+                succeeded: true,
+                note: process.executablePath
+            )
+            showToast("Terminated \(process.name) (PID \(process.pid))")
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            await sampleTelemetryOnce(includeProcesses: true)
+            await scanPorts()
+        case .failure(let err):
+            logStore.append(
+                module: "resources",
+                action: "Quit Failed",
+                target: "\(process.name) (PID \(process.pid))",
+                succeeded: false,
+                note: err.localizedDescription
+            )
+            showToast(err.localizedDescription, isError: true)
+        }
+    }
+
+    // MARK: - Ports Actions
+
+    func analyzeTopProcessesWithAI(visibleProcesses: [ProcessItem]) async {
+        guard !isAnalyzingProcessesAI else { return }
+        if processes.isEmpty {
+            await sampleTelemetryOnce(includeProcesses: true)
+        }
+        guard !processes.isEmpty else { return }
+        isAnalyzingProcessesAI = true
+
+        // Always prioritize EVERY currently visible row first (whether sorted by CPU, RAM, PID, or Search),
+        // then pad with top CPU/RAM processes so switching views also stays richly annotated.
+        let topCPU = processes.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(30)
+        let topRAM = processes.sorted { $0.memoryBytes > $1.memoryBytes }.prefix(30)
+        let ordered = visibleProcesses + Array(topCPU) + Array(topRAM)
+
+        let outcome = await aiService.analyzeProcessesBatch(ordered, config: aiConfig)
+        for (key, ann) in outcome.annotations {
+            processAIAnnotations[key] = ann
+        }
+        processAIUsedLLM = outcome.usedLLM
+        isAnalyzingProcessesAI = false
+        markSectionCompleted(.resources)
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    private var isSilentPortScanning: Bool = false
+
+    func scanPorts(silent: Bool = false) async {
+        if silent {
+            guard !isScanningPorts && !isSilentPortScanning && !isAnalyzingPortsAI else { return }
+            isSilentPortScanning = true
+            let list = await portService.scanPorts()
+            ports = list
+            isSilentPortScanning = false
+            return
+        }
+        guard !isScanningPorts else { return }
+        isScanningPorts = true
+        let list = await portService.scanPorts()
+        ports = list
+        isScanningPorts = false
+    }
+
+    func analyzeAllPortsWithAI() async {
+        guard !isAnalyzingPortsAI else { return }
+        if ports.isEmpty {
+            await scanPorts()
+        }
+        guard !ports.isEmpty else { return }
+        isAnalyzingPortsAI = true
+        let outcome = await aiService.analyzePortsBatch(ports, config: aiConfig)
+        portAIAnnotations = outcome.annotations
+        portAIUsedLLM = outcome.usedLLM
+        isAnalyzingPortsAI = false
+        markSectionCompleted(.risk)
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    func analyzeAllStartupItemsWithAI() async {
+        guard !isAnalyzingStartupAI else { return }
+        if startupItems.isEmpty {
+            await scanStartupItems()
+        }
+        guard !startupItems.isEmpty else { return }
+        isAnalyzingStartupAI = true
+        let outcome = await aiService.analyzeStartupItemsBatch(startupItems, config: aiConfig)
+        startupAIAnnotations = outcome.annotations
+        startupAIUsedLLM = outcome.usedLLM
+        isAnalyzingStartupAI = false
+        markSectionCompleted(.risk)
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    func analyzeJunkCategoryWithAI(_ category: JunkCategory) async {
+        guard !isAnalyzingJunkDetailAI, !category.items.isEmpty else { return }
+        isAnalyzingJunkDetailAI = true
+        let outcome = await aiService.analyzeJunkItemsBatch(category: category, config: aiConfig)
+        for (path, ann) in outcome.annotations {
+            junkItemAIAnnotations[path] = ann
+        }
+        junkDetailAIUsedLLM = outcome.usedLLM
+        isAnalyzingJunkDetailAI = false
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    func releasePort(_ entry: PortEntry, force: Bool = false) async {
+        let res = ProcessMonitorCollector.terminateProcess(
+            pid: entry.pid,
+            name: entry.processName,
+            path: entry.executablePath,
+            force: force
+        )
+        switch res {
+        case .success:
+            logStore.append(
+                module: "ports",
+                action: "Release :\(entry.port)",
+                target: "\(entry.processName) (PID \(entry.pid))",
+                succeeded: true,
+                note: "\(entry.proto) \(entry.localAddress)"
+            )
+            showToast("Terminated \(entry.processName) & released port :\(entry.port)")
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            await scanPorts()
+        case .failure(let err):
+            showToast(err.localizedDescription, isError: true)
+        }
+    }
+
+    // MARK: - Startup Items Actions
+
+    func scanStartupItems() async {
+        guard !isScanningStartup else { return }
+        isScanningStartup = true
+        startupItems = await startupService.scanStartupItems()
+        isScanningStartup = false
+    }
+
+    func toggleStartupItem(_ item: StartupItem) async {
+        let targetEnabled = !item.isEnabled
+        let res = await startupService.setUserAgentEnabled(item, enabled: targetEnabled)
+        switch res {
+        case .success:
+            logStore.append(
+                module: "startup",
+                action: targetEnabled ? "Enable" : "Disable",
+                target: item.label,
+                succeeded: true,
+                note: item.plistPath
+            )
+            showToast("\(targetEnabled ? "Enabled" : "Disabled"): \(item.displayName)")
+            await scanStartupItems()
+        case .failure(let err):
+            showToast(err.localizedDescription, isError: true)
+        }
+    }
+
+    func cleanOrphanStartupItems(_ items: [StartupItem]) async {
+        guard !isCleaningStartup, !items.isEmpty else { return }
+        isCleaningStartup = true
+        let res = await startupService.removeOrphanStartupItems(items)
+        isCleaningStartup = false
+
+        if res.removed > 0 {
+            logStore.append(
+                module: "startup",
+                action: "Trash Orphan Plist",
+                target: items.prefix(3).map(\.displayName).joined(separator: ", ") + (items.count > 3 ? " (+\(items.count - 3))" : ""),
+                succeeded: true,
+                note: "\(res.removed) moved to Trash"
+            )
+            showToast(L10n.fmt("startup.orphan.doneToast", res.removed))
+            await scanStartupItems()
+        } else if let err = res.errorNote {
+            showToast(err, isError: true)
+        }
+    }
+
+    func generateActivityLogAIReport() async {
+        guard !isGeneratingLogReport else { return }
+        let entries = logStore.entries
+        guard !entries.isEmpty else { return }
+        isGeneratingLogReport = true
+        let report = await aiService.generateActivityLogReport(
+            entries: entries,
+            telemetry: telemetry,
+            config: aiConfig
+        )
+        activityLogAIReport = report
+        isGeneratingLogReport = false
+        markSectionCompleted(.logs)
+    }
+
+    // MARK: - Risk Detection Actions
+
+    func runRiskScan(forceRefresh: Bool = false, showFeedback: Bool = false) async {
+        guard !isScanningRisk else { return }
+        isScanningRisk = true
+        riskScanProgress = 0.12
+        riskScanStep = L10n.t("risk.step1")
+
+        if forceRefresh || startupItems.isEmpty {
+            startupItems = await startupService.scanStartupItems()
+        }
+        riskScanProgress = 0.40
+        riskScanStep = L10n.t("risk.step2")
+
+        if forceRefresh || ports.isEmpty {
+            ports = await portService.scanPorts()
+        }
+        riskScanProgress = 0.68
+        riskScanStep = L10n.t("risk.step3")
+
+        if forceRefresh || processes.isEmpty {
+            processes = await processCollector.sampleProcesses()
+        }
+        riskScanProgress = 0.88
+        riskScanStep = L10n.t("risk.step4")
+
+        let report = await riskService.runFullScan(
+            startupItems: startupItems,
+            ports: ports,
+            processes: processes,
+            threatIntel: threatIntelService,
+            whitelist: riskWhitelist
+        )
+        riskReport = report
+        threatDBStatus = report.dbStatus
+        riskScanProgress = 1.0
+        lastRiskScanAt = Date()
+        isScanningRisk = false
+        riskScanStep = ""
+
+        if showFeedback {
+            markSectionCompleted(.risk)
+            showToast(L10n.fmt("risk.doneToast", report.score, report.findings.count))
+        }
+    }
+
+    func updateThreatDatabases() async {
+        guard !isUpdatingThreatDB else { return }
+        isUpdatingThreatDB = true
+        let summary = await threatIntelService.updateThreatDatabases(config: threatIntelConfig)
+        threatDBStatus = summary.status
+        isUpdatingThreatDB = false
+
+        if let err = summary.errorNote {
+            showToast(err, isError: true)
+        } else {
+            showToast(L10n.fmt("risk.intel.updateDone", summary.elasticDownloadedFiles, summary.elasticParsedRules, summary.bazaarAddedHashes))
+        }
+        // Re-run risk scan automatically with fresh rules if user is on Risk tab or report exists
+        if riskReport != nil {
+            await runRiskScan(forceRefresh: false, showFeedback: false)
+        }
+    }
+
+    func lookupHashIntel(for finding: RiskFinding) async {
+        guard let path = finding.targetPath, !path.isEmpty else { return }
+        hashLookupFinding = finding
+        hashLookupResult = nil
+        hashLookupError = nil
+        isLookingUpHash = true
+
+        let res = await threatIntelService.inspectPathHashIntel(path: path, config: threatIntelConfig)
+        isLookingUpHash = false
+        switch res {
+        case .success(let info):
+            hashLookupResult = info
+        case .failure(let err):
+            hashLookupError = err.localizedDescription
+        }
+    }
+
+    /// Unified Full Security Check: refreshes posture (baselines, startup, ports, hosts, proxy, SSH, TCC)
+    /// AND immediately runs the cancellable Deep Malware Scan (Elastic YARA + Built-in IOC + SHA-256).
+    func startUnifiedSecurityScan() {
+        guard !isScanningRisk && !isDeepMalwareScanning else { return }
+        deepMalwareScanTask?.cancel()
+        deepMalwareScanTask = Task { [weak self] in
+            guard let self else { return }
+            await self.runRiskScan(forceRefresh: true, showFeedback: false)
+            if Task.isCancelled { return }
+            await self.runDeepMalwareScanCore()
+        }
+    }
+
+    func startDeepMalwareScan() {
+        guard !isDeepMalwareScanning else { return }
+        deepMalwareScanTask?.cancel()
+        deepMalwareScanTask = Task { [weak self] in
+            guard let self else { return }
+            await self.runDeepMalwareScanCore()
+        }
+    }
+
+    private func runDeepMalwareScanCore() async {
+        isDeepMalwareScanning = true
+        deepMalwareResult = nil
+        deepMalwareProgress = DeepMalwareScanProgress(
+            phaseLabel: L10n.t("risk.deep.collecting"),
+            scannedFiles: 0,
+            totalFiles: 0,
+            currentScope: nil,
+            currentPath: "",
+            hitsCount: 0,
+            procCount: 0,
+            startupCount: 0,
+            appsCount: 0,
+            downloadsCount: 0,
+            elapsedSeconds: 0
+        )
+
+        let configSnapshot = threatIntelConfig
+
+        // Auto-sync free Elastic macOS YARA rules once if not cached yet
+        let currentStatus = await threatIntelService.currentStatus()
+        if currentStatus.elasticRuleCount == 0 && !Task.isCancelled {
+            deepMalwareProgress = DeepMalwareScanProgress(
+                phaseLabel: L10n.t("risk.deep.syncingYara"),
+                scannedFiles: 0,
+                totalFiles: 0,
+                currentScope: nil,
+                currentPath: "",
+                hitsCount: 0,
+                procCount: 0,
+                startupCount: 0,
+                appsCount: 0,
+                downloadsCount: 0,
+                elapsedSeconds: 0
+            )
+            let updated = await threatIntelService.updateThreatDatabases(config: configSnapshot)
+            threatDBStatus = updated.status
+        }
+
+        if Task.isCancelled {
+            isDeepMalwareScanning = false
+            deepMalwareProgress = nil
+            return
+        }
+
+        deepMalwareProgress = DeepMalwareScanProgress(
+            phaseLabel: L10n.t("risk.deep.collecting"),
+            scannedFiles: 0,
+            totalFiles: 0,
+            currentScope: nil,
+            currentPath: "",
+            hitsCount: 0,
+            procCount: 0,
+            startupCount: 0,
+            appsCount: 0,
+            downloadsCount: 0,
+            elapsedSeconds: 0
+        )
+
+        let procs: [ProcessItem]
+        let startups: [StartupItem]
+        if processes.isEmpty || startupItems.isEmpty {
+            async let freshProcs = processCollector.sampleProcesses()
+            async let freshStartup = startupService.scanStartupItems()
+            procs = await freshProcs
+            startups = await freshStartup
+            processes = procs
+            startupItems = startups
+        } else {
+            procs = processes
+            startups = startupItems
+        }
+
+        if Task.isCancelled {
+            isDeepMalwareScanning = false
+            deepMalwareProgress = nil
+            return
+        }
+
+        let rawResult = await threatIntelService.runDeepMalwareScan(
+            processes: procs,
+            startupItems: startups
+        ) { [weak self] progress in
+            Task { @MainActor [weak self] in
+                self?.deepMalwareProgress = progress
+            }
+        }
+
+        // Respect user's Risk Whitelist on deep scan hits too
+        let filteredHits = rawResult.hits.filter { hit in
+            !riskWhitelist.contains { $0.matchesPath(hit.path) || $0.findingID == "deep:\(hit.id)" }
+        }
+        let result = DeepMalwareScanResult(
+            scannedFiles: rawResult.scannedFiles,
+            totalFiles: rawResult.totalFiles,
+            procCount: rawResult.procCount,
+            startupCount: rawResult.startupCount,
+            appsCount: rawResult.appsCount,
+            downloadsCount: rawResult.downloadsCount,
+            yaraRuleCount: rawResult.yaraRuleCount,
+            hashDBCount: rawResult.hashDBCount,
+            elapsedSeconds: rawResult.elapsedSeconds,
+            wasCancelled: rawResult.wasCancelled,
+            completedAt: rawResult.completedAt,
+            hits: filteredHits
+        )
+
+        deepMalwareResult = result
+        isDeepMalwareScanning = false
+        deepMalwareProgress = nil
+        lastRiskScanAt = Date()
+        markSectionCompleted(.risk)
+        logStore.append(
+            module: L10n.t("nav.risk"),
+            action: result.wasCancelled ? "Deep Malware Scan (Cancelled)" : "Full Security & Malware Scan",
+            target: "\(result.scannedFiles) files · \(result.hits.count) hits (\(String(format: "%.1fs", result.elapsedSeconds)))",
+            bytesFreed: 0,
+            succeeded: true
+        )
+        if result.wasCancelled {
+            showToast(L10n.t("risk.deep.cancelledTitle"))
+        } else if result.hits.isEmpty {
+            showToast(L10n.fmt("risk.deep.toastClean", result.scannedFiles, result.elapsedSeconds))
+        } else {
+            showToast(L10n.fmt("risk.deep.toastHits", result.hits.count, result.scannedFiles), isError: true)
+        }
+    }
+
+    func cancelDeepMalwareScan() {
+        deepMalwareScanTask?.cancel()
+    }
+
+    // MARK: - Risk Whitelist Actions
+
+    func addRiskWhitelist(for finding: RiskFinding, note: String) {
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let entryKey: String
+        if let p = finding.targetPath, !p.isEmpty {
+            entryKey = "path:\(URL(fileURLWithPath: p).standardizedFileURL.path)"
+        } else {
+            entryKey = "id:\(finding.id)"
+        }
+
+        let entry = RiskWhitelistEntry(
+            id: entryKey,
+            findingID: finding.id,
+            title: finding.title,
+            category: finding.category,
+            targetPath: finding.targetPath,
+            note: trimmedNote,
+            addedAt: Date()
+        )
+        riskWhitelist.removeAll { $0.id == entry.id || $0.findingID == finding.id }
+        riskWhitelist.insert(entry, at: 0)
+
+        // Immediately remove from current report & recalculate health score
+        if let existing = riskReport {
+            let remaining = existing.findings.filter { f in
+                !riskWhitelist.contains { $0.matches(finding: f) }
+            }
+            riskReport = RiskScanReport(
+                score: RiskDetectorService.computeScore(for: remaining),
+                baselines: existing.baselines,
+                findings: remaining,
+                tccEntries: existing.tccEntries,
+                dbStatus: existing.dbStatus,
+                scannedAt: existing.scannedAt
+            )
+        }
+
+        // Also filter out from current deep scan hits if present
+        if let deep = deepMalwareResult {
+            let remainingHits = deep.hits.filter { hit in
+                !riskWhitelist.contains { $0.matchesPath(hit.path) || $0.findingID == "deep:\(hit.id)" }
+            }
+            deepMalwareResult = DeepMalwareScanResult(
+                scannedFiles: deep.scannedFiles,
+                totalFiles: deep.totalFiles,
+                procCount: deep.procCount,
+                startupCount: deep.startupCount,
+                appsCount: deep.appsCount,
+                downloadsCount: deep.downloadsCount,
+                yaraRuleCount: deep.yaraRuleCount,
+                hashDBCount: deep.hashDBCount,
+                elapsedSeconds: deep.elapsedSeconds,
+                wasCancelled: deep.wasCancelled,
+                completedAt: deep.completedAt,
+                hits: remainingHits
+            )
+        }
+
+        logStore.append(
+            module: L10n.t("nav.risk"),
+            action: "Add Whitelist",
+            target: finding.title,
+            bytesFreed: 0,
+            succeeded: true,
+            note: trimmedNote
+        )
+        showToast(L10n.fmt("risk.wl.addedToast", finding.title))
+    }
+
+    func updateRiskWhitelistNote(id: String, note: String) {
+        guard let idx = riskWhitelist.firstIndex(where: { $0.id == id }) else { return }
+        riskWhitelist[idx].note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        showToast(L10n.t("risk.wl.noteUpdatedToast"))
+    }
+
+    func removeRiskWhitelist(id: String) {
+        guard let removed = riskWhitelist.first(where: { $0.id == id }) else { return }
+        riskWhitelist.removeAll { $0.id == id }
+        logStore.append(
+            module: L10n.t("nav.risk"),
+            action: "Remove Whitelist",
+            target: removed.title,
+            bytesFreed: 0,
+            succeeded: true
+        )
+        showToast(L10n.fmt("risk.wl.removedToast", removed.title))
+        Task { await runRiskScan(forceRefresh: false, showFeedback: false) }
+    }
+
+    func exportSecurityAuditReportMarkdown() {
+        guard let report = riskReport else { return }
+        let markdown = RiskDetectorService.buildMarkdownSecurityReport(
+            report: report,
+            ports: ports,
+            deepScan: deepMalwareResult,
+            whitelist: riskWhitelist
+        )
+
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd-HHmm"
+        let panel = NSSavePanel()
+        panel.title = L10n.t("risk.exportPanelTitle")
+        panel.nameFieldStringValue = "PopMac-Security-Report-\(df.string(from: Date())).md"
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try markdown.write(to: url, atomically: true, encoding: .utf8)
+                logStore.append(
+                    module: L10n.t("nav.risk"),
+                    action: "Export Security Report",
+                    target: url.lastPathComponent,
+                    bytesFreed: 0,
+                    succeeded: true,
+                    note: url.path
+                )
+                showToast(L10n.fmt("risk.exportDoneToast", url.lastPathComponent))
+            } catch {
+                showToast(error.localizedDescription, isError: true)
+            }
+        }
+    }
+
+    // MARK: - TCC Privacy Cleanup Actions
+
+    func refreshTCCAuditOnly() async {
+        guard let existing = riskReport else { return }
+        let updatedEntries = await riskService.refreshTCCEntriesOnly()
+        if updatedEntries != existing.tccEntries {
+            riskReport = RiskScanReport(
+                score: existing.score,
+                baselines: existing.baselines,
+                findings: existing.findings,
+                tccEntries: updatedEntries,
+                dbStatus: existing.dbStatus,
+                scannedAt: existing.scannedAt
+            )
+        }
+    }
+
+    func revokeSelectedTCCPermissions(_ items: [(client: String, services: [String])]) async {
+        guard !isModifyingTCC, !items.isEmpty else { return }
+        isModifyingTCC = true
+        let res = await riskService.revokeInstalledTCCPermissions(items: items)
+        isModifyingTCC = false
+
+        await refreshTCCAuditOnly()
+        logStore.append(
+            module: L10n.t("nav.risk"),
+            action: "Revoke TCC Permissions",
+            target: "\(items.count) app(s) · \(res.succeeded) revoked",
+            bytesFreed: 0,
+            succeeded: res.succeeded > 0
+        )
+
+        if let err = res.errorNote, res.succeeded == 0 {
+            showToast(err, isError: true)
+        } else {
+            showToast(L10n.fmt("risk.tcc.revokeDoneToast", res.succeeded))
+        }
+    }
+
+    func resetTCCCategory(service: String, displayTitle: String) async {
+        guard !isModifyingTCC else { return }
+        isModifyingTCC = true
+        let res = await riskService.resetTCCCategory(service: service)
+        isModifyingTCC = false
+
+        await refreshTCCAuditOnly()
+        logStore.append(
+            module: L10n.t("nav.risk"),
+            action: "Reset TCC Category",
+            target: "\(displayTitle) (\(service))",
+            bytesFreed: 0,
+            succeeded: res.ok
+        )
+
+        if res.ok {
+            showToast(L10n.fmt("risk.tcc.resetCategoryDone", displayTitle))
+        } else {
+            showToast(res.errorNote ?? "Reset failed", isError: true)
+        }
+    }
+
+    // MARK: - Large Files Actions
+
+    func startLargeFileScan(folder: URL? = nil, threshold: LargeFileThreshold? = nil) {
+        if let folder { largeFileFolder = folder }
+        if let threshold { largeFileThreshold = threshold }
+        largeFileScanTask?.cancel()
+        isScanningLargeFiles = true
+        largeFileProgress = LargeFileProgress(scannedCount: 0, foundCount: 0, foundBytes: 0)
+
+        let target = largeFileFolder
+        let minBytes = largeFileThreshold.rawValue
+        let exclusions = exclusionPaths
+
+        largeFileScanTask = Task {
+            let found = await largeFileService.scan(folder: target, minSizeBytes: minBytes, exclusions: exclusions) { prog in
+                await MainActor.run {
+                    self.largeFileProgress = prog
+                }
+            }
+            if !Task.isCancelled {
+                self.largeFiles = found
+                self.isScanningLargeFiles = false
+                self.largeFileProgress = nil
+                self.markSectionCompleted(.cleaner)
+            }
+        }
+    }
+
+    func stopLargeFileScan() {
+        largeFileScanTask?.cancel()
+        isScanningLargeFiles = false
+        largeFileProgress = nil
+    }
+
+    func toggleLargeFileSelection(id: String) {
+        guard let idx = largeFiles.firstIndex(where: { $0.id == id }) else { return }
+        largeFiles[idx].isSelected.toggle()
+    }
+
+    func setLargeFilesSelection(ids: Set<String>, selected: Bool) {
+        for idx in largeFiles.indices where ids.contains(largeFiles[idx].id) {
+            largeFiles[idx].isSelected = selected
+        }
+    }
+
+    func trashSelectedLargeFiles() async {
+        guard !isCleaningLargeFiles else { return }
+        let selected = largeFiles.filter(\.isSelected)
+        guard !selected.isEmpty else { return }
+        isCleaningLargeFiles = true
+
+        let res = await largeFileService.trashSelected(items: selected, exclusions: exclusionPaths)
+        for item in res.details.prefix(100) {
+            logStore.append(
+                module: "largeFiles",
+                action: item.ok ? "Trash" : "Failed",
+                target: item.path,
+                bytesFreed: item.size,
+                succeeded: item.ok,
+                note: item.err ?? ""
+            )
+        }
+        isCleaningLargeFiles = false
+        showToast("Moved \(res.trashed) large files to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) failed)" : ""))
+        let trashedSet = Set(res.details.filter(\.ok).map(\.path))
+        largeFiles.removeAll { trashedSet.contains($0.id) }
+        await sampleTelemetryOnce(includeProcesses: false)
+    }
+
+    // MARK: - App Uninstaller Actions
+
+    func scanInstalledApps() async {
+        guard !isScanningApps else { return }
+        isScanningApps = true
+        let apps = await uninstallerService.fetchInstalledAppsFast()
+        installedApps = apps
+        isScanningApps = false
+
+        if let current = selectedUninstallApp,
+           let refreshed = apps.first(where: { $0.id == current.id }) {
+            await selectAppForUninstall(refreshed)
+        } else if let first = apps.first {
+            await selectAppForUninstall(first)
+        } else {
+            selectedUninstallApp = nil
+            appArtifacts = []
+        }
+
+        // Phase 2: Backfill any Spotlight-missing app sizes concurrently in the background
+        if apps.contains(where: { $0.bundleSize < 0 }) {
+            Task { [weak self] in
+                guard let self else { return }
+                let sizes = await self.uninstallerService.computeBundleSizes(for: apps)
+                guard !sizes.isEmpty else { return }
+                for idx in self.installedApps.indices {
+                    if let sz = sizes[self.installedApps[idx].id] {
+                        self.installedApps[idx].bundleSize = sz
+                    }
+                }
+                if let sel = self.selectedUninstallApp, let sz = sizes[sel.id] {
+                    self.selectedUninstallApp?.bundleSize = sz
+                }
+            }
+        }
+    }
+
+    func selectAppForUninstall(_ app: InstalledAppInfo) async {
+        selectedUninstallApp = app
+        appArtifacts = []
+        isScanningAppArtifacts = true
+        let found = await uninstallerService.scanRelatedArtifacts(for: app, exclusions: exclusionPaths)
+        if selectedUninstallApp?.id == app.id {
+            appArtifacts = found
+        }
+        isScanningAppArtifacts = false
+    }
+
+    func toggleAppArtifact(id: String) {
+        guard let idx = appArtifacts.firstIndex(where: { $0.id == id }) else { return }
+        appArtifacts[idx].isSelected.toggle()
+    }
+
+    func setAllAppArtifactsSelected(_ selected: Bool) {
+        for idx in appArtifacts.indices {
+            appArtifacts[idx].isSelected = selected
+        }
+    }
+
+    func uninstallSelectedAppArtifacts() async {
+        guard let app = selectedUninstallApp, !isUninstallingApp else { return }
+        let selected = appArtifacts.filter(\.isSelected)
+        guard !selected.isEmpty else { return }
+        isUninstallingApp = true
+
+        let res = await uninstallerService.trashArtifacts(app: app, artifacts: selected, exclusions: exclusionPaths)
+        for item in res.details {
+            logStore.append(
+                module: "uninstaller",
+                action: item.ok ? "Uninstall" : "Failed",
+                target: item.path,
+                bytesFreed: item.size,
+                succeeded: item.ok,
+                note: item.err ?? app.name
+            )
+        }
+        isUninstallingApp = false
+        showToast("Moved \(res.trashed) items of \(app.name) to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) skipped)" : ""))
+        await scanInstalledApps()
+        await sampleTelemetryOnce(includeProcesses: false)
+    }
+
+    // MARK: - Duplicate Files Actions
+
+    func startDuplicateScan(folder: URL? = nil) {
+        if let folder { duplicateFolder = folder }
+        duplicateScanTask?.cancel()
+        isScanningDuplicates = true
+        duplicateProgress = DuplicateProgressInfo(phase: L10n.t("dup.phasePrepare"), scannedFiles: 0, candidateFiles: 0, hashedFiles: 0)
+        let target = duplicateFolder
+
+        duplicateScanTask = Task {
+            let groups = await duplicateService.scan(folder: target, minSizeBytes: 1024) { info in
+                await MainActor.run {
+                    self.duplicateProgress = info
+                }
+            }
+            if !Task.isCancelled {
+                self.duplicateGroups = groups
+                self.isScanningDuplicates = false
+                self.duplicateProgress = nil
+                self.markSectionCompleted(.cleaner)
+            }
+        }
+    }
+
+    func stopDuplicateScan() {
+        duplicateScanTask?.cancel()
+        isScanningDuplicates = false
+        duplicateProgress = nil
+    }
+
+    func setDuplicateKeeper(groupID: String, fileID: String) {
+        guard let gIdx = duplicateGroups.firstIndex(where: { $0.id == groupID }) else { return }
+        for fIdx in duplicateGroups[gIdx].files.indices {
+            let isKeeper = duplicateGroups[gIdx].files[fIdx].id == fileID
+            duplicateGroups[gIdx].files[fIdx].isKeeper = isKeeper
+            duplicateGroups[gIdx].files[fIdx].isSelectedForRemoval = !isKeeper
+        }
+    }
+
+    func toggleDuplicateSelection(groupID: String, fileID: String) {
+        guard let gIdx = duplicateGroups.firstIndex(where: { $0.id == groupID }),
+              let fIdx = duplicateGroups[gIdx].files.firstIndex(where: { $0.id == fileID }) else { return }
+        if duplicateGroups[gIdx].files[fIdx].isKeeper { return }
+        duplicateGroups[gIdx].files[fIdx].isSelectedForRemoval.toggle()
+    }
+
+    func trashSelectedDuplicates() async {
+        guard !isCleaningDuplicates else { return }
+        isCleaningDuplicates = true
+        let result = await duplicateService.trashSelected(groups: duplicateGroups, exclusions: exclusionPaths)
+        for path in result.paths.prefix(100) {
+            logStore.append(
+                module: "duplicates",
+                action: "Trash Copy",
+                target: path,
+                bytesFreed: 0,
+                succeeded: true
+            )
+        }
+        if result.trashed > 0 {
+            logStore.append(
+                module: "duplicates",
+                action: "Dedup Summary",
+                target: duplicateFolder.path,
+                bytesFreed: result.freedBytes,
+                succeeded: true,
+                note: "\(result.trashed) copies moved to Trash"
+            )
+        }
+        isCleaningDuplicates = false
+        showToast("Moved \(result.trashed) duplicate copies to Trash · Freed \(ByteFormatter.string(result.freedBytes))")
+        startDuplicateScan()
+    }
+
+    // MARK: - AI Assistant & "能不能删" Actions
+
+    func askAI(target: AIAskTarget) {
+        aiAskTarget = target
+        aiAskAnswer = nil
+        isAIAskLoading = true
+        let cfg = aiConfig
+        Task {
+            let answer = await aiService.askAboutTarget(target, config: cfg)
+            self.aiAskAnswer = answer
+            self.isAIAskLoading = false
+        }
+    }
+
+    func continueAskInAssistant() {
+        guard let target = aiAskTarget, let answer = aiAskAnswer else { return }
+        let userQ = "\(target.title)" + (target.path.map { " (\($0))" } ?? "") + " — \(target.kind.questionPhrase)"
+        aiMessages.append(AIChatMessage(isUser: true, content: userQ))
+        aiMessages.append(AIChatMessage(isUser: false, content: answer.fullText))
+        aiAskTarget = nil
+        selectedSection = .aiAssistant
+    }
+
+    func sendAIChatMessage(_ text: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isAIChatLoading else { return }
+        let historySnapshot = aiMessages
+        aiMessages.append(AIChatMessage(isUser: true, content: trimmed))
+        isAIChatLoading = true
+
+        let summary = buildSystemSummaryForAI()
+        let result = await aiService.sendChat(
+            history: historySnapshot,
+            userText: trimmed,
+            systemSummary: summary,
+            config: aiConfig
+        )
+        switch result {
+        case .success(let reply):
+            aiMessages.append(AIChatMessage(isUser: false, content: reply))
+        case .failure(let err):
+            aiMessages.append(AIChatMessage(isUser: false, content: "⚠️ \(err.localizedDescription)"))
+            showToast(err.localizedDescription, isError: true)
+        }
+        isAIChatLoading = false
+    }
+
+    func clearAIChat() {
+        aiMessages.removeAll()
+    }
+
+    func testAIConnection() async {
+        isTestingAI = true
+        aiTestResultText = nil
+        let result = await aiService.testConnection(config: aiConfig)
+        switch result {
+        case .success(let msg):
+            aiTestSucceeded = true
+            aiTestResultText = msg
+            showToast("AI connection verified")
+        case .failure(let err):
+            aiTestSucceeded = false
+            aiTestResultText = err.localizedDescription
+            showToast("AI connection failed", isError: true)
+        }
+        isTestingAI = false
+    }
+
+    func detectLocalOllamaModels() async {
+        let models = await aiService.detectOllamaModels(baseURL: aiConfig.baseURL)
+        detectedOllamaModels = models
+        if let first = models.first {
+            aiConfig.model = first
+            showToast("Detected \(models.count) Ollama models · Selected \(first)")
+        } else {
+            showToast("No running local Ollama found on port 11434", isError: true)
+        }
+    }
+
+    private func buildSystemSummaryForAI() -> String {
+        let t = telemetry
+        let topJunk = junkCategories
+            .filter { $0.totalSize > 0 }
+            .sorted { $0.totalSize > $1.totalSize }
+            .prefix(5)
+            .map { "\($0.localizedTitle): \(ByteFormatter.string($0.totalSize)) (\($0.safety.localizedTitle))" }
+            .joined(separator: "; ")
+        let riskSummary = riskReport?.findings.prefix(5).map { "[\($0.severity.label)] \($0.title)" }.joined(separator: "; ") ?? "None"
+        return """
+        - Disk: Used \(ByteFormatter.string(t.diskUsedBytes)) / Total \(ByteFormatter.string(t.diskTotalBytes)), Available \(ByteFormatter.string(t.diskAvailableBytes))
+        - Telemetry: CPU \(String(format: "%.1f", t.cpuTotalPercent))%, GPU(\(t.gpuModel)) \(String(format: "%.0f", t.gpuDevicePercent))%, RAM \(String(format: "%.1f", t.memoryPercent))% (\(ByteFormatter.memoryString(t.memoryUsedBytes))/\(ByteFormatter.memoryString(t.memoryTotalBytes)))
+        - Reclaimable Junk: \(ByteFormatter.string(totalJunkFoundBytes)) (Top: \(topJunk))
+        - Listening Ports: \(listeningPortCount)
+        - Startup Items: \(startupItems.count)
+        - Security Audit (Score \(riskReport?.score ?? 100)): \(riskSummary)
+        """
+    }
+
+    // MARK: - Toast Helper
+
+    func showToast(_ message: String, isError: Bool = false) {
+        toastMessage = message
+        toastIsError = isError
+        Task {
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            if self.toastMessage == message {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self.toastMessage = nil
+                }
+            }
+        }
+    }
+}
