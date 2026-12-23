@@ -28,4 +28,30 @@ PopMac is a native macOS system cleaner, real-time performance monitor, app unin
 
 # Run unit tests
 swift test
+
+# Build Universal Binary + compressed DMG locally
+POPMAC_VERSION=1.0.0 POPMAC_ARCH=universal ./scripts/build-app.sh release --no-install
+POPMAC_VERSION=1.0.0 POPMAC_ARCH=universal ./scripts/package-dmg.sh build/PopMac.app
 ```
+
+## Automated GitHub Releases
+
+Pushing a version tag matching `v*` triggers `.github/workflows/release.yml`, which runs tests, builds a macOS Universal Binary (`arm64` + `x86_64`), packages a `.dmg` with `SHA256SUMS.txt`, and publishes a GitHub Release automatically:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+### Optional: Apple Developer ID Signing & Notarization
+
+Without extra secrets, releases are built with ad-hoc signing so the workflow works immediately. To enable full Apple Developer ID signing and notarization, add the following repository secrets in GitHub (**Settings → Secrets and variables → Actions**):
+
+| Secret | Description |
+| --- | --- |
+| `APPLE_CERT_BASE64` | Base64-encoded `.p12` Developer ID Application certificate (`base64 -i cert.p12 \| pbcopy`) |
+| `APPLE_CERT_PASSWORD` | Password used to export the `.p12` certificate |
+| `APPLE_SIGN_IDENTITY` | Signing identity name, e.g. `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | Apple ID email for `xcrun notarytool` (optional, enables notarization) |
+| `APPLE_TEAM_ID` | 10-character Apple Developer Team ID |
+| `APPLE_APP_PASSWORD` | App-specific password generated at [appleid.apple.com](https://appleid.apple.com) |

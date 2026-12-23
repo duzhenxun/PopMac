@@ -1,0 +1,221 @@
+name: Release macOS DMG
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version for manual build (e.g. 1.0.0)'
+        required: false
+        default: '0.0.0-dev'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Universal macOS DMG & Publish Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version || true
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Resolve release version and signing mode
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          APPLE_CERT_BASE64: ${{ secrets.APPLE_CERT_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+            IS_TAG="true"
+          else
+            TAG=""
+            VERSION="${INPUT_VERSION#v}"
+            VERSION="${VERSION:-0.0.0-dev}"
+            IS_TAG="false"
+          fi
+
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          HAS_SIGNING="false"
+          if [[ -n "$APPLE_CERT_BASE64" && -n "$APPLE_CERT_PASSWORD" && -n "$APPLE_SIGN_IDENTITY" ]]; then
+            HAS_SIGNING="true"
+          fi
+
+          HAS_NOTARY="false"
+          if [[ "$HAS_SIGNING" == "true" && -n "$APPLE_ID" && -n "$APPLE_TEAM_ID" && -n "$APPLE_APP_PASSWORD" ]]; then
+            HAS_NOTARY="true"
+          fi
+
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "is_tag=$IS_TAG"
+            echo "is_prerelease=$IS_PRERELEASE"
+            echo "has_signing=$HAS_SIGNING"
+            echo "has_notary=$HAS_NOTARY"
+            echo "dmg_name=PopMac-${VERSION}-universal.dmg"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved version=$VERSION is_tag=$IS_TAG has_signing=$HAS_SIGNING has_notary=$HAS_NOTARY"
+
+      - name: Import Apple Developer ID certificate (optional)
+        if: steps.meta.outputs.has_signing == 'true'
+        env:
+          APPLE_CERT_BASE64: ${{ secrets.APPLE_CERT_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/popmac-signing.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+
+          echo "$APPLE_CERT_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" \
+            -P "$APPLE_CERT_PASSWORD" \
+            -A -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          rm -f "$CERT_PATH"
+
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: Build Universal PopMac.app
+        env:
+          POPMAC_VERSION: ${{ steps.meta.outputs.version }}
+          POPMAC_BUILD_NUMBER: ${{ github.run_number }}
+          POPMAC_ARCH: universal
+          POPMAC_SIGN_ID: ${{ steps.meta.outputs.has_signing == 'true' && secrets.APPLE_SIGN_IDENTITY || '' }}
+          POPMAC_ADHOC: ${{ steps.meta.outputs.has_signing == 'true' && '0' || '1' }}
+        run: |
+          chmod +x scripts/build-app.sh scripts/package-dmg.sh
+          ./scripts/build-app.sh release --no-install
+          lipo -info build/PopMac.app/Contents/MacOS/PopMac
+          codesign --verify --deep --strict --verbose=2 build/PopMac.app
+
+      - name: Package DMG and checksum
+        env:
+          POPMAC_VERSION: ${{ steps.meta.outputs.version }}
+          POPMAC_ARCH: universal
+          POPMAC_SIGN_ID: ${{ steps.meta.outputs.has_signing == 'true' && secrets.APPLE_SIGN_IDENTITY || '' }}
+        run: |
+          ./scripts/package-dmg.sh build/PopMac.app
+
+      - name: Notarize and staple DMG (optional)
+        if: steps.meta.outputs.has_notary == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          DMG_PATH: build/${{ steps.meta.outputs.dmg_name }}
+        run: |
+          xcrun notarytool submit "$DMG_PATH" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" \
+            --wait
+          xcrun stapler staple "$DMG_PATH"
+          xcrun stapler validate "$DMG_PATH"
+          (
+            cd build
+            shasum -a 256 "${{ steps.meta.outputs.dmg_name }}" > SHA256SUMS.txt
+          )
+          cat build/SHA256SUMS.txt
+
+      - name: Upload DMG build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PopMac-${{ steps.meta.outputs.version }}-macos-universal
+          path: |
+            build/${{ steps.meta.outputs.dmg_name }}
+            build/SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          DMG_NAME: ${{ steps.meta.outputs.dmg_name }}
+          HAS_NOTARY: ${{ steps.meta.outputs.has_notary }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          CHECKSUM="$(cat build/SHA256SUMS.txt)"
+
+          if [[ "$HAS_NOTARY" == "true" ]]; then
+            SIGN_NOTE="This build is signed with an Apple Developer ID certificate and notarized by Apple."
+          else
+            SIGN_NOTE="> **Note:** This build is ad-hoc signed (not Apple notarized). If macOS Gatekeeper blocks first launch, right-click **PopMac.app** -> **Open**, or run \`xattr -cr /Applications/PopMac.app\` in Terminal."
+          fi
+
+          cat > "$NOTES_FILE" <<EOF
+          ## PopMac ${VERSION} (macOS Universal: Apple Silicon & Intel)
+
+          ### Installation
+          1. Download \`${DMG_NAME}\` below.
+          2. Open the DMG and drag **PopMac.app** into **Applications**.
+          3. Launch **PopMac** from Applications.
+
+          ${SIGN_NOTE}
+
+          ### SHA-256 Checksum
+          \`\`\`text
+          ${CHECKSUM}
+          \`\`\`
+          EOF
+
+          EXTRA_FLAGS=()
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "build/${DMG_NAME}" \
+              "build/SHA256SUMS.txt" \
+              --clobber
+            gh release edit "$TAG" \
+              --title "PopMac ${TAG}" \
+              --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" \
+              "build/${DMG_NAME}" \
+              "build/SHA256SUMS.txt" \
+              --title "PopMac ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              --generate-notes \
+              "${EXTRA_FLAGS[@]}"
+          fi
+
+      - name: Clean up temporary signing keychain
+        if: always() && env.KEYCHAIN_PATH != ''
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH" || true

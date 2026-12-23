@@ -5,16 +5,41 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${1:-release}"
 APP_NAME="PopMac"
 BUNDLE_ID="com.popmac.app"
+APP_VERSION="${POPMAC_VERSION:-1.0.0}"
+APP_VERSION="${APP_VERSION#v}"
+BUILD_NUMBER="${POPMAC_BUILD_NUMBER:-1}"
+TARGET_ARCH="${POPMAC_ARCH:-native}"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RES_DIR="$CONTENTS/Resources"
 
-echo "==> Building $APP_NAME ($CONFIG)..."
+ARCH_ARGS=()
+case "$TARGET_ARCH" in
+  native|"")
+    ;;
+  universal)
+    ARCH_ARGS=(--arch arm64 --arch x86_64)
+    ;;
+  arm64|x86_64)
+    ARCH_ARGS=(--arch "$TARGET_ARCH")
+    ;;
+  *)
+    echo "Error: unsupported POPMAC_ARCH '$TARGET_ARCH' (expected: native, universal, arm64, x86_64)"
+    exit 1
+    ;;
+esac
+
+echo "==> Building $APP_NAME ($CONFIG, version=$APP_VERSION, build=$BUILD_NUMBER, arch=$TARGET_ARCH)..."
 cd "$ROOT_DIR"
-swift build -c "$CONFIG"
-BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/$APP_NAME"
+if [[ ${#ARCH_ARGS[@]} -gt 0 ]]; then
+  swift build -c "$CONFIG" "${ARCH_ARGS[@]}"
+  BIN_PATH="$(swift build -c "$CONFIG" "${ARCH_ARGS[@]}" --show-bin-path)/$APP_NAME"
+else
+  swift build -c "$CONFIG"
+  BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/$APP_NAME"
+fi
 
 if [[ ! -f "$BIN_PATH" ]]; then
   echo "Error: compiled binary not found at $BIN_PATH"
@@ -249,9 +274,11 @@ cat > "$CONTENTS/Info.plist" <<PLIST
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>$APP_VERSION</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$BUILD_NUMBER</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>
@@ -265,19 +292,20 @@ PLIST
 # Prefer a stable Apple Development / Developer ID signing identity so macOS TCC
 # (Full Disk Access) persists permanently across rebuilds instead of breaking on ad-hoc cdhash changes.
 SIGN_ID="${POPMAC_SIGN_ID:-}"
-if [[ -z "$SIGN_ID" ]]; then
+if [[ -z "$SIGN_ID" && "${POPMAC_ADHOC:-0}" != "1" ]]; then
   SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null \
     | grep -E 'Developer ID Application|Apple Development' \
     | head -n 1 \
     | sed -E 's/.*"([^"]+)".*/\1/' || true)"
 fi
 
-if [[ -n "$SIGN_ID" ]]; then
+if [[ -n "$SIGN_ID" && "$SIGN_ID" != "-" ]]; then
   echo "==> Code signing with stable identity: $SIGN_ID"
-  codesign --force --deep --options runtime --sign "$SIGN_ID" "$APP_BUNDLE" 2>/dev/null \
+  codesign --force --deep --options runtime --timestamp --sign "$SIGN_ID" "$APP_BUNDLE" 2>/dev/null \
+    || codesign --force --deep --options runtime --sign "$SIGN_ID" "$APP_BUNDLE" 2>/dev/null \
     || codesign --force --deep --sign "$SIGN_ID" "$APP_BUNDLE"
 else
-  echo "==> Ad-hoc code signing (no Apple Development identity found)..."
+  echo "==> Ad-hoc code signing..."
   codesign --force --deep --sign - "$APP_BUNDLE"
 fi
 
