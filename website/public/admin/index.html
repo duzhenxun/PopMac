@@ -270,6 +270,43 @@
         <button class="btn btn-primary" onclick="saveEmailSettings()">保存邮件配置</button>
         <div id="debugOtpBox" class="debug-otp" style="display:none;"></div>
       </div>
+
+      <div class="card">
+        <h2>
+          <span>第三方快捷登录配置（Google 邮箱 & 微信开放平台扫码）</span>
+          <span style="display:flex;gap:6px;">
+            <span id="googleOAuthPill" class="pill pill-warn">Google 未配置</span>
+            <span id="wechatOAuthPill" class="pill pill-warn">微信未配置</span>
+          </span>
+        </h2>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label>Google Client ID（OAuth 2.0 Web）</label>
+            <input id="s_google_client_id" placeholder="xxxx.apps.googleusercontent.com" />
+          </div>
+          <div>
+            <label>Google Client Secret</label>
+            <input id="s_google_client_secret" placeholder="GOCSPX-..." />
+          </div>
+        </div>
+        <div style="background:#f7f9fc;border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--text-2);margin-bottom:14px;">
+          Google 授权重定向 URI：<code class="mono">https://popmac.xs25.cn/api/auth/google/callback</code>
+        </div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label>微信开放平台网站应用 AppID</label>
+            <input id="s_wechat_app_id" placeholder="wx..." />
+          </div>
+          <div>
+            <label>微信开放平台 AppSecret</label>
+            <input id="s_wechat_app_secret" placeholder="32 位 AppSecret" />
+          </div>
+        </div>
+        <div style="background:#f7f9fc;border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--text-2);margin-bottom:14px;">
+          微信开放平台授权回调域：<code class="mono">popmac.xs25.cn</code> · 回调地址：<code class="mono">https://popmac.xs25.cn/api/auth/wechat/callback</code>
+        </div>
+        <button class="btn btn-primary" onclick="saveOAuthSettings()">保存第三方登录配置</button>
+      </div>
     </div>
 
     <!-- Tab 2: Payment & Plans -->
@@ -477,6 +514,8 @@
         "ai_upstream_base_url", "ai_upstream_model", "ai_upstream_api_key",
         "free_signup_credits", "credits_per_chat", "credits_per_batch",
         "resend_api_key", "resend_from_email",
+        "google_client_id", "google_client_secret",
+        "wechat_app_id", "wechat_app_secret",
         "payment_mode", "allow_public_mock_checkout", "app_public_url",
         "mor_api_key", "mor_webhook_secret",
         "lite_price_usd", "lite_credits", "mor_checkout_url_lite",
@@ -495,6 +534,14 @@
       const resendPill = document.getElementById("resendStatusPill");
       resendPill.textContent = s.resend_configured ? "Resend 已就绪" : "调试模式（未配 Resend）";
       resendPill.className = `pill ${s.resend_configured ? "pill-ok" : "pill-warn"}`;
+
+      const gPill = document.getElementById("googleOAuthPill");
+      gPill.textContent = s.google_oauth_configured ? "Google 已启用" : "Google 未配置";
+      gPill.className = `pill ${s.google_oauth_configured ? "pill-ok" : "pill-warn"}`;
+
+      const wPill = document.getElementById("wechatOAuthPill");
+      wPill.textContent = s.wechat_oauth_configured ? "微信扫码已启用" : "微信未配置";
+      wPill.className = `pill ${s.wechat_oauth_configured ? "pill-ok" : "pill-warn"}`;
 
       const whPill = document.getElementById("webhookStatusPill");
       whPill.textContent = s.mor_webhook_configured ? "Webhook Secret 已配置" : "Webhook Secret 未配置";
@@ -532,7 +579,12 @@
 
       document.getElementById("usersTableBody").innerHTML = (d.registeredUsers || []).map((u) => `
         <tr>
-          <td><strong>${esc(u.email)}</strong><div class="mono" style="color:var(--text-2);font-size:11px;">${esc(u.id)}</div></td>
+          <td>
+            <strong>${esc(u.display_name || u.email)}</strong>
+            ${u.google_sub ? `<span class="pill pill-ok" style="margin-left:4px;">Google</span>` : ""}
+            ${u.wechat_openid ? `<span class="pill pill-ok" style="margin-left:4px;">微信</span>` : ""}
+            <div class="mono" style="color:var(--text-2);font-size:11px;">${esc(u.email)} · ${esc(u.id)}</div>
+          </td>
           <td><strong>${u.credit_balance}</strong></td>
           <td>${u.paid_orders_count} 单 · $${((u.total_spent_cents || 0) / 100).toFixed(2)}</td>
           <td>${u.ai_calls_count} 次</td>
@@ -647,6 +699,9 @@
     }
     function saveEmailSettings() {
       saveKeys(["resend_api_key", "resend_from_email"]);
+    }
+    function saveOAuthSettings() {
+      saveKeys(["google_client_id", "google_client_secret", "wechat_app_id", "wechat_app_secret"]);
     }
     function savePaySettings() {
       saveKeys([

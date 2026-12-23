@@ -49,18 +49,24 @@ export async function onRequestGet({ request, env }) {
     }
 
     const [user, settings] = await Promise.all([
-      env.DB.prepare("SELECT id, email, credit_balance FROM users WHERE id = ? LIMIT 1")
+      env.DB.prepare("SELECT id, email, display_name, credit_balance FROM users WHERE id = ? LIMIT 1")
         .bind(row.user_id)
         .first(),
       getSettingsMap(env.DB),
     ]);
+
+    const rawEmail = user?.email || row.email;
+    const friendlyLabel = user?.display_name
+      ? (String(rawEmail).endsWith("@wechat.popmac.local") ? `${user.display_name} (微信)` : rawEmail)
+      : rawEmail;
 
     return jsonResponse({
       status: "approved",
       token: row.session_token,
       user: {
         id: user?.id || row.user_id,
-        email: user?.email || row.email,
+        email: friendlyLabel,
+        displayName: user?.display_name || friendlyLabel,
         creditBalance: Number(user?.credit_balance ?? 0),
       },
       creditsPerChat: Number(settings.credits_per_chat || "1"),

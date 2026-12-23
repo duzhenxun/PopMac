@@ -1058,10 +1058,27 @@
       <button class="modal-close" type="button" onclick="closeAuthModal()">×</button>
 
       <div id="authLoginView">
-        <h3 style="font-size:20px;margin-bottom:6px;" data-i18n="auth.title">邮箱验证码登录 PopMac</h3>
+        <h3 style="font-size:20px;margin-bottom:6px;" data-i18n="auth.title">登录 PopMac 会员账户</h3>
         <p style="font-size:13px;color:var(--text-2);margin-bottom:16px;" data-i18n="auth.sub">
-          无需记忆密码，新邮箱登录自动获赠 15 AI Credits，与 Mac 客户端通用。
+          支持 Google、微信扫码或邮箱 6 位验证码登录，新账号获赠 15 AI Credits，与 Mac 客户端通用。
         </p>
+
+        <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;">
+          <a class="btn btn-secondary" href="/api/auth/google?returnTo=/" style="width:100%;justify-content:center;font-size:14px;padding:10px 14px;">
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
+            <span data-i18n="auth.google">使用 Google 邮箱一键登录</span>
+          </a>
+          <a class="btn" href="/api/auth/wechat?returnTo=/" style="width:100%;justify-content:center;font-size:14px;padding:10px 14px;background:#07c160;color:#fff;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.69 4C4.45 4 1 6.91 1 10.5c0 2.04 1.11 3.86 2.86 5.05l-.72 2.17 2.51-1.26c.96.28 1.98.44 3.04.44.32 0 .64-.02.95-.05-.2-.63-.31-1.3-.31-1.99 0-3.32 3.09-6.01 6.9-6.01.36 0 .71.03 1.06.08C16.58 6.13 13 4 8.69 4zm-2.6 5.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.2 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.16.95c-3.35 0-6.07 2.29-6.07 5.12 0 2.83 2.72 5.12 6.07 5.12.74 0 1.45-.11 2.11-.32l1.98 1-.57-1.71c1.38-.95 2.28-2.42 2.28-4.09 0-2.83-2.72-5.12-5.8-5.12zm-2.06 4.18a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84zm4.12 0a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84z"/></svg>
+            <span data-i18n="auth.wechat">微信扫码登录</span>
+          </a>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text-3);font-size:12px;">
+          <div style="flex:1;height:1px;background:var(--border);"></div>
+          <span data-i18n="auth.orEmail">或使用邮箱验证码</span>
+          <div style="flex:1;height:1px;background:var(--border);"></div>
+        </div>
 
         <div style="margin-bottom:12px;">
           <input class="input-field" id="authEmailInput" type="email" placeholder="you@example.com" />
@@ -1117,8 +1134,11 @@
         "redeem.title": "已有激活码 / 兑换码？立即充值到账",
         "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，Credits 秒到账并同步所有设备。",
         "redeem.btn": "立即兑换",
-        "auth.title": "邮箱验证码登录 PopMac",
-        "auth.sub": "无需记忆密码，新邮箱登录自动获赠 15 AI Credits，与 Mac 客户端通用。",
+        "auth.title": "登录 PopMac 会员账户",
+        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，新账号获赠 15 AI Credits，与 Mac 客户端通用。",
+        "auth.google": "使用 Google 邮箱一键登录",
+        "auth.wechat": "微信扫码登录",
+        "auth.orEmail": "或使用邮箱验证码",
         "nav.download": "下载 macOS 版",
         "hero.badge": "macOS 13+ · Universal（Apple Silicon & Intel）",
         "hero.title1": "让你的 Mac 更干净、更透明、",
@@ -1187,8 +1207,11 @@
         "redeem.title": "Have an Activation Code? Redeem Instantly",
         "redeem.sub": "Redeem right here or inside the PopMac app—credits sync immediately across all your Macs.",
         "redeem.btn": "Redeem",
-        "auth.title": "Sign in to PopMac via Email",
-        "auth.sub": "Passwordless 6-digit code. New accounts receive 15 free AI Credits.",
+        "auth.title": "Sign in to PopMac",
+        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code. New accounts get 15 free AI Credits.",
+        "auth.google": "Continue with Google",
+        "auth.wechat": "Sign in with WeChat QR",
+        "auth.orEmail": "or sign in with email code",
         "nav.download": "Download for Mac",
         "hero.badge": "macOS 13+ · Universal (Apple Silicon & Intel)",
         "hero.title1": "Keep your Mac clean, fast,",
@@ -1369,9 +1392,13 @@
       if (currentUser) {
         loginView.style.display = "none";
         accView.style.display = "block";
-        const shortEmail = currentUser.email.split("@")[0];
-        navText.textContent = `${shortEmail} · ${currentUser.creditBalance} Cr`;
-        document.getElementById("accEmailText").textContent = currentUser.email;
+        const shortName = currentUser.displayName
+          ? currentUser.displayName.slice(0, 14)
+          : currentUser.email.split("@")[0];
+        navText.textContent = `${shortName} · ${currentUser.creditBalance} Cr`;
+        document.getElementById("accEmailText").textContent = currentUser.displayName && currentUser.email.endsWith("@wechat.popmac.local")
+          ? `${currentUser.displayName}（微信登录）`
+          : currentUser.email;
         document.getElementById("accCreditsVal").textContent = currentUser.creditBalance;
       } else {
         loginView.style.display = "block";
@@ -1536,9 +1563,23 @@
 
     loadPlans();
     loadMe();
-    if (new URLSearchParams(location.search).get("payment") === "success") {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("payment") === "success") {
       showWebToast("支付完成！正在同步你的 AI Credits 余额...");
       setTimeout(loadMe, 2500);
+    }
+    if (qs.get("auth") === "google_ok") {
+      showWebToast("Google 账号登录成功！");
+    } else if (qs.get("auth") === "wechat_ok") {
+      showWebToast("微信扫码登录成功！");
+    } else if (qs.get("auth_error")) {
+      const errMap = {
+        google_not_configured: "尚未在 /admin 配置 Google OAuth Client ID / Secret，请先使用邮箱验证码登录",
+        wechat_not_configured: "尚未在 /admin 配置微信开放平台 AppID / AppSecret，请先使用邮箱验证码登录",
+        google_cancelled: "已取消 Google 登录",
+        wechat_cancelled: "已取消微信扫码登录",
+      };
+      showWebToast(errMap[qs.get("auth_error")] || `登录失败：${qs.get("auth_error")}`, true);
     }
   </script>
 </body>

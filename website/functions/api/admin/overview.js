@@ -46,7 +46,7 @@ export async function onRequestGet({ request, env }) {
       ).first(),
       env.DB.prepare(
         `SELECT
-           u.id, u.email, u.credit_balance, u.free_credits_granted, u.created_at, u.last_login_at,
+           u.id, u.email, u.display_name, u.google_sub, u.wechat_openid, u.credit_balance, u.free_credits_granted, u.created_at, u.last_login_at,
            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS paid_orders_count,
            (SELECT COALESCE(SUM(o.amount_cents), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS total_spent_cents,
            (SELECT COUNT(*) FROM ai_usage_logs a WHERE a.user_id = u.id AND a.status = 'ok') AS ai_calls_count
@@ -105,10 +105,22 @@ export async function onRequestGet({ request, env }) {
         ...settings,
         ai_upstream_api_key: maskSecret(settings.ai_upstream_api_key),
         resend_api_key: maskSecret(settings.resend_api_key),
+        google_client_id: settings.google_client_id || env.GOOGLE_CLIENT_ID || "",
+        google_client_secret: maskSecret(settings.google_client_secret),
+        wechat_app_id: settings.wechat_app_id || env.WECHAT_APP_ID || "",
+        wechat_app_secret: maskSecret(settings.wechat_app_secret),
         mor_api_key: maskSecret(settings.mor_api_key),
         mor_webhook_secret: maskSecret(settings.mor_webhook_secret),
         ai_key_configured: Boolean((settings.ai_upstream_api_key || env.AI_UPSTREAM_API_KEY || "").trim()),
         resend_configured: Boolean((settings.resend_api_key || env.RESEND_API_KEY || "").trim()),
+        google_oauth_configured: Boolean(
+          (settings.google_client_id || env.GOOGLE_CLIENT_ID || "").trim() &&
+          (settings.google_client_secret || env.GOOGLE_CLIENT_SECRET || "").trim()
+        ),
+        wechat_oauth_configured: Boolean(
+          (settings.wechat_app_id || env.WECHAT_APP_ID || "").trim() &&
+          (settings.wechat_app_secret || env.WECHAT_APP_SECRET || "").trim()
+        ),
         mor_webhook_configured: Boolean((settings.mor_webhook_secret || env.MOR_WEBHOOK_SECRET || "").trim()),
         using_default_passcode: !env.ADMIN_PASSCODE,
       },
@@ -152,6 +164,10 @@ export async function onRequestPost({ request, env }) {
         "mor_checkout_url_pro",
         "resend_api_key",
         "resend_from_email",
+        "google_client_id",
+        "google_client_secret",
+        "wechat_app_id",
+        "wechat_app_secret",
         "ai_upstream_base_url",
         "ai_upstream_api_key",
         "ai_upstream_model",

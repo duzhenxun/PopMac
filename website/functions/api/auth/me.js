@@ -36,11 +36,17 @@ export async function onRequestGet({ request, env }) {
         .all(),
     ]);
 
+    const displayLabel = user.display_name || (String(user.email || "").endsWith("@wechat.popmac.local") ? "微信用户" : user.email);
+
     return jsonResponse({
       authenticated: true,
       user: {
         id: user.id,
         email: user.email,
+        displayName: displayLabel,
+        avatarUrl: user.avatar_url || null,
+        hasGoogle: Boolean(user.google_sub),
+        hasWeChat: Boolean(user.wechat_openid),
         creditBalance: Number(user.credit_balance ?? 0),
         createdAt: Number(user.created_at),
       },
