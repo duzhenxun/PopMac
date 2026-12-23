@@ -63,9 +63,9 @@ To automatically mirror every tagged `.dmg`, `SHA256SUMS.txt`, and `latest.json`
 | Secret / Variable | Description |
 | --- | --- |
 | `R2_ACCOUNT_ID` (Secret) | Cloudflare Account ID |
-| `R2_ACCESS_KEY_ID` (Secret) | Cloudflare R2 API Token Access Key ID (Object Read & Write) |
-| `R2_SECRET_ACCESS_KEY` (Secret) | Cloudflare R2 API Token Secret Access Key |
-| `R2_BUCKET_NAME` (Secret) | Target R2 bucket name |
+| `R2_BUCKET_NAME` (Secret) | Target R2 bucket name (e.g. `popmac`) |
+| `CLOUDFLARE_API_TOKEN` (Secret, Option A) | Cloudflare API Token with R2 write permission (uses `wrangler r2 object put`) |
+| `R2_ACCESS_KEY_ID` & `R2_SECRET_ACCESS_KEY` (Secrets, Option B) | Optional S3-compatible R2 API Token keys (uses `aws s3 cp`) |
 | `R2_PUBLIC_BASE_URL` (Variable, optional) | Public base URL (defaults to `https://popmac.xs25.cn`) |
 
 Uploaded paths on `https://popmac.xs25.cn`:

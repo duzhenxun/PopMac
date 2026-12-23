@@ -42,6 +42,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -75,8 +76,10 @@ jobs:
           fi
 
           HAS_R2="false"
-          if [[ -n "$R2_ACCOUNT_ID" && -n "$R2_ACCESS_KEY_ID" && -n "$R2_SECRET_ACCESS_KEY" && -n "$R2_BUCKET_NAME" ]]; then
-            HAS_R2="true"
+          if [[ -n "$R2_ACCOUNT_ID" && -n "$R2_BUCKET_NAME" ]]; then
+            if [[ -n "$CLOUDFLARE_API_TOKEN" ]] || [[ -n "$R2_ACCESS_KEY_ID" && -n "$R2_SECRET_ACCESS_KEY" ]]; then
+              HAS_R2="true"
+            fi
           fi
 
           R2_BASE="${R2_PUBLIC_BASE_URL%/}"
@@ -165,6 +168,7 @@ jobs:
       - name: Upload DMG and manifest to Cloudflare R2 (optional)
         if: steps.meta.outputs.is_tag == 'true' && steps.meta.outputs.has_r2 == 'true'
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
