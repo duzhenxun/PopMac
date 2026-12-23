@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PopMac — 原生 macOS 清理、性能监控、安全审计与 AI 助手</title>
+  <meta name="description" content="PopMac 是一款原生 SwiftUI 打造的 macOS 系统清理、实时性能监控、应用卸载、端口启动项管理、恶意软件审计与 AI 诊断助手。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --primary: #08b873;
+      --primary-dark: #00945c;
+      --primary-deep: #007a4b;
+      --primary-tint: #ebfcf5;
+      --primary-border: #b8eed7;
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #e5eaf0;
+      --text: #1c242e;
+      --text-2: #5b6778;
+      --text-3: #8c98a9;
+      --blue: #2985f2;
+      --amber: #e08a1a;
+      --coral: #ed5440;
+      --purple: #7d5ceb;
+      --shadow-sm: 0 2px 10px rgba(15, 33, 25, 0.05);
+      --shadow-lg: 0 24px 60px rgba(10, 42, 28, 0.12);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(3, 184, 115, 0.28);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      color: var(--text-2);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover { color: var(--primary-dark); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lang-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 12px 22px;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-sm {
+      padding: 8px 16px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #09c47b, #00995d);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(8, 184, 115, 0.28);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px rgba(8, 184, 115, 0.36);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      background: radial-gradient(circle at 50% -10%, rgba(8, 184, 115, 0.16), transparent 62%);
+    }
+
+    .hero-inner {
+      text-align: center;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      border: 1px solid var(--primary-border);
+      color: var(--primary-deep);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(8, 184, 115, 0.22);
+    }
+
+    h1 {
+      font-size: clamp(34px, 5vw, 54px);
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      margin-bottom: 18px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(120deg, #00945c, #08b873, #17a589);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      font-size: 18px;
+      color: var(--text-2);
+      margin-bottom: 30px;
+      max-width: 640px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .release-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px 18px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .sha-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      font-size: 12px;
+      color: var(--text-2);
+      cursor: pointer;
+    }
+
+    .sha-pill:hover {
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    /* App Window Mockup */
+    .mockup-wrap {
+      margin-top: 48px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 360px;
+      text-align: left;
+    }
+
+    .mock-sidebar {
+      background: linear-gradient(180deg, #00b870 0%, #00995c 100%);
+      color: #fff;
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 18px;
+      padding-left: 6px;
+    }
+
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+
+    .mock-nav-item {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0.88;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .mock-nav-item.active {
+      background: rgba(255, 255, 255, 0.22);
+      opacity: 1;
+      font-weight: 600;
+    }
+
+    .mock-main {
+      background: #f7f9fc;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .mock-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .mock-title { font-size: 18px; font-weight: 700; }
+    .mock-pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    .mock-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .mock-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .mock-card .label { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
+    .mock-card .val { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .mock-card .sub { font-size: 11px; color: var(--primary-dark); margin-top: 4px; }
+
+    .mock-rows {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .mock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .mock-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .tag-safe { background: var(--primary-tint); color: var(--primary-dark); }
+    .tag-blue { background: #ebf4ff; color: #1b6de0; }
+    .tag-amber { background: #fff4e3; color: #b96e0a; }
+
+    /* Sections */
+    section { padding: 64px 0; }
+
+    .section-head {
+      text-align: center;
+      max-width: 660px;
+      margin: 0 auto 42px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(26px, 3.2vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .section-head p { color: var(--text-2); font-size: 16px; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary-border);
+    }
+
+    .icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      margin-bottom: 16px;
+      background: var(--primary-tint);
+      color: var(--primary-dark);
+    }
+
+    .feature-card h3 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .feature-card p {
+      font-size: 14px;
+      color: var(--text-2);
+    }
+
+    /* AI Banner */
+    .ai-box {
+      background: linear-gradient(135deg, #0d261d 0%, #0a3d2b 58%, #07593d 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 44px 40px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 32px;
+      align-items: center;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .ai-box h2 { font-size: 30px; line-height: 1.2; margin-bottom: 14px; }
+    .ai-box p { color: rgba(255, 255, 255, 0.82); font-size: 15px; margin-bottom: 18px; }
+
+    .provider-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .ai-list {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 14px;
+    }
+
+    .ai-list div { display: flex; gap: 10px; align-items: flex-start; }
+
+    /* Install guide */
+    .install-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary-tint);
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .step h4 { font-size: 15px; margin-bottom: 6px; }
+    .step p { font-size: 13px; color: var(--text-2); }
+
+    .cmd-box {
+      background: #141c24;
+      color: #e6f4ee;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover { background: var(--primary); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 44px;
+      color: var(--text-2);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a:hover { color: var(--primary-dark); }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .mockup-wrap { grid-template-columns: 1fr; }
+      .mock-sidebar { flex-direction: row; overflow-x: auto; padding: 12px; }
+      .traffic-lights { display: none; }
+      .mock-stats { grid-template-columns: repeat(2, 1fr); }
+      .grid-3, .steps, .ai-box { grid-template-columns: 1fr; }
+      .ai-box { padding: 28px 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/">
+        <img src="/favicon.svg" alt="PopMac Logo" />
+        <span>PopMac</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="nav.features">核心功能</a>
+        <a href="#ai" data-i18n="nav.ai">AI 诊断</a>
+        <a href="#install" data-i18n="nav.install">安装指引</a>
+        <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="lang-btn" id="langToggle" type="button">EN</button>
+        <a class="btn btn-primary btn-sm" id="navDownloadBtn" href="/releases/latest/PopMac-universal.dmg" data-i18n="nav.download">下载 macOS 版</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-inner">
+          <div class="badge">
+            <span class="badge-dot"></span>
+            <span id="versionBadge" data-i18n="hero.badge">macOS 13+ · Universal（Apple Silicon & Intel）</span>
+          </div>
+          <h1>
+            <span data-i18n="hero.title1">让你的 Mac 更干净、更透明、</span><br />
+            <span class="gradient-text" data-i18n="hero.title2">一切状态由 AI 一键看懂</span>
+          </h1>
+          <p class="hero-sub" data-i18n="hero.sub">
+            原生 SwiftUI 打造的 macOS 清理与系统管家：深度缓存清理、实时 CPU/温度/GPU 监控、完整应用卸载、端口与启动项管控、安全审计与内置 AI 助手，一站搞定。
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" id="heroDownloadBtn" href="/releases/latest/PopMac-universal.dmg">
+              <span>⬇</span>
+              <span id="heroDownloadText" data-i18n="hero.download">免费下载 DMG（Cloudflare R2 高速通道）</span>
+            </a>
+            <a class="btn btn-secondary" id="githubReleaseBtn" href="https://github.com/duzhenxun/PopMac/releases" target="_blank" rel="noopener" data-i18n="hero.github">
+              GitHub Releases
+            </a>
+          </div>
+          <div class="release-meta">
+            <span id="releaseInfoText" data-i18n="hero.metaDefault">支持 Apple Silicon (M1–M4) 与 Intel Mac · 原生轻量化体积</span>
+            <button class="sha-pill" id="shaPill" type="button" style="display:none;" title="Click to copy SHA-256">
+              <span>SHA-256:</span>
+              <span id="shaShort"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mockup-wrap" aria-hidden="true">
+          <div class="mock-sidebar">
+            <div class="traffic-lights">
+              <span class="dot r"></span>
+              <span class="dot y"></span>
+              <span class="dot g"></span>
+            </div>
+            <div class="mock-nav-item active" data-i18n="mock.cleaner">✦ 垃圾清理</div>
+            <div class="mock-nav-item" data-i18n="mock.monitor">⚡ 性能监控</div>
+            <div class="mock-nav-item" data-i18n="mock.uninstall">📦 应用卸载</div>
+            <div class="mock-nav-item" data-i18n="mock.ports">🔌 端口管理</div>
+            <div class="mock-nav-item" data-i18n="mock.startup">🚀 启动项</div>
+            <div class="mock-nav-item" data-i18n="mock.security">🛡 安全审计</div>
+            <div class="mock-nav-item" data-i18n="mock.ai">✨ AI 助手</div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-header">
+              <div class="mock-title" data-i18n="mock.header">Mac 实时体检总览</div>
+              <span class="mock-pill" data-i18n="mock.pill">Cloudflare R2 极速分发</span>
+            </div>
+            <div class="mock-stats">
+              <div class="mock-card">
+                <div class="label">CPU / Temp</div>
+                <div class="val">14.2%</div>
+                <div class="sub">Apple Silicon · 44°C</div>
+              </div>
+              <div class="mock-card">
+                <div class="label" data-i18n="mock.mem">内存占用</div>
+                <div class="val">11.8 GB</div>
+                <div class="sub">Pressure Normal</div>
+              </div>
+              <div class="mock-card">
+                <div class="label" data-i18n="mock.reclaim">可安全释放</div>
+                <div class="val">18.6 GB</div>
+                <div class="sub">Xcode · Brew · Cache</div>
+              </div>
+              <div class="mock-card">
+                <div class="label" data-i18n="mock.score">安全健康分</div>
+                <div class="val">96 / 100</div>
+                <div class="sub">SIP · XProtect · YARA</div>
+              </div>
+            </div>
+            <div class="mock-rows">
+              <div class="mock-row">
+                <span><strong>Xcode DerivedData</strong> · ~/Library/Developer/Xcode/DerivedData</span>
+                <span class="mock-tag tag-safe" data-i18n="mock.tag1">AI 判定：可安全清理 · 9.4 GB</span>
+              </div>
+              <div class="mock-row">
+                <span><strong>node :3000</strong> · next-server (PID 4182)</span>
+                <span class="mock-tag tag-blue" data-i18n="mock.tag2">开发工具 · 本地监听</span>
+              </div>
+              <div class="mock-row">
+                <span><strong>TCC Privacy & Startup Audit</strong> · LaunchAgents / Daemons</span>
+                <span class="mock-tag tag-amber" data-i18n="mock.tag3">原生签名校验已就绪</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="feat.title">六大原生能力，专为开发者与重度 Mac 用户打造</h2>
+          <p data-i18n="feat.sub">纯 Swift 编写，零 Electron 臃肿运行时，所有清理操作默认移入废纸篓并附完整操作审计日志。</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="feature-card">
+            <div class="icon-box">🧹</div>
+            <h3 data-i18n="f1.title">深度垃圾与开发缓存清理</h3>
+            <p data-i18n="f1.desc">覆盖系统日志、浏览器、微信/钉钉容器，以及 Xcode、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发缓存。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">📊</div>
+            <h3 data-i18n="f2.title">实时性能监控 & 菜单栏</h3>
+            <p data-i18n="f2.desc">监控多核 CPU、Apple Silicon 温度、GPU、内存压力与 Swap、磁盘读写吞吐、网速，并支持进程详情与强杀管控。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">📦</div>
+            <h3 data-i18n="f3.title">大文件、重复文件与应用卸载</h3>
+            <p data-i18n="f3.desc">三阶段哈希极速去重、大文件扫描，以及精准匹配容器/偏好/启动项残留的完整应用卸载器。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🔌</div>
+            <h3 data-i18n="f4.title">端口监听与进程溯源</h3>
+            <p data-i18n="f4.desc">一眼看清占用 TCP/UDP 端口的真实宿主应用、脚本入口与工作目录，一键释放卡死的本地开发端口。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🚀</div>
+            <h3 data-i18n="f5.title">启动项管理与签名核验</h3>
+            <p data-i18n="f5.desc">扫描用户与系统级 LaunchAgents / LaunchDaemons，调用原生 Security.framework 核验代码签名，一键清理孤儿残留项。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🛡</div>
+            <h3 data-i18n="f6.title">全维度安全与恶意软件审计</h3>
+            <p data-i18n="f6.desc">核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH 后门，内置 Elastic YARA 与 SHA-256 威胁情报。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai">
+      <div class="container">
+        <div class="ai-box">
+          <div>
+            <h2 data-i18n="ai.title">不知道某个缓存、端口或启动项能不能关？直接问内置 AI</h2>
+            <p data-i18n="ai.desc">
+              支持单条精准诊断与一键批量智能分类，既支持本地免费 Ollama 与自定义 API Key（DeepSeek / Qwen / OpenAI / 智谱 GLM），也可平滑接入官方云端 AI 服务。
+            </p>
+            <div class="provider-chips">
+              <span class="chip">DeepSeek</span>
+              <span class="chip">Qwen 通义千问</span>
+              <span class="chip">OpenAI</span>
+              <span class="chip">Zhipu GLM</span>
+              <span class="chip">Ollama (Local)</span>
+              <span class="chip">OpenAI-Compatible</span>
+            </div>
+          </div>
+          <div class="ai-list">
+            <div><span>✓</span><span data-i18n="ai.p1"><strong>批量分类：</strong>一键对几十个监听端口、启动项与缓存目录打上「可关闭 / 开发工具 / 系统核心 / 高危」标签。</span></div>
+            <div><span>✓</span><span data-i18n="ai.p2"><strong>删除前评估：</strong>明确告知文件用途、删除后果与操作建议，不再盲删踩坑。</span></div>
+            <div><span>✓</span><span data-i18n="ai.p3"><strong>隐私优先：</strong>仅发送路径/进程元信息，绝不上传用户个人文件内容。</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="inst.title">30 秒完成安装</h2>
+          <p data-i18n="inst.sub">所有安装包通过 Cloudflare R2 全球边缘节点直出，支持断点续传与 SHA-256 校验。</p>
+        </div>
+
+        <div class="install-card">
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <h4 data-i18n="inst.s1t">下载 Universal DMG</h4>
+              <p data-i18n="inst.s1d">点击页面下载按钮，一份安装包同时原生适配 Apple Silicon 与 Intel 芯片。</p>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <h4 data-i18n="inst.s2t">拖入 Applications</h4>
+              <p data-i18n="inst.s2d">双击打开 DMG，将 PopMac.app 拖入右侧 Applications 文件夹即可完成安装。</p>
+            </div>
+            <div class="step">
+              <div class="step-num">3</div>
+              <h4 data-i18n="inst.s3t">按需授予完全磁盘访问</h4>
+              <p data-i18n="inst.s3d">应用内置引导，授权后即可开启微信缓存、废纸篓与 TCC 隐私数据库深度扫描。</p>
+            </div>
+          </div>
+
+          <p style="font-size: 13px; color: var(--text-2); margin-bottom: 10px;" data-i18n="inst.gatekeeper">
+            提示：如当前版本尚未公证导致 macOS 提示“无法验证开发者”，在终端执行下方命令即可解除隔离标记并正常打开：
+          </p>
+          <div class="cmd-box">
+            <code id="xattrCmd">xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app</code>
+            <button class="copy-btn" id="copyCmdBtn" type="button" data-i18n="inst.copy">复制命令</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© <span id="year"></span> PopMac · Hosted on Cloudflare Pages + R2 (`popmac.xs25.cn`)</div>
+      <div class="footer-links">
+        <a href="/releases/latest/PopMac-universal.dmg" data-i18n="foot.latest">下载最新版 DMG</a>
+        <a href="/releases/latest.json" target="_blank" rel="noopener">latest.json</a>
+        <a href="/releases/latest/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS</a>
+        <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      zh: {
+        "nav.features": "核心功能",
+        "nav.ai": "AI 诊断",
+        "nav.install": "安装指引",
+        "nav.download": "下载 macOS 版",
+        "hero.badge": "macOS 13+ · Universal（Apple Silicon & Intel）",
+        "hero.title1": "让你的 Mac 更干净、更透明、",
+        "hero.title2": "一切状态由 AI 一键看懂",
+        "hero.sub": "原生 SwiftUI 打造的 macOS 清理与系统管家：深度缓存清理、实时 CPU/温度/GPU 监控、完整应用卸载、端口与启动项管控、安全审计与内置 AI 助手，一站搞定。",
+        "hero.download": "免费下载 DMG（高速直连）",
+        "hero.github": "GitHub Releases",
+        "hero.metaDefault": "支持 Apple Silicon (M1–M4) 与 Intel Mac · 原生轻量化体积",
+        "mock.cleaner": "✦ 垃圾清理",
+        "mock.monitor": "⚡ 性能监控",
+        "mock.uninstall": "📦 应用卸载",
+        "mock.ports": "🔌 端口管理",
+        "mock.startup": "🚀 启动项",
+        "mock.security": "🛡 安全审计",
+        "mock.ai": "✨ AI 助手",
+        "mock.header": "Mac 实时体检总览",
+        "mock.pill": "Cloudflare R2 极速分发",
+        "mock.mem": "内存占用",
+        "mock.reclaim": "可安全释放",
+        "mock.score": "安全健康分",
+        "mock.tag1": "AI 判定：可安全清理 · 9.4 GB",
+        "mock.tag2": "开发工具 · 本地监听",
+        "mock.tag3": "原生签名校验已就绪",
+        "feat.title": "六大原生能力，专为开发者与重度 Mac 用户打造",
+        "feat.sub": "纯 Swift 编写，零 Electron 臃肿运行时，所有清理操作默认移入废纸篓并附完整操作审计日志。",
+        "f1.title": "深度垃圾与开发缓存清理",
+        "f1.desc": "覆盖系统日志、浏览器、微信/钉钉容器，以及 Xcode、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发缓存。",
+        "f2.title": "实时性能监控 & 菜单栏",
+        "f2.desc": "监控多核 CPU、Apple Silicon 温度、GPU、内存压力与 Swap、磁盘读写吞吐、网速，并支持进程详情与强杀管控。",
+        "f3.title": "大文件、重复文件与应用卸载",
+        "f3.desc": "三阶段哈希极速去重、大文件扫描，以及精准匹配容器/偏好/启动项残留的完整应用卸载器。",
+        "f4.title": "端口监听与进程溯源",
+        "f4.desc": "一眼看清占用 TCP/UDP 端口的真实宿主应用、脚本入口与工作目录，一键释放卡死的本地开发端口。",
+        "f5.title": "启动项管理与签名核验",
+        "f5.desc": "扫描用户与系统级 LaunchAgents / LaunchDaemons，调用原生 Security.framework 核验代码签名，一键清理孤儿残留项。",
+        "f6.title": "全维度安全与恶意软件审计",
+        "f6.desc": "核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH 后门，内置 Elastic YARA 与 SHA-256 威胁情报。",
+        "ai.title": "不知道某个缓存、端口或启动项能不能关？直接问内置 AI",
+        "ai.desc": "支持单条精准诊断与一键批量智能分类，既支持本地免费 Ollama 与自定义 API Key（DeepSeek / Qwen / OpenAI / 智谱 GLM），也可平滑接入官方云端 AI 服务。",
+        "ai.p1": "<strong>批量分类：</strong>一键对几十个监听端口、启动项与缓存目录打上「可关闭 / 开发工具 / 系统核心 / 高危」标签。",
+        "ai.p2": "<strong>删除前评估：</strong>明确告知文件用途、删除后果与操作建议，不再盲删踩坑。",
+        "ai.p3": "<strong>隐私优先：</strong>仅发送路径/进程元信息，绝不上传用户个人文件内容。",
+        "inst.title": "30 秒完成安装",
+        "inst.sub": "所有安装包通过 Cloudflare R2 全球边缘节点直出，支持断点续传与 SHA-256 校验。",
+        "inst.s1t": "下载 Universal DMG",
+        "inst.s1d": "点击页面下载按钮，一份安装包同时原生适配 Apple Silicon 与 Intel 芯片。",
+        "inst.s2t": "拖入 Applications",
+        "inst.s2d": "双击打开 DMG，将 PopMac.app 拖入右侧 Applications 文件夹即可完成安装。",
+        "inst.s3t": "按需授予完全磁盘访问",
+        "inst.s3d": "应用内置引导，授权后即可开启微信缓存、废纸篓与 TCC 隐私数据库深度扫描。",
+        "inst.gatekeeper": "提示：如当前版本尚未公证导致 macOS 提示“无法验证开发者”，在终端执行下方命令即可解除隔离标记并正常打开：",
+        "inst.copy": "复制命令",
+        "inst.copied": "已复制",
+        "foot.latest": "下载最新版 DMG"
+      },
+      en: {
+        "nav.features": "Features",
+        "nav.ai": "AI Advisor",
+        "nav.install": "Install",
+        "nav.download": "Download for Mac",
+        "hero.badge": "macOS 13+ · Universal (Apple Silicon & Intel)",
+        "hero.title1": "Keep your Mac clean, fast,",
+        "hero.title2": "and explained by built-in AI",
+        "hero.sub": "Native SwiftUI cleaner, real-time CPU/temp/GPU monitor, full app uninstaller, port & LaunchAgent manager, security auditor, and AI assistant in one lightweight macOS app.",
+        "hero.download": "Download DMG (Fast R2 CDN)",
+        "hero.github": "GitHub Releases",
+        "hero.metaDefault": "Apple Silicon (M1–M4) & Intel Universal Binary · Native SwiftUI",
+        "mock.cleaner": "✦ Junk Cleaner",
+        "mock.monitor": "⚡ Live Monitor",
+        "mock.uninstall": "📦 Uninstaller",
+        "mock.ports": "🔌 Ports",
+        "mock.startup": "🚀 Startup Items",
+        "mock.security": "🛡 Security Audit",
+        "mock.ai": "✨ AI Advisor",
+        "mock.header": "Mac Real-Time Health Overview",
+        "mock.pill": "Delivered via Cloudflare R2",
+        "mock.mem": "Memory Used",
+        "mock.reclaim": "Safe to Clean",
+        "mock.score": "Security Score",
+        "mock.tag1": "AI: Safe to clean · 9.4 GB",
+        "mock.tag2": "Dev Tool · Localhost",
+        "mock.tag3": "Native signature verified",
+        "feat.title": "Six native modules built for power users & developers",
+        "feat.sub": "Pure Swift & SwiftUI with zero Electron overhead. Every cleanup moves files safely to Trash with a full activity audit log.",
+        "f1.title": "Deep System & Developer Cache Cleaner",
+        "f1.desc": "Clean app caches, browser caches, IM containers, plus Xcode DerivedData, Homebrew, npm/pnpm, Go, Cargo, Python, and Playwright caches.",
+        "f2.title": "Real-Time Telemetry & Menu Bar",
+        "f2.desc": "Track per-core CPU, Apple Silicon temperature, GPU utilization, memory pressure, swap, disk I/O, network speed, and active processes.",
+        "f3.title": "Large Files, Duplicates & Uninstaller",
+        "f3.desc": "Multi-stage SHA-256 duplicate finder, large file explorer, and complete app uninstaller matching containers, preferences, and agents.",
+        "f4.title": "Port Inspector & Process Lineage",
+        "f4.desc": "Trace every listening TCP/UDP port back to its parent app, script target, and working directory—release stuck dev ports in one click.",
+        "f5.title": "Startup Manager & Code Signature Check",
+        "f5.desc": "Audit user and system LaunchAgents/LaunchDaemons with native Security.framework signature verification and safe orphan cleanup.",
+        "f6.title": "Security Baseline & Malware Audit",
+        "f6.desc": "Inspect SIP, Gatekeeper, Firewall, XProtect, TCC privacy grants, /etc/hosts, proxies, SSH keys, plus Elastic YARA & SHA-256 threat intel.",
+        "ai.title": "Unsure what a cache, port, or daemon does? Ask built-in AI",
+        "ai.desc": "Get single-item verdicts or one-click batch classification across ports, startup items, and caches using local Ollama or OpenAI-compatible models.",
+        "ai.p1": "<strong>Batch Classification:</strong> Tag dozens of ports, startup agents, and caches as Safe / Dev Tool / System / Risky in one shot.",
+        "ai.p2": "<strong>Impact Before Action:</strong> Understand exact purpose and consequences before deleting files or stopping services.",
+        "ai.p3": "<strong>Privacy First:</strong> Only metadata paths and names are analyzed—never your personal files.",
+        "inst.title": "Install in 30 seconds",
+        "inst.sub": "Served from Cloudflare R2 global edge with resumable downloads and SHA-256 verification.",
+        "inst.s1t": "Download Universal DMG",
+        "inst.s1d": "One compact DMG runs natively on both Apple Silicon and Intel Macs.",
+        "inst.s2t": "Drag to Applications",
+        "inst.s2d": "Open the DMG and drag PopMac.app into the Applications folder.",
+        "inst.s3t": "Optional Full Disk Access",
+        "inst.s3d": "Follow the in-app guide to enable deep scans for Trash, IM containers, and TCC privacy audits.",
+        "inst.gatekeeper": "Note: If an ad-hoc build triggers macOS Gatekeeper on first launch, run the command below in Terminal:",
+        "inst.copy": "Copy",
+        "inst.copied": "Copied",
+        "foot.latest": "Download Latest DMG"
+      }
+    };
+
+    let currentLang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    let releaseData = null;
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "";
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+    }
+
+    function applyLang() {
+      const dict = I18N[currentLang];
+      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+      document.getElementById("langToggle").textContent = currentLang === "zh" ? "EN" : "中文";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      renderReleaseMeta();
+    }
+
+    function renderReleaseMeta() {
+      if (!releaseData) return;
+      const version = releaseData.version || "";
+      const sizeStr = formatBytes(releaseData.sizeBytes);
+      const badge = document.getElementById("versionBadge");
+      const heroText = document.getElementById("heroDownloadText");
+      const metaText = document.getElementById("releaseInfoText");
+
+      if (version) {
+        badge.textContent = currentLang === "zh"
+          ? `最新版本 v${version} · macOS 13+ Universal`
+          : `Latest v${version} · macOS 13+ Universal`;
+        heroText.textContent = currentLang === "zh"
+          ? `下载 PopMac v${version}${sizeStr ? ` (${sizeStr})` : ""}`
+          : `Download PopMac v${version}${sizeStr ? ` (${sizeStr})` : ""}`;
+      }
+
+      const parts = [];
+      if (releaseData.publishedAt) {
+        parts.push(new Date(releaseData.publishedAt).toISOString().slice(0, 10));
+      }
+      if (sizeStr) parts.push(sizeStr);
+      parts.push(releaseData.notarized
+        ? (currentLang === "zh" ? "已 Apple 公证" : "Apple Notarized")
+        : (currentLang === "zh" ? "Apple Silicon & Intel 通用版" : "Universal Binary"));
+      metaText.textContent = parts.join(" · ");
+
+      const dlUrl = releaseData.downloadUrl || "/releases/latest/PopMac-universal.dmg";
+      document.getElementById("heroDownloadBtn").href = dlUrl;
+      document.getElementById("navDownloadBtn").href = dlUrl;
+      if (releaseData.githubReleaseUrl) {
+        document.getElementById("githubReleaseBtn").href = releaseData.githubReleaseUrl;
+      }
+      if (releaseData.sha256) {
+        const shaPill = document.getElementById("shaPill");
+        document.getElementById("shaShort").textContent = `${releaseData.sha256.slice(0, 14)}…`;
+        shaPill.style.display = "inline-flex";
+        shaPill.onclick = () => {
+          navigator.clipboard?.writeText(releaseData.sha256);
+          document.getElementById("shaShort").textContent = I18N[currentLang]["inst.copied"];
+          setTimeout(() => {
+            document.getElementById("shaShort").textContent = `${releaseData.sha256.slice(0, 14)}…`;
+          }, 1500);
+        };
+      }
+    }
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      applyLang();
+    });
+
+    document.getElementById("copyCmdBtn").addEventListener("click", () => {
+      const cmd = document.getElementById("xattrCmd").textContent;
+      const btn = document.getElementById("copyCmdBtn");
+      navigator.clipboard?.writeText(cmd);
+      btn.textContent = I18N[currentLang]["inst.copied"];
+      setTimeout(() => { btn.textContent = I18N[currentLang]["inst.copy"]; }, 1500);
+    });
+
+    document.getElementById("year").textContent = String(new Date().getFullYear());
+    applyLang();
+
+    fetch("/releases/latest.json", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.version) {
+          releaseData = data;
+          renderReleaseMeta();
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

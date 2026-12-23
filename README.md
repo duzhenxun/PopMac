@@ -72,3 +72,20 @@ Uploaded paths on `https://popmac.xs25.cn`:
 - Versioned DMG: `https://popmac.xs25.cn/releases/v<version>/PopMac-<version>-universal.dmg`
 - Stable latest DMG: `https://popmac.xs25.cn/releases/latest/PopMac-universal.dmg`
 - Update manifest: `https://popmac.xs25.cn/releases/latest.json`
+
+## Official Website & Same-Domain R2 Hosting (`website/`)
+
+The `website/` directory is a ready-to-deploy **Cloudflare Pages + Pages Functions** project that serves the PopMac landing page on `https://popmac.xs25.cn/` and streams `/releases/*` directly from your R2 bucket (supporting HTTP Range resumable downloads, ETag/304, and `latest.json` auto-discovery):
+
+1. In Cloudflare Dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and select `duzhenxun/PopMac`.
+2. Set **Root directory** to `website`, **Build command** to empty, and **Build output directory** to `public`.
+3. Under **Settings → Bindings**, add an **R2 bucket** binding with variable name `RELEASES_BUCKET` pointing to your R2 bucket (e.g. `popmac`).
+4. Under **Custom domains**, bind `popmac.xs25.cn`.
+
+You can also preview or deploy via Wrangler CLI:
+
+```bash
+cd website
+npx wrangler pages dev public
+npx wrangler pages deploy public --project-name popmac-website
+```

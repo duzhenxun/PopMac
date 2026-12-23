@@ -1,0 +1,7 @@
+name = "popmac-website"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[[r2_buckets]]
+binding = "RELEASES_BUCKET"
+bucket_name = "popmac"
