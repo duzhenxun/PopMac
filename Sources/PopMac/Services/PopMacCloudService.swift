@@ -79,8 +79,8 @@ enum PopMacCloudKeychain {
 // MARK: - PopMac Cloud Membership & Redeem Code Client
 
 actor PopMacCloudService {
-    static let baseOrigin = "https://popmac.xs25.cn"
-    static let pricingURL = URL(string: "https://popmac.xs25.cn/#pricing")!
+    static let baseOrigin = "https://popmac.app"
+    static let pricingURL = URL(string: "https://popmac.app/#pricing")!
 
     func startDesktopAuth() async -> Result<DesktopAuthStartInfo, Error> {
         guard let url = URL(string: "\(Self.baseOrigin)/api/auth/desktop/start") else {

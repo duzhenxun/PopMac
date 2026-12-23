@@ -60,7 +60,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       .run();
 
     const resendKey = (settings.resend_api_key || env.RESEND_API_KEY || "").trim();
-    const fromEmail = (settings.resend_from_email || "PopMac <noreply@xs25.cn>").trim();
+    const fromEmail = (settings.resend_from_email || "PopMac <noreply@popmac.app>").trim();
 
     if (resendKey) {
       const sendTask = (async () => {

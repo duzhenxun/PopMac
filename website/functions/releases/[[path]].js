@@ -2,7 +2,7 @@
  * Cloudflare Pages Function: /releases/*
  *
  * Streams PopMac release artifacts directly from the bound Cloudflare R2 bucket
- * (`RELEASES_BUCKET`) under https://popmac.xs25.cn/releases/* with full HTTP
+ * (`RELEASES_BUCKET`) under https://popmac.app/releases/* with full HTTP
  * Range (resumable DMG download), HEAD, ETag/304, and Cache-Control support.
  */
 

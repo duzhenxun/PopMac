@@ -7,7 +7,7 @@ export const SESSION_COOKIE_NAME = "pm_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 365; // 365 days
 
 export const DEFAULT_SETTINGS = {
-  app_public_url: "https://popmac.xs25.cn",
+  app_public_url: "https://popmac.app",
   free_signup_credits: "15",
   credits_per_chat: "1",
   credits_per_batch: "2",
@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS = {
   mor_checkout_url_starter: "",
   mor_checkout_url_pro: "",
   resend_api_key: "",
-  resend_from_email: "PopMac <noreply@xs25.cn>",
+  resend_from_email: "PopMac <noreply@popmac.app>",
   google_client_id: "",
   google_client_secret: "",
   wechat_app_id: "",

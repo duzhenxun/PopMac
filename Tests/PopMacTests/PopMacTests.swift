@@ -75,6 +75,20 @@ final class PopMacTests: XCTestCase {
         L10n.current = .en
     }
 
+    func testSystemLanguageDetection() {
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["zh-Hans-CN", "en-US"]), .zhHans)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["zh_CN"]), .zhHans)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["zh-Hant-TW", "en-US"]), .zhHant)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["zh-HK"]), .zhHant)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["ja-JP"]), .ja)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["de-DE"]), .de)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["ko-KR"]), .ko)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["fr-FR"]), .fr)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["es-ES", "ja-JP"]), .ja)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: ["es-ES", "ru-RU"]), .en)
+        XCTAssertEqual(AppLanguage.detectSystemLanguage(preferredLanguages: []), .en)
+    }
+
     func testLargeFileScannerThresholdAndCategoryClassification() async throws {
         XCTAssertEqual(LargeFileCategory.classify(extension: "mp4"), .video)
         XCTAssertEqual(LargeFileCategory.classify(extension: "dmg"), .diskImage)
@@ -399,7 +413,7 @@ final class PopMacTests: XCTestCase {
           "sizeBytes": 12345678,
           "sha256": "5d7c6d9fbea8f0c297aeaa1e8d66804f01bd29e9696914165a4f1f4dc9831553",
           "notarized": false,
-          "downloadUrl": "https://popmac.xs25.cn/releases/v0.0.2/PopMac-0.0.2-universal.dmg",
+          "downloadUrl": "https://popmac.app/releases/v0.0.2/PopMac-0.0.2-universal.dmg",
           "githubReleaseUrl": "https://github.com/duzhenxun/PopMac/releases/tag/v0.0.2"
         }
         """.data(using: .utf8)!
@@ -407,7 +421,7 @@ final class PopMacTests: XCTestCase {
         XCTAssertNotNil(r2Info)
         XCTAssertEqual(r2Info?.version, "0.0.2")
         XCTAssertEqual(r2Info?.sizeBytes, 12345678)
-        XCTAssertEqual(r2Info?.downloadURL.absoluteString, "https://popmac.xs25.cn/releases/v0.0.2/PopMac-0.0.2-universal.dmg")
+        XCTAssertEqual(r2Info?.downloadURL.absoluteString, "https://popmac.app/releases/v0.0.2/PopMac-0.0.2-universal.dmg")
 
         let ghJSON = """
         {

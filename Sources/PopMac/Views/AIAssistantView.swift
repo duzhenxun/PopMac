@@ -836,7 +836,7 @@ struct AIConfigFormView: View {
                             Text("登录 PopMac Cloud AI（免配 Key · 新用户送 15 Credits）")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(PulseTheme.textPrimary)
-                            Text("点击按钮将在浏览器打开 popmac.xs25.cn 完成邮箱授权，授权后客户端自动登录并同步余额。")
+                            Text("点击按钮将在浏览器打开 popmac.app 完成授权，授权后客户端自动登录并同步余额。")
                                 .font(.system(size: 11.5))
                                 .foregroundColor(PulseTheme.textSecondary)
                         }

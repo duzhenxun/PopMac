@@ -27,7 +27,7 @@ enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var defaultBaseURL: String {
         switch self {
-        case .popmacCloud: return "https://popmac.xs25.cn/api/v1"
+        case .popmacCloud: return "https://popmac.app/api/v1"
         case .deepseek: return "https://api.deepseek.com/v1"
         case .qwen: return "https://dashscope.aliyuncs.com/compatible-mode/v1"
         case .openai: return "https://api.openai.com/v1"

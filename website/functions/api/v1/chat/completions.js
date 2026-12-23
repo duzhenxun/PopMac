@@ -56,7 +56,7 @@ export async function onRequestPost({ request, env }) {
     });
 
     if (!deduction.ok) {
-      const origin = (settings.app_public_url || env.APP_URL || "https://popmac.xs25.cn").replace(/\/+$/, "");
+      const origin = (settings.app_public_url || env.APP_URL || "https://popmac.app").replace(/\/+$/, "");
       return errorResponse(
         `AI Credits 余额不足（当前剩余 ${deduction.balanceAfter}，本次需要 ${cost}）。请前往官网充值。`,
         402,

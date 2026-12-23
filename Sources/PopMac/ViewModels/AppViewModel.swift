@@ -1550,7 +1550,7 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - PopMac Cloud AI Membership & Redemption Actions
 
-    /// Standard desktop OAuth-style login: opens popmac.xs25.cn/auth/desktop in default browser
+    /// Standard desktop OAuth-style login: opens popmac.app/auth/desktop in default browser
     /// and completes login automatically via either `popmac://auth/callback` deep link or 2s polling.
     func startBrowserCloudLogin() async {
         guard !isCloudAuthBusy else { return }

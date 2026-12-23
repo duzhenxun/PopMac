@@ -99,7 +99,7 @@ export async function onRequestPost({ request, env }) {
     const plan = plansMap[planKey];
 
     const paymentMode = settings.payment_mode || "mock";
-    const configuredOrigin = (settings.app_public_url || env.APP_URL || "https://popmac.xs25.cn")
+    const configuredOrigin = (settings.app_public_url || env.APP_URL || "https://popmac.app")
       .trim()
       .replace(/\/+$/, "");
 

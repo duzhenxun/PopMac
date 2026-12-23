@@ -56,7 +56,7 @@ Without extra secrets, releases are built with ad-hoc signing so the workflow wo
 | `APPLE_TEAM_ID` | 10-character Apple Developer Team ID |
 | `APPLE_APP_PASSWORD` | App-specific password generated at [appleid.apple.com](https://appleid.apple.com) |
 
-### Optional: Cloudflare R2 Mirror Distribution (`popmac.xs25.cn`)
+### Optional: Cloudflare R2 Mirror Distribution (`popmac.app`)
 
 To automatically mirror every tagged `.dmg`, `SHA256SUMS.txt`, and `latest.json` to Cloudflare R2 (zero egress fee, fast downloads in China and globally), configure these repository secrets in GitHub (**Settings → Secrets and variables → Actions**):
 
@@ -66,21 +66,21 @@ To automatically mirror every tagged `.dmg`, `SHA256SUMS.txt`, and `latest.json`
 | `R2_BUCKET_NAME` (Secret) | Target R2 bucket name (e.g. `popmac`) |
 | `CLOUDFLARE_API_TOKEN` (Secret, Option A) | Cloudflare API Token with R2 write permission (uses `wrangler r2 object put`) |
 | `R2_ACCESS_KEY_ID` & `R2_SECRET_ACCESS_KEY` (Secrets, Option B) | Optional S3-compatible R2 API Token keys (uses `aws s3 cp`) |
-| `R2_PUBLIC_BASE_URL` (Variable, optional) | Public base URL (defaults to `https://popmac.xs25.cn`) |
+| `R2_PUBLIC_BASE_URL` (Variable, optional) | Public base URL (defaults to `https://popmac.app`) |
 
-Uploaded paths on `https://popmac.xs25.cn`:
-- Versioned DMG: `https://popmac.xs25.cn/releases/v<version>/PopMac-<version>-universal.dmg`
-- Stable latest DMG: `https://popmac.xs25.cn/releases/latest/PopMac-universal.dmg`
-- Update manifest: `https://popmac.xs25.cn/releases/latest.json`
+Uploaded paths on `https://popmac.app`:
+- Versioned DMG: `https://popmac.app/releases/v<version>/PopMac-<version>-universal.dmg`
+- Stable latest DMG: `https://popmac.app/releases/latest/PopMac-universal.dmg`
+- Update manifest: `https://popmac.app/releases/latest.json`
 
 ## Official Website & Same-Domain R2 Hosting (`website/`)
 
-The `website/` directory is a ready-to-deploy **Cloudflare Pages + Pages Functions** project that serves the PopMac landing page on `https://popmac.xs25.cn/` and streams `/releases/*` directly from your R2 bucket (supporting HTTP Range resumable downloads, ETag/304, and `latest.json` auto-discovery):
+The `website/` directory is a ready-to-deploy **Cloudflare Pages + Pages Functions** project that serves the PopMac landing page on `https://popmac.app/` and streams `/releases/*` directly from your R2 bucket (supporting HTTP Range resumable downloads, ETag/304, and `latest.json` auto-discovery):
 
 1. In Cloudflare Dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and select `duzhenxun/PopMac`.
 2. Set **Root directory** to `website`, **Build command** to empty, and **Build output directory** to `public`.
 3. Under **Settings → Bindings**, add an **R2 bucket** binding with variable name `RELEASES_BUCKET` pointing to your R2 bucket (e.g. `popmac`).
-4. Under **Custom domains**, bind `popmac.xs25.cn`.
+4. Under **Custom domains**, bind `popmac.app`.
 
 You can also preview or deploy via Wrangler CLI:
 

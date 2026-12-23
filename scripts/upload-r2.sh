@@ -28,7 +28,7 @@ else
   exit 1
 fi
 
-PUBLIC_BASE_URL="${R2_PUBLIC_BASE_URL:-https://popmac.xs25.cn}"
+PUBLIC_BASE_URL="${R2_PUBLIC_BASE_URL:-https://popmac.app}"
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL%/}"
 
 if [[ -z "$VERSION" && -n "$TAG" ]]; then

@@ -32,9 +32,9 @@ enum AppUpdateInstallOutcome: Sendable {
 // MARK: - Native DMG Auto-Update Service
 
 actor AppUpdateService {
-    static let r2ManifestURL = URL(string: "https://popmac.xs25.cn/releases/latest.json")!
+    static let r2ManifestURL = URL(string: "https://popmac.app/releases/latest.json")!
     static let githubLatestAPIURL = URL(string: "https://api.github.com/repos/duzhenxun/PopMac/releases/latest")!
-    static let defaultReleasePageURL = URL(string: "https://popmac.xs25.cn/")!
+    static let defaultReleasePageURL = URL(string: "https://popmac.app/")!
 
     // MARK: - Version Comparison
 
@@ -155,7 +155,7 @@ actor AppUpdateService {
     func checkForUpdate(currentVersion: String) async -> Result<AppReleaseInfo?, Error> {
         var lastError: Error? = nil
 
-        // 1. Primary: Cloudflare R2 / popmac.xs25.cn fast CDN manifest
+        // 1. Primary: Cloudflare R2 / popmac.app fast CDN manifest
         do {
             var req = URLRequest(url: Self.r2ManifestURL)
             req.timeoutInterval = 8
