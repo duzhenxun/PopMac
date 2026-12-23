@@ -548,9 +548,10 @@
     /* Pricing & Redeem */
     .pricing-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-      margin-bottom: 22px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+      max-width: 820px;
+      margin: 0 auto 28px;
     }
 
     .price-card {
@@ -623,11 +624,13 @@
       border: 1px solid var(--primary-border);
       border-radius: 18px;
       padding: 22px 24px;
+      max-width: 820px;
+      margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       box-shadow: var(--shadow-sm);
     }
 
@@ -635,8 +638,8 @@
       display: flex;
       gap: 10px;
       flex: 1;
-      min-width: 280px;
-      max-width: 480px;
+      min-width: 260px;
+      max-width: 390px;
     }
 
     .input-field {
@@ -950,7 +953,7 @@
           <p data-i18n="price.sub">没有包月、没有包年、没有隐形续费。六大原生 Mac 工具永久免费，仅需 $1.99 升级终身会员即可永久解锁全套 AI 智能分析。</p>
         </div>
 
-        <div class="pricing-grid" id="pricingGrid" style="grid-template-columns:repeat(2,minmax(0,1fr));max-width:780px;margin:0 auto;">
+        <div class="pricing-grid" id="pricingGrid">
           <div class="price-card">
             <h3 style="font-size:18px;">免费版 · Free</h3>
             <div class="price-val">$0 <span>永久免费</span></div>
