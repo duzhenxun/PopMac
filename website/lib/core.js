@@ -8,15 +8,15 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 365; // 365 days
 
 export const DEFAULT_SETTINGS = {
   app_public_url: "https://popmac.app",
-  free_signup_credits: "15",
+  free_signup_credits: "0",
   credits_per_chat: "1",
   credits_per_batch: "2",
-  lite_price_usd: "4.99",
-  lite_credits: "100",
-  starter_price_usd: "9.99",
-  starter_credits: "300",
-  pro_price_usd: "19.99",
-  pro_credits: "800",
+  lite_price_usd: "1.99",
+  lite_credits: "999999",
+  starter_price_usd: "1.99",
+  starter_credits: "999999",
+  pro_price_usd: "1.99",
+  pro_credits: "999999",
   payment_mode: "mock", // 'mock' | 'creem' | 'lemonsqueezy'
   mor_test_mode: "1",
   allow_public_mock_checkout: "0",
@@ -385,41 +385,38 @@ export async function deductCredits(db, { userId, amount, kind, refId = null, no
   return { ok: true, balanceAfter };
 }
 
+export function normalizePlanKey(_raw) {
+  return "pro";
+}
+
 export function buildPlansFromSettings(settings) {
-  const litePrice = Math.max(0.5, Number(settings.lite_price_usd || "4.99") || 4.99);
-  const starterPrice = Math.max(1, Number(settings.starter_price_usd || "9.99") || 9.99);
-  const proPrice = Math.max(1, Number(settings.pro_price_usd || "19.99") || 19.99);
-  const liteCredits = Math.max(1, Math.floor(Number(settings.lite_credits || "100") || 100));
-  const starterCredits = Math.max(1, Math.floor(Number(settings.starter_credits || "300") || 300));
-  const proCredits = Math.max(1, Math.floor(Number(settings.pro_credits || "800") || 800));
+  const lifetimePrice = Math.max(0.5, Number(settings.pro_price_usd || "1.99") || 1.99);
+  const lifetimeCredits = Math.max(1, Math.floor(Number(settings.pro_credits || "999999") || 999999));
+  const lifetimeTarget = (
+    settings.mor_checkout_url_pro ||
+    settings.mor_checkout_url_starter ||
+    settings.mor_checkout_url_lite ||
+    ""
+  ).trim();
+
+  const lifetimePlan = {
+    id: "pro",
+    alias: "lifetime",
+    name: "Lifetime Pro",
+    displayName: "终身会员",
+    billingCycle: "lifetime",
+    billingUnit: "终身买断",
+    priceUsd: lifetimePrice,
+    amountCents: Math.round(lifetimePrice * 100),
+    credits: lifetimeCredits,
+    productType: "popmac_lifetime_pro",
+    checkoutTarget: lifetimeTarget,
+  };
 
   return {
-    lite: {
-      id: "lite",
-      name: "Lite",
-      priceUsd: litePrice,
-      amountCents: Math.round(litePrice * 100),
-      credits: liteCredits,
-      productType: `popmac_credits_${liteCredits}_lite`,
-      checkoutTarget: (settings.mor_checkout_url_lite || "").trim(),
-    },
-    starter: {
-      id: "starter",
-      name: "Starter",
-      priceUsd: starterPrice,
-      amountCents: Math.round(starterPrice * 100),
-      credits: starterCredits,
-      productType: `popmac_credits_${starterCredits}_starter`,
-      checkoutTarget: (settings.mor_checkout_url_starter || "").trim(),
-    },
-    pro: {
-      id: "pro",
-      name: "Pro",
-      priceUsd: proPrice,
-      amountCents: Math.round(proPrice * 100),
-      credits: proCredits,
-      productType: `popmac_credits_${proCredits}_pro`,
-      checkoutTarget: (settings.mor_checkout_url_pro || "").trim(),
-    },
+    lite: lifetimePlan,
+    starter: lifetimePlan,
+    pro: lifetimePlan,
+    lifetime: lifetimePlan,
   };
 }

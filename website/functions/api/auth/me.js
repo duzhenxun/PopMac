@@ -37,6 +37,8 @@ export async function onRequestGet({ request, env }) {
     ]);
 
     const displayLabel = user.display_name || (String(user.email || "").endsWith("@wechat.popmac.local") ? "微信用户" : user.email);
+    const hasPaidOrder = (ordersRes.results || []).some((o) => o.status === "paid");
+    const isLifetimeMember = hasPaidOrder || Number(user.credit_balance ?? 0) > 0;
 
     return jsonResponse({
       authenticated: true,
@@ -47,6 +49,7 @@ export async function onRequestGet({ request, env }) {
         avatarUrl: user.avatar_url || null,
         hasGoogle: Boolean(user.google_sub),
         hasWeChat: Boolean(user.wechat_openid),
+        isLifetimeMember,
         creditBalance: Number(user.credit_balance ?? 0),
         createdAt: Number(user.created_at),
       },

@@ -6,38 +6,61 @@ import {
   grantCredits,
   hmacSha256Hex,
   jsonResponse,
+  normalizePlanKey,
   randomId,
   sha256Hex,
   timingSafeEqual,
 } from "../../../lib/core.js";
 
-function parseMorPayload(raw, fallbackHash) {
-  // 1. Creem Webhook: checkout.completed | order.paid | refund.*
+function parseMorPayload(raw, fallbackHash, plansMap = null) {
+  // 1. Creem Webhook: checkout.completed | order.paid | subscription.paid | refund.*
   if ("eventType" in raw || ("object" in raw && !("meta" in raw))) {
     const eventName = String(raw.eventType || "");
     const obj = raw.object || {};
     const orderObj = obj.order || {};
     const customerObj = obj.customer || {};
+    const productObj = obj.product || {};
     const meta = obj.metadata || orderObj.metadata || {};
+    const productId = String(productObj.id || obj.product_id || orderObj.product || "").trim();
 
     let eventType = "ignored";
-    if (eventName === "checkout.completed" || eventName === "order.paid") {
+    if (eventName === "checkout.completed" || eventName === "order.paid" || eventName === "subscription.paid") {
       eventType = "paid";
     } else if (eventName.includes("refund")) {
       eventType = "refunded";
     }
 
+    let resolvedPlan = meta.plan ? normalizePlanKey(meta.plan) : "";
+    if (!resolvedPlan && productId && plansMap) {
+      for (const [key, pl] of Object.entries(plansMap)) {
+        if (pl.checkoutTarget && pl.checkoutTarget === productId) {
+          resolvedPlan = key;
+          break;
+        }
+      }
+    }
+    if (!resolvedPlan) resolvedPlan = "starter";
+
+    const providerOrderId = String(
+      orderObj.id ||
+        obj.last_transaction_id ||
+        obj.transaction_id ||
+        (eventName === "subscription.paid" && obj.id ? `${obj.id}_${raw.id || fallbackHash.slice(0, 10)}` : obj.id) ||
+        randomId("creem_ord", 8)
+    );
+
     return {
       provider: "creem",
+      rawEventName: eventName,
       eventType,
       eventId: String(raw.id || `creem_${fallbackHash.slice(0, 20)}`),
-      providerOrderId: String(orderObj.id || obj.id || randomId("creem_ord", 8)),
+      providerOrderId,
       orderId: meta.order_id || obj.request_id || null,
       userId: meta.user_id || meta.referenceId || customerObj.external_id || null,
-      plan: meta.plan || "starter",
-      productType: String(meta.product_type || "popmac_credits_starter"),
-      amountCents: Number(orderObj.amount ?? obj.amount ?? 999),
-      currency: String(orderObj.currency || obj.currency || "USD").toUpperCase(),
+      plan: resolvedPlan,
+      productType: String(meta.product_type || `popmac_${resolvedPlan}`),
+      amountCents: Number(orderObj.amount ?? productObj.price ?? obj.amount ?? 1499),
+      currency: String(orderObj.currency || productObj.currency || obj.currency || "USD").toUpperCase(),
       customerEmail: customerObj.email ? String(customerObj.email).trim().toLowerCase() : null,
     };
   }
@@ -56,16 +79,18 @@ function parseMorPayload(raw, fallbackHash) {
     eventType = "refunded";
   }
 
+  const resolvedPlan = normalizePlanKey(custom.plan);
   return {
     provider: "lemonsqueezy",
+    rawEventName: eventName,
     eventType,
     eventId: String(raw.event_id || `ls_${data.id || fallbackHash.slice(0, 20)}_${eventName}`),
     providerOrderId: String(data.id || randomId("ls_ord", 8)),
     orderId: custom.order_id || null,
     userId: custom.user_id || null,
-    plan: custom.plan || "starter",
-    productType: String(custom.product_type || "popmac_credits_starter"),
-    amountCents: Number(attrs.total ?? 999),
+    plan: resolvedPlan,
+    productType: String(custom.product_type || `popmac_${resolvedPlan}`),
+    amountCents: Number(attrs.total ?? 1499),
     currency: String(attrs.currency || "USD").toUpperCase(),
     customerEmail: attrs.user_email ? String(attrs.user_email).trim().toLowerCase() : null,
   };
@@ -96,8 +121,9 @@ export async function onRequestPost({ request, env }) {
       return errorResponse("Invalid HMAC-SHA256 webhook signature", 401);
     }
 
+    const plansMap = buildPlansFromSettings(settings);
     const bodyHash = await sha256Hex(rawBody);
-    const parsed = parseMorPayload(JSON.parse(rawBody), bodyHash);
+    const parsed = parseMorPayload(JSON.parse(rawBody), bodyHash, plansMap);
 
     const dup = await env.DB.prepare("SELECT event_id FROM webhook_events WHERE event_id = ? LIMIT 1")
       .bind(parsed.eventId)
@@ -145,12 +171,11 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ ok: true, status: "refunded", eventId: parsed.eventId });
     }
 
-    // Paid event: resolve pending order or match user by userId/email
-    const plansMap = buildPlansFromSettings(settings);
+    // Paid event: resolve pending order or handle recurring renewal safely without double-crediting
     let matchedOrder = null;
     if (parsed.orderId) {
       matchedOrder = await env.DB.prepare(
-        "SELECT id, user_id, plan, credits_granted FROM orders WHERE id = ? LIMIT 1"
+        "SELECT id, user_id, plan, status, paid_at, credits_granted FROM orders WHERE id = ? LIMIT 1"
       )
         .bind(parsed.orderId)
         .first();
@@ -161,17 +186,53 @@ export async function onRequestPost({ request, env }) {
     let creditsToGrant = plansMap[parsed.plan]?.credits || plansMap.starter.credits;
 
     if (matchedOrder) {
-      await env.DB.prepare(
-        `UPDATE orders
-         SET status = 'paid', provider = ?, provider_order_id = ?, amount_cents = ?, currency = ?, paid_at = ?
-         WHERE id = ?`
-      )
-        .bind(parsed.provider, parsed.providerOrderId, parsed.amountCents, parsed.currency, now, matchedOrder.id)
-        .run();
-      finalOrderId = matchedOrder.id;
-      creditedUserId = matchedOrder.user_id;
-      if (Number(matchedOrder.credits_granted) > 0) {
-        creditsToGrant = Number(matchedOrder.credits_granted);
+      if (matchedOrder.status === "paid") {
+        // Initial subscription checkout may fire both checkout.completed and subscription.paid within minutes
+        const elapsedMs = now - Number(matchedOrder.paid_at || 0);
+        if (parsed.rawEventName !== "subscription.paid" || elapsedMs < 15 * 60 * 1000) {
+          return jsonResponse({
+            ok: true,
+            deduplicated: true,
+            orderId: matchedOrder.id,
+            eventId: parsed.eventId,
+          });
+        }
+        // Subsequent recurring billing renewal: create a brand-new order row & grant renewal credits
+        finalOrderId = randomId("ord");
+        creditedUserId = matchedOrder.user_id;
+        creditsToGrant = plansMap[normalizePlanKey(matchedOrder.plan)]?.credits || creditsToGrant;
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO orders
+           (id, user_id, provider, provider_order_id, plan, product_type, amount_cents, currency, status, credits_granted, paid_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?)`
+        )
+          .bind(
+            finalOrderId,
+            creditedUserId,
+            parsed.provider,
+            parsed.providerOrderId,
+            matchedOrder.plan,
+            parsed.productType,
+            parsed.amountCents,
+            parsed.currency,
+            creditsToGrant,
+            now,
+            now
+          )
+          .run();
+      } else {
+        await env.DB.prepare(
+          `UPDATE orders
+           SET status = 'paid', provider = ?, provider_order_id = ?, amount_cents = ?, currency = ?, paid_at = ?
+           WHERE id = ?`
+        )
+          .bind(parsed.provider, parsed.providerOrderId, parsed.amountCents, parsed.currency, now, matchedOrder.id)
+          .run();
+        finalOrderId = matchedOrder.id;
+        creditedUserId = matchedOrder.user_id;
+        if (Number(matchedOrder.credits_granted) > 0) {
+          creditsToGrant = Number(matchedOrder.credits_granted);
+        }
       }
     } else {
       if (!creditedUserId && parsed.customerEmail) {

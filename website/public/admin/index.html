@@ -163,10 +163,8 @@
           <div>
             <label>套餐标签</label>
             <select id="c_planLabel">
-              <option value="lite">Lite 体验包 (100)</option>
-              <option value="starter" selected>Starter 主力包 (300)</option>
-              <option value="pro">Pro 重度开发包 (800)</option>
-              <option value="promo">活动赠送 / 推广码</option>
+              <option value="pro" selected>终身会员 Lifetime Pro（解锁 AI）</option>
+              <option value="promo">活动赠送 / 内测激活码</option>
             </select>
           </div>
         </div>
@@ -348,26 +346,21 @@
           </div>
         </div>
 
-        <h3 style="font-size:14px;margin:16px 0 10px;">三档 AI Credits 套餐定价与商品映射</h3>
-        <div class="grid-3" style="margin-bottom:14px;">
-          <div style="border:1px solid var(--border);border-radius:12px;padding:12px;">
-            <strong style="display:block;margin-bottom:8px;">Lite 体验包</strong>
-            <label>价格 (USD)</label><input id="s_lite_price_usd" style="margin-bottom:8px;" />
-            <label>包含 Credits</label><input id="s_lite_credits" type="number" style="margin-bottom:8px;" />
-            <label>Creem Product ID 或 Checkout URL</label><input id="s_mor_checkout_url_lite" placeholder="prod_... 或 https://..." />
+        <h3 style="font-size:14px;margin:16px 0 10px;">终身会员商品映射（单一买断方案）</h3>
+        <div style="border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;max-width:520px;">
+          <strong style="display:block;margin-bottom:10px;">PopMac 终身会员 · Lifetime Pro（一次性买断解锁 AI）</strong>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div>
+              <label>买断价格 (USD)</label>
+              <input id="s_pro_price_usd" placeholder="1.99" />
+            </div>
+            <div>
+              <label>会员解锁 Credits 标记</label>
+              <input id="s_pro_credits" type="number" placeholder="999999" />
+            </div>
           </div>
-          <div style="border:1px solid var(--border);border-radius:12px;padding:12px;">
-            <strong style="display:block;margin-bottom:8px;">Starter 主力包（推荐）</strong>
-            <label>价格 (USD)</label><input id="s_starter_price_usd" style="margin-bottom:8px;" />
-            <label>包含 Credits</label><input id="s_starter_credits" type="number" style="margin-bottom:8px;" />
-            <label>Creem Product ID 或 Checkout URL</label><input id="s_mor_checkout_url_starter" placeholder="prod_... 或 https://..." />
-          </div>
-          <div style="border:1px solid var(--border);border-radius:12px;padding:12px;">
-            <strong style="display:block;margin-bottom:8px;">Pro 重度开发包</strong>
-            <label>价格 (USD)</label><input id="s_pro_price_usd" style="margin-bottom:8px;" />
-            <label>包含 Credits</label><input id="s_pro_credits" type="number" style="margin-bottom:8px;" />
-            <label>Creem Product ID 或 Checkout URL</label><input id="s_mor_checkout_url_pro" placeholder="prod_... 或 https://..." />
-          </div>
+          <label>Creem Product ID 或 Checkout URL</label>
+          <input id="s_mor_checkout_url_pro" placeholder="prod_... 或 https://..." />
         </div>
 
         <div style="background:#f7f9fc;border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:12.5px;margin-bottom:14px;">

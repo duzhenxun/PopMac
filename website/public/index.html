@@ -946,46 +946,34 @@
     <section id="pricing">
       <div class="container">
         <div class="section-head">
-          <h2 data-i18n="price.title">基础功能永久免费，官方托管 AI 按需充值</h2>
-          <p data-i18n="price.sub">清理、性能监控、端口/启动项与安全审计 100% 免费使用；登录邮箱即送 15 AI Credits，充值额度永久有效、Web 与 macOS 客户端实时互通。</p>
+          <h2 data-i18n="price.title">基础功能永久免费，$1.99 一次性买断解锁 AI</h2>
+          <p data-i18n="price.sub">没有包月、没有包年、没有隐形续费。六大原生 Mac 工具永久免费，仅需 $1.99 升级终身会员即可永久解锁全套 AI 智能分析。</p>
         </div>
 
-        <div class="pricing-grid" id="pricingGrid">
+        <div class="pricing-grid" id="pricingGrid" style="grid-template-columns:repeat(2,minmax(0,1fr));max-width:780px;margin:0 auto;">
           <div class="price-card">
-            <h3 style="font-size:18px;">Lite 体验包</h3>
-            <div class="price-val" id="price_lite">$4.99 <span>USD</span></div>
-            <div class="price-credits" id="credits_lite">✦ 100 AI Credits</div>
+            <h3 style="font-size:18px;">免费版 · Free</h3>
+            <div class="price-val">$0 <span>永久免费</span></div>
+            <div class="price-credits">✦ 六大原生工具全免费</div>
             <ul class="price-list">
-              <li>✓ 免配 API Key，开箱即用官方高速 AI</li>
-              <li>✓ 单项诊断 1 Credit · 批量分析 2 Credits</li>
-              <li>✓ 永久有效，永不过期</li>
+              <li>✓ 深度垃圾与开发缓存清理</li>
+              <li>✓ 实时性能监控、应用完整卸载</li>
+              <li>✓ 端口进程溯源、启动项签名核验与安全审计</li>
             </ul>
-            <button class="btn btn-secondary" onclick="startCheckout('lite')" data-i18n="price.buy">立即订购</button>
+            <a class="btn btn-secondary" href="/releases/latest/PopMac-universal.dmg" style="text-align:center;text-decoration:none;">免费下载安装</a>
           </div>
 
           <div class="price-card popular">
-            <span class="popular-tag" data-i18n="price.popular">最受欢迎</span>
-            <h3 style="font-size:18px;">Starter 主力包</h3>
-            <div class="price-val" id="price_starter">$9.99 <span>USD</span></div>
-            <div class="price-credits" id="credits_starter">✦ 300 AI Credits</div>
+            <span class="popular-tag" data-i18n="price.popular">一次性买断 · 永不续费</span>
+            <h3 style="font-size:18px;">终身会员 · Lifetime Pro</h3>
+            <div class="price-val" id="price_pro">$1.99 <span>USD · 终身</span></div>
+            <div class="price-credits" id="credits_pro">✦ 永久解锁全套 AI 功能</div>
             <ul class="price-list">
-              <li>✓ 适合日常清理、端口排查与安全审计</li>
-              <li>✓ 失败请求自动全额退还 Credits</li>
-              <li>✓ 账号在所有 Mac 设备无缝同步</li>
+              <li>✓ 永久解锁内置 AI 智能诊断与一键批量分类</li>
+              <li>✓ 免配 API Key，登录账号即开即用</li>
+              <li>✓ 一次性买断无订阅，全 Mac 设备实时同步</li>
             </ul>
-            <button class="btn btn-primary" onclick="startCheckout('starter')" data-i18n="price.buy">立即订购</button>
-          </div>
-
-          <div class="price-card">
-            <h3 style="font-size:18px;">Pro 重度开发包</h3>
-            <div class="price-val" id="price_pro">$19.99 <span>USD</span></div>
-            <div class="price-credits" id="credits_pro">✦ 800 AI Credits</div>
-            <ul class="price-list">
-              <li>✓ 折合单次成本最低，畅享高频批量分析</li>
-              <li>✓ 优先接入最新高性能推理模型</li>
-              <li>✓ 永久有效，支持随时按需续充</li>
-            </ul>
-            <button class="btn btn-secondary" onclick="startCheckout('pro')" data-i18n="price.buy">立即订购</button>
+            <button class="btn btn-primary" onclick="startCheckout('lifetime')" data-i18n="price.buy">$1.99 立即解锁终身会员</button>
           </div>
         </div>
 
@@ -1127,15 +1115,15 @@
         "nav.pricing": "定价 & 兑换",
         "nav.login": "邮箱登录",
         "nav.install": "安装指引",
-        "price.title": "基础功能永久免费，官方托管 AI 按需充值",
-        "price.sub": "清理、性能监控、端口/启动项与安全审计 100% 免费使用；登录邮箱即送 15 AI Credits，充值额度永久有效、Web 与 macOS 客户端实时互通。",
-        "price.popular": "最受欢迎",
-        "price.buy": "立即订购",
-        "redeem.title": "已有激活码 / 兑换码？立即充值到账",
-        "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，Credits 秒到账并同步所有设备。",
+        "price.title": "基础功能永久免费，$1.99 一次性买断解锁 AI",
+        "price.sub": "没有包月、没有包年、没有隐形续费。六大原生 Mac 工具永久免费，仅需 $1.99 升级终身会员即可永久解锁全套 AI 智能分析。",
+        "price.popular": "一次性买断 · 永不续费",
+        "price.buy": "$1.99 立即解锁终身会员",
+        "redeem.title": "已有激活码 / 兑换码？立即解锁终身会员",
+        "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，立即解锁终身 AI 权益并同步所有设备。",
         "redeem.btn": "立即兑换",
         "auth.title": "登录 PopMac 会员账户",
-        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，新账号获赠 15 AI Credits，与 Mac 客户端通用。",
+        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，开通 $1.99 终身会员即可在所有 Mac 解锁 AI 功能。",
         "auth.google": "使用 Google 邮箱一键登录",
         "auth.wechat": "微信扫码登录",
         "auth.orEmail": "或使用邮箱验证码",
@@ -1200,15 +1188,15 @@
         "nav.pricing": "Pricing & Redeem",
         "nav.login": "Sign In",
         "nav.install": "Install",
-        "price.title": "Core Mac Tools Free Forever. Pay Only for Cloud AI",
-        "price.sub": "Cleaner, Monitor, Ports, Startup & Security Audit are 100% free. Sign in with email for 15 free AI Credits—synced across Web and your Mac.",
-        "price.popular": "Most Popular",
-        "price.buy": "Buy Credits",
+        "price.title": "Core Mac Tools Free Forever. $1.99 Lifetime Unlock for AI",
+        "price.sub": "No subscriptions, no monthly or yearly bills. Core Mac tools are 100% free; unlock full AI features forever with a single $1.99 payment.",
+        "price.popular": "One-Time · Lifetime",
+        "price.buy": "Unlock Lifetime ($1.99)",
         "redeem.title": "Have an Activation Code? Redeem Instantly",
-        "redeem.sub": "Redeem right here or inside the PopMac app—credits sync immediately across all your Macs.",
+        "redeem.sub": "Redeem right here or inside the PopMac app to unlock Lifetime AI across all your Macs.",
         "redeem.btn": "Redeem",
         "auth.title": "Sign in to PopMac",
-        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code. New accounts get 15 free AI Credits.",
+        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code to sync your Lifetime AI membership.",
         "auth.google": "Continue with Google",
         "auth.wechat": "Sign in with WeChat QR",
         "auth.orEmail": "or sign in with email code",
@@ -1395,11 +1383,11 @@
         const shortName = currentUser.displayName
           ? currentUser.displayName.slice(0, 14)
           : currentUser.email.split("@")[0];
-        navText.textContent = `${shortName} · ${currentUser.creditBalance} Cr`;
+        navText.textContent = currentUser.isLifetimeMember ? `${shortName} · 终身会员` : `${shortName} · 免费版`;
         document.getElementById("accEmailText").textContent = currentUser.displayName && currentUser.email.endsWith("@wechat.popmac.local")
           ? `${currentUser.displayName}（微信登录）`
           : currentUser.email;
-        document.getElementById("accCreditsVal").textContent = currentUser.creditBalance;
+        document.getElementById("accCreditsVal").textContent = currentUser.isLifetimeMember ? "终身会员（AI 已解锁）" : "未开通会员";
       } else {
         loginView.style.display = "block";
         accView.style.display = "none";
@@ -1433,11 +1421,10 @@
         const res = await fetch("/api/plans");
         if (!res.ok) return;
         const data = await res.json();
-        for (const p of (data.plans || [])) {
-          const pEl = document.getElementById(`price_${p.id}`);
-          const cEl = document.getElementById(`credits_${p.id}`);
-          if (pEl) pEl.innerHTML = `$${Number(p.priceUsd).toFixed(2)} <span>USD</span>`;
-          if (cEl) cEl.textContent = `✦ ${p.credits} AI Credits`;
+        const lifetime = (data.plans || [])[0];
+        if (lifetime) {
+          const pEl = document.getElementById("price_pro");
+          if (pEl) pEl.innerHTML = `$${Number(lifetime.priceUsd).toFixed(2)} <span>USD · 终身</span>`;
         }
       } catch {}
     }

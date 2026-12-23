@@ -1,10 +1,8 @@
 import {
-  deductCredits,
+  consumeRateLimit,
   errorResponse,
   getAuthenticatedUser,
   getSettingsMap,
-  grantCredits,
-  jsonResponse,
   randomId,
 } from "../../../../lib/core.js";
 
@@ -37,37 +35,42 @@ export async function onRequestPost({ request, env }) {
       return errorResponse("Invalid OpenAI chat completions payload (messages required).", 400);
     }
 
-    // Determine action cost (batch analysis = credits_per_batch, chat/quick_ask = credits_per_chat)
+    // Determine action type & verify Lifetime Membership
     const rawAction = (request.headers.get("x-popmac-action") || "chat").toLowerCase();
     const isBatch = rawAction.includes("batch") || Number(body.max_tokens || 0) >= 3000;
     const action = isBatch ? "batch" : rawAction === "quick_ask" ? "quick_ask" : "chat";
-    const cost = Math.max(
-      1,
-      Math.floor(Number(isBatch ? settings.credits_per_batch || "2" : settings.credits_per_chat || "1") || 1)
-    );
 
-    const reqId = randomId("ai");
-    const deduction = await deductCredits(env.DB, {
-      userId: user.id,
-      amount: cost,
-      kind: "ai_deduct",
-      refId: reqId,
-      note: `PopMac Cloud AI (${action})`,
-    });
+    const paidOrder = await env.DB.prepare(
+      "SELECT id FROM orders WHERE user_id = ? AND status = 'paid' LIMIT 1"
+    )
+      .bind(user.id)
+      .first();
+    const isLifetimeMember = Boolean(paidOrder) || Number(user.credit_balance ?? 0) > 0;
+    const origin = (settings.app_public_url || env.APP_URL || "https://popmac.app").replace(/\/+$/, "");
 
-    if (!deduction.ok) {
-      const origin = (settings.app_public_url || env.APP_URL || "https://popmac.app").replace(/\/+$/, "");
+    if (!isLifetimeMember) {
       return errorResponse(
-        `AI Credits 余额不足（当前剩余 ${deduction.balanceAfter}，本次需要 ${cost}）。请前往官网充值。`,
+        `AI 智能功能仅限 PopMac 终身会员使用（$${settings.pro_price_usd || "1.99"} 一次性买断永久解锁），请前往官网开通或使用兑换码激活。`,
         402,
         {
-          code: "insufficient_credits",
-          creditBalance: deduction.balanceAfter,
-          requiredCredits: cost,
+          code: "membership_required",
+          isLifetimeMember: false,
+          creditBalance: 0,
           pricingUrl: `${origin}/#pricing`,
         }
       );
     }
+
+    // Fair-use anti-abuse rate limit for Lifetime Members (200 calls / 24h)
+    const rl = await consumeRateLimit(env.DB, `ai_daily:${user.id}`, 200, 24 * 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return errorResponse("今日 AI 调用次数已达公平使用上限，请稍后再试。", 429, {
+        code: "rate_limited",
+      });
+    }
+
+    const reqId = randomId("ai");
+    const cost = 0;
 
     const upstreamBase = (settings.ai_upstream_base_url || "https://api.deepseek.com/v1")
       .trim()
@@ -99,14 +102,6 @@ export async function onRequestPost({ request, env }) {
       const latencyMs = Date.now() - startedAt;
 
       if (!upRes.ok) {
-        // Automatic refund on upstream error
-        await grantCredits(env.DB, {
-          userId: user.id,
-          amount: cost,
-          kind: "ai_refund",
-          refId: reqId,
-          note: `Auto-refund: upstream HTTP ${upRes.status}`,
-        });
         await env.DB.prepare(
           `INSERT INTO ai_usage_logs (id, user_id, action, model, prompt_tokens, completion_tokens, credits_charged, status, error_message, latency_ms, created_at)
            VALUES (?, ?, ?, ?, 0, 0, 0, 'error', ?, ?, ?)`
@@ -115,7 +110,7 @@ export async function onRequestPost({ request, env }) {
           .run();
 
         return errorResponse(
-          `上游 AI 服务暂时不可用（已自动退还 ${cost} Credits）: HTTP ${upRes.status}`,
+          `上游 AI 服务暂时不可用: HTTP ${upRes.status}`,
           502
         );
       }
@@ -142,20 +137,14 @@ export async function onRequestPost({ request, env }) {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store, private",
-          "X-PopMac-Credits-Remaining": String(deduction.balanceAfter),
-          "X-PopMac-Credits-Charged": String(cost),
+          "X-PopMac-Credits-Remaining": String(Math.max(1, Number(user.credit_balance ?? 999999))),
+          "X-PopMac-Credits-Charged": "0",
+          "X-PopMac-Lifetime-Member": "1",
           "X-PopMac-Model": upstreamModel,
         },
       });
     } catch (upErr) {
       const latencyMs = Date.now() - startedAt;
-      await grantCredits(env.DB, {
-        userId: user.id,
-        amount: cost,
-        kind: "ai_refund",
-        refId: reqId,
-        note: `Auto-refund: upstream network error`,
-      });
       await env.DB.prepare(
         `INSERT INTO ai_usage_logs (id, user_id, action, model, prompt_tokens, completion_tokens, credits_charged, status, error_message, latency_ms, created_at)
          VALUES (?, ?, ?, ?, 0, 0, 0, 'error', ?, ?, ?)`
@@ -164,7 +153,7 @@ export async function onRequestPost({ request, env }) {
         .run();
 
       return errorResponse(
-        `上游 AI 网络超时（已自动退还 ${cost} Credits）`,
+        `上游 AI 网络超时，请稍后重试`,
         504
       );
     }

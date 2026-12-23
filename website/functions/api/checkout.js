@@ -5,6 +5,7 @@ import {
   getSettingsMap,
   grantCredits,
   jsonResponse,
+  normalizePlanKey,
   randomId,
 } from "../../lib/core.js";
 
@@ -95,7 +96,7 @@ export async function onRequestPost({ request, env }) {
     const settings = await getSettingsMap(env.DB);
     const plansMap = buildPlansFromSettings(settings);
     const body = await request.json().catch(() => ({}));
-    const planKey = body.plan === "pro" ? "pro" : body.plan === "lite" ? "lite" : "starter";
+    const planKey = normalizePlanKey(body.plan);
     const plan = plansMap[planKey];
 
     const paymentMode = settings.payment_mode || "mock";
