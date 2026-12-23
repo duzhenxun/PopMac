@@ -6,6 +6,7 @@
   <title>PopMac — 原生 macOS 清理、性能监控、安全审计与 AI 助手</title>
   <meta name="description" content="PopMac 是一款原生 SwiftUI 打造的 macOS 系统清理、实时性能监控、应用卸载、端口启动项管理、恶意软件审计与 AI 诊断助手。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --primary: #08b873;
@@ -254,129 +255,72 @@
       color: var(--primary-dark);
     }
 
-    /* App Window Mockup */
-    .mockup-wrap {
-      margin-top: 48px;
-      border-radius: 20px;
+    /* Interactive Real App Screenshot Showcase */
+    .showcase-wrap {
+      margin: 44px auto 0;
+      max-width: 980px;
+      text-align: center;
+    }
+
+    .showcase-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .showcase-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .showcase-tab:hover {
+      color: var(--text);
+      background: #f2f5f8;
+    }
+
+    .showcase-tab.active {
+      background: linear-gradient(135deg, #09c47b, #00995d);
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(8, 184, 115, 0.24);
+    }
+
+    .showcase-frame {
+      border-radius: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-lg);
       overflow: hidden;
-      display: grid;
-      grid-template-columns: 220px 1fr;
-      min-height: 360px;
-      text-align: left;
+      position: relative;
     }
 
-    .mock-sidebar {
-      background: linear-gradient(180deg, #00b870 0%, #00995c 100%);
-      color: #fff;
-      padding: 20px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    .showcase-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #f5f7fa;
+      transition: opacity 0.2s ease;
     }
 
-    .traffic-lights {
-      display: flex;
-      gap: 7px;
-      margin-bottom: 18px;
-      padding-left: 6px;
-    }
-
-    .dot { width: 11px; height: 11px; border-radius: 50%; }
-    .dot.r { background: #ff5f56; }
-    .dot.y { background: #ffbd2e; }
-    .dot.g { background: #27c93f; }
-
-    .mock-nav-item {
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 13px;
+    .showcase-caption {
+      margin-top: 14px;
+      font-size: 13.5px;
+      color: var(--text-2);
       font-weight: 500;
-      opacity: 0.88;
-      display: flex;
-      align-items: center;
-      gap: 9px;
     }
-
-    .mock-nav-item.active {
-      background: rgba(255, 255, 255, 0.22);
-      opacity: 1;
-      font-weight: 600;
-    }
-
-    .mock-main {
-      background: #f7f9fc;
-      padding: 24px 26px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .mock-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .mock-title { font-size: 18px; font-weight: 700; }
-    .mock-pill {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--primary-tint);
-      color: var(--primary-dark);
-      font-weight: 600;
-    }
-
-    .mock-stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-
-    .mock-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-    }
-
-    .mock-card .label { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
-    .mock-card .val { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .mock-card .sub { font-size: 11px; color: var(--primary-dark); margin-top: 4px; }
-
-    .mock-rows {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .mock-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 13px;
-    }
-
-    .mock-tag {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-    }
-
-    .tag-safe { background: var(--primary-tint); color: var(--primary-dark); }
-    .tag-blue { background: #ebf4ff; color: #1b6de0; }
-    .tag-amber { background: #fff4e3; color: #b96e0a; }
 
     /* Sections */
     section { padding: 64px 0; }
@@ -802,7 +746,7 @@
           <div class="hero-cta">
             <a class="btn btn-primary" id="heroDownloadBtn" href="/releases/latest/PopMac-universal.dmg">
               <span>⬇</span>
-              <span id="heroDownloadText" data-i18n="hero.download">免费下载 DMG（Cloudflare R2 高速通道）</span>
+              <span id="heroDownloadText" data-i18n="hero.download">免费下载 DMG（高速直连）</span>
             </a>
             <a class="btn btn-secondary" id="githubReleaseBtn" href="https://github.com/duzhenxun/PopMac/releases" target="_blank" rel="noopener" data-i18n="hero.github">
               GitHub Releases
@@ -817,63 +761,18 @@
           </div>
         </div>
 
-        <div class="mockup-wrap" aria-hidden="true">
-          <div class="mock-sidebar">
-            <div class="traffic-lights">
-              <span class="dot r"></span>
-              <span class="dot y"></span>
-              <span class="dot g"></span>
-            </div>
-            <div class="mock-nav-item active" data-i18n="mock.cleaner">✦ 垃圾清理</div>
-            <div class="mock-nav-item" data-i18n="mock.monitor">⚡ 性能监控</div>
-            <div class="mock-nav-item" data-i18n="mock.uninstall">📦 应用卸载</div>
-            <div class="mock-nav-item" data-i18n="mock.ports">🔌 端口管理</div>
-            <div class="mock-nav-item" data-i18n="mock.startup">🚀 启动项</div>
-            <div class="mock-nav-item" data-i18n="mock.security">🛡 安全审计</div>
-            <div class="mock-nav-item" data-i18n="mock.ai">✨ AI 助手</div>
+        <div class="showcase-wrap">
+          <div class="showcase-tabs" role="tablist">
+            <button class="showcase-tab active" type="button" data-shot="resources" onclick="switchShot('resources')" data-i18n="shot.tab.resources">⚡ 实时资源监控</button>
+            <button class="showcase-tab" type="button" data-shot="cleaner" onclick="switchShot('cleaner')" data-i18n="shot.tab.cleaner">✨ 空间清理</button>
+            <button class="showcase-tab" type="button" data-shot="security" onclick="switchShot('security')" data-i18n="shot.tab.security">🛡 安全防护</button>
+            <button class="showcase-tab" type="button" data-shot="ports" onclick="switchShot('ports')" data-i18n="shot.tab.ports">🔌 端口占用</button>
+            <button class="showcase-tab" type="button" data-shot="uninstaller" onclick="switchShot('uninstaller')" data-i18n="shot.tab.uninstaller">📦 应用卸载</button>
           </div>
-          <div class="mock-main">
-            <div class="mock-header">
-              <div class="mock-title" data-i18n="mock.header">Mac 实时体检总览</div>
-              <span class="mock-pill" data-i18n="mock.pill">Cloudflare R2 极速分发</span>
-            </div>
-            <div class="mock-stats">
-              <div class="mock-card">
-                <div class="label">CPU / Temp</div>
-                <div class="val">14.2%</div>
-                <div class="sub">Apple Silicon · 44°C</div>
-              </div>
-              <div class="mock-card">
-                <div class="label" data-i18n="mock.mem">内存占用</div>
-                <div class="val">11.8 GB</div>
-                <div class="sub">Pressure Normal</div>
-              </div>
-              <div class="mock-card">
-                <div class="label" data-i18n="mock.reclaim">可安全释放</div>
-                <div class="val">18.6 GB</div>
-                <div class="sub">Xcode · Brew · Cache</div>
-              </div>
-              <div class="mock-card">
-                <div class="label" data-i18n="mock.score">安全健康分</div>
-                <div class="val">96 / 100</div>
-                <div class="sub">SIP · XProtect · YARA</div>
-              </div>
-            </div>
-            <div class="mock-rows">
-              <div class="mock-row">
-                <span><strong>Xcode DerivedData</strong> · ~/Library/Developer/Xcode/DerivedData</span>
-                <span class="mock-tag tag-safe" data-i18n="mock.tag1">AI 判定：可安全清理 · 9.4 GB</span>
-              </div>
-              <div class="mock-row">
-                <span><strong>node :3000</strong> · next-server (PID 4182)</span>
-                <span class="mock-tag tag-blue" data-i18n="mock.tag2">开发工具 · 本地监听</span>
-              </div>
-              <div class="mock-row">
-                <span><strong>TCC Privacy & Startup Audit</strong> · LaunchAgents / Daemons</span>
-                <span class="mock-tag tag-amber" data-i18n="mock.tag3">原生签名校验已就绪</span>
-              </div>
-            </div>
+          <div class="showcase-frame">
+            <img id="showcaseImg" src="/screenshots/resources.jpg" alt="PopMac macOS App Real Screenshot" />
           </div>
+          <p class="showcase-caption" id="showcaseCaption" data-i18n="shot.cap.resources">实时监控多核 CPU、Apple Silicon 温度、GPU、内存压力与网络/磁盘读写吞吐</p>
         </div>
       </div>
     </section>
@@ -881,40 +780,55 @@
     <section id="features">
       <div class="container">
         <div class="section-head">
-          <h2 data-i18n="feat.title">六大原生能力，专为开发者与重度 Mac 用户打造</h2>
-          <p data-i18n="feat.sub">纯 Swift 编写，零 Electron 臃肿运行时，所有清理操作默认移入废纸篓并附完整操作审计日志。</p>
+          <h2 data-i18n="feat.title">九大原生核心能力，全面接管你的 Mac 性能与安全</h2>
+          <p data-i18n="feat.sub">纯 Swift & SwiftUI 原生打造，零 Electron 臃肿运行时；所有清理默认安全移入废纸篓并附完整操作审计日志。</p>
         </div>
 
         <div class="grid-3">
           <div class="feature-card">
             <div class="icon-box">🧹</div>
             <h3 data-i18n="f1.title">深度垃圾与开发缓存清理</h3>
-            <p data-i18n="f1.desc">覆盖系统日志、浏览器、微信/钉钉容器，以及 Xcode、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发缓存。</p>
+            <p data-i18n="f1.desc">覆盖系统日志、浏览器缓存、微信/钉钉容器，以及 Xcode DerivedData、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发构建缓存。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🗂</div>
+            <h3 data-i18n="f2.title">大文件定位与三阶段哈希去重</h3>
+            <p data-i18n="f2.desc">按体积分级扫描全盘隐藏大文件，并通过「大小 → 头部采样 → 完整 SHA-256」三阶段校验精准找出重复文件副本，安全回收数十 GB 空间。</p>
           </div>
           <div class="feature-card">
             <div class="icon-box">📊</div>
-            <h3 data-i18n="f2.title">实时性能监控 & 菜单栏</h3>
-            <p data-i18n="f2.desc">监控多核 CPU、Apple Silicon 温度、GPU、内存压力与 Swap、磁盘读写吞吐、网速，并支持进程详情与强杀管控。</p>
+            <h3 data-i18n="f3.title">实时性能监控 & 菜单栏常驻</h3>
+            <p data-i18n="f3.desc">秒级刷新能效/性能核 CPU、Apple Silicon 温度、GPU 渲染负载、内存压力与 Swap、SSD 读写与实时网速，支持进程详情透视与强杀。</p>
           </div>
           <div class="feature-card">
             <div class="icon-box">📦</div>
-            <h3 data-i18n="f3.title">大文件、重复文件与应用卸载</h3>
-            <p data-i18n="f3.desc">三阶段哈希极速去重、大文件扫描，以及精准匹配容器/偏好/启动项残留的完整应用卸载器。</p>
+            <h3 data-i18n="f4.title">完整应用卸载与残留清扫</h3>
+            <p data-i18n="f4.desc">精准识别应用本体及关联的 Containers、Preferences、Caches、Application Support 与后台启动项残留，一键彻底卸载不留垃圾。</p>
           </div>
           <div class="feature-card">
             <div class="icon-box">🔌</div>
-            <h3 data-i18n="f4.title">端口监听与进程溯源</h3>
-            <p data-i18n="f4.desc">一眼看清占用 TCP/UDP 端口的真实宿主应用、脚本入口与工作目录，一键释放卡死的本地开发端口。</p>
+            <h3 data-i18n="f5.title">端口监听与进程路径溯源</h3>
+            <p data-i18n="f5.desc">实时扫描 TCP/UDP 监听端口，精准定位宿主应用、Node/Python 脚本入口与项目目录，标记局域网/全网段暴露端口并一键释放。</p>
           </div>
           <div class="feature-card">
             <div class="icon-box">🚀</div>
-            <h3 data-i18n="f5.title">启动项管理与签名核验</h3>
-            <p data-i18n="f5.desc">扫描用户与系统级 LaunchAgents / LaunchDaemons，调用原生 Security.framework 核验代码签名，一键清理孤儿残留项。</p>
+            <h3 data-i18n="f6.title">开机启动项与代码签名核验</h3>
+            <p data-i18n="f6.desc">列出用户与系统级 LaunchAgents / LaunchDaemons，调用 macOS 原生 Security.framework 核验签名真伪，一键停用或清理孤儿残留项。</p>
           </div>
           <div class="feature-card">
             <div class="icon-box">🛡</div>
-            <h3 data-i18n="f6.title">全维度安全与恶意软件审计</h3>
-            <p data-i18n="f6.desc">核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH 后门，内置 Elastic YARA 与 SHA-256 威胁情报。</p>
+            <h3 data-i18n="f7.title">安全体检与 YARA 恶意软件审计</h3>
+            <p data-i18n="f7.desc">联合核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH/Crontab 持久化风险，内置 600+ Elastic YARA 规则与 SHA-256 威胁库。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">📋</div>
+            <h3 data-i18n="f8.title">完整操作审计日志与维护报告</h3>
+            <p data-i18n="f8.desc">每一笔清理、卸载与端口释放均有时间、路径与释放体积记录，支持筛选导出，并可由 AI 一键生成可读的系统维护总结报告。</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">✨</div>
+            <h3 data-i18n="f9.title">内置 AI 诊断与自定义模型</h3>
+            <p data-i18n="f9.desc">任意缓存、进程、端口或启动项一键问「能不能删 AI」或批量智能分类；注册免费试用 2 次，$1.99 终身会员解锁官方 AI 及 DeepSeek / OpenAI / 本地 Ollama 自有模型。</p>
           </div>
         </div>
       </div>
@@ -997,7 +911,7 @@
       <div class="container">
         <div class="section-head">
           <h2 data-i18n="inst.title">30 秒完成安装</h2>
-          <p data-i18n="inst.sub">所有安装包通过 Cloudflare R2 全球边缘节点直出，支持断点续传与 SHA-256 校验。</p>
+          <p data-i18n="inst.sub">官方全球节点高速直连下载，支持断点续传与 SHA-256 完整性校验。</p>
         </div>
 
         <div class="install-card">
@@ -1033,7 +947,7 @@
 
   <footer>
     <div class="container footer-inner">
-      <div>© <span id="year"></span> PopMac · Hosted on Cloudflare Pages + R2 (popmac.app)</div>
+      <div>© <span id="year"></span> PopMac · popmac.app</div>
       <div class="footer-links">
         <a href="/releases/latest/PopMac-universal.dmg" data-i18n="foot.latest">下载最新版 DMG</a>
         <a href="/releases/latest.json" target="_blank" rel="noopener">latest.json</a>
@@ -1058,10 +972,6 @@
           <a class="btn btn-secondary" href="/api/auth/google?returnTo=/" style="width:100%;justify-content:center;font-size:14px;padding:10px 14px;">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
             <span data-i18n="auth.google">使用 Google 邮箱一键登录</span>
-          </a>
-          <a class="btn" href="/api/auth/wechat?returnTo=/" style="width:100%;justify-content:center;font-size:14px;padding:10px 14px;background:#07c160;color:#fff;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.69 4C4.45 4 1 6.91 1 10.5c0 2.04 1.11 3.86 2.86 5.05l-.72 2.17 2.51-1.26c.96.28 1.98.44 3.04.44.32 0 .64-.02.95-.05-.2-.63-.31-1.3-.31-1.99 0-3.32 3.09-6.01 6.9-6.01.36 0 .71.03 1.06.08C16.58 6.13 13 4 8.69 4zm-2.6 5.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.2 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.16.95c-3.35 0-6.07 2.29-6.07 5.12 0 2.83 2.72 5.12 6.07 5.12.74 0 1.45-.11 2.11-.32l1.98 1-.57-1.71c1.38-.95 2.28-2.42 2.28-4.09 0-2.83-2.72-5.12-5.8-5.12zm-2.06 4.18a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84zm4.12 0a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84z"/></svg>
-            <span data-i18n="auth.wechat">微信扫码登录</span>
           </a>
         </div>
 
@@ -1139,7 +1049,7 @@
         "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，立即解锁终身 AI 权益并同步所有设备。",
         "redeem.btn": "立即兑换",
         "auth.title": "登录 PopMac 会员账户",
-        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，注册免费试用 2 次 AI，升级 $1.99 终身会员全设备同步。",
+        "auth.sub": "支持 Google 一键登录或邮箱 6 位验证码登录，注册免费试用 2 次 AI，升级 $1.99 终身会员全设备同步。",
         "auth.google": "使用 Google 邮箱一键登录",
         "auth.wechat": "微信扫码登录",
         "auth.orEmail": "或使用邮箱验证码",
@@ -1160,42 +1070,43 @@
         "hero.download": "免费下载 DMG（高速直连）",
         "hero.github": "GitHub Releases",
         "hero.metaDefault": "支持 Apple Silicon (M1–M4) 与 Intel Mac · 原生轻量化体积",
-        "mock.cleaner": "✦ 垃圾清理",
-        "mock.monitor": "⚡ 性能监控",
-        "mock.uninstall": "📦 应用卸载",
-        "mock.ports": "🔌 端口管理",
-        "mock.startup": "🚀 启动项",
-        "mock.security": "🛡 安全审计",
-        "mock.ai": "✨ AI 助手",
-        "mock.header": "Mac 实时体检总览",
-        "mock.pill": "Cloudflare R2 极速分发",
-        "mock.mem": "内存占用",
-        "mock.reclaim": "可安全释放",
-        "mock.score": "安全健康分",
-        "mock.tag1": "AI 判定：可安全清理 · 9.4 GB",
-        "mock.tag2": "开发工具 · 本地监听",
-        "mock.tag3": "原生签名校验已就绪",
-        "feat.title": "六大原生能力，专为开发者与重度 Mac 用户打造",
-        "feat.sub": "纯 Swift 编写，零 Electron 臃肿运行时，所有清理操作默认移入废纸篓并附完整操作审计日志。",
+        "shot.tab.resources": "⚡ 实时资源监控",
+        "shot.tab.cleaner": "✨ 空间清理",
+        "shot.tab.security": "🛡 安全防护",
+        "shot.tab.ports": "🔌 端口占用",
+        "shot.tab.uninstaller": "📦 应用卸载",
+        "shot.cap.resources": "实时监控多核 CPU、Apple Silicon 温度、GPU、内存压力与网络/磁盘读写吞吐",
+        "shot.cap.cleaner": "按需扫描系统垃圾、开发构建缓存、大文件与重复文件，安全移入废纸篓",
+        "shot.cap.security": "联合检查 SIP、Gatekeeper、防火墙、XProtect 与 600+ YARA 恶意软件规则",
+        "shot.cap.ports": "实时透视 TCP/UDP 监听端口与真实脚本路径，支持 AI 一键分类与端口释放",
+        "shot.cap.uninstaller": "完整列出应用本体与关联容器、缓存、偏好设置残留，勾选即可彻底卸载",
+        "feat.title": "九大原生核心能力，全面接管你的 Mac 性能与安全",
+        "feat.sub": "纯 Swift & SwiftUI 原生打造，零 Electron 臃肿运行时；所有清理默认安全移入废纸篓并附完整操作审计日志。",
         "f1.title": "深度垃圾与开发缓存清理",
-        "f1.desc": "覆盖系统日志、浏览器、微信/钉钉容器，以及 Xcode、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发缓存。",
-        "f2.title": "实时性能监控 & 菜单栏",
-        "f2.desc": "监控多核 CPU、Apple Silicon 温度、GPU、内存压力与 Swap、磁盘读写吞吐、网速，并支持进程详情与强杀管控。",
-        "f3.title": "大文件、重复文件与应用卸载",
-        "f3.desc": "三阶段哈希极速去重、大文件扫描，以及精准匹配容器/偏好/启动项残留的完整应用卸载器。",
-        "f4.title": "端口监听与进程溯源",
-        "f4.desc": "一眼看清占用 TCP/UDP 端口的真实宿主应用、脚本入口与工作目录，一键释放卡死的本地开发端口。",
-        "f5.title": "启动项管理与签名核验",
-        "f5.desc": "扫描用户与系统级 LaunchAgents / LaunchDaemons，调用原生 Security.framework 核验代码签名，一键清理孤儿残留项。",
-        "f6.title": "全维度安全与恶意软件审计",
-        "f6.desc": "核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH 后门，内置 Elastic YARA 与 SHA-256 威胁情报。",
+        "f1.desc": "覆盖系统日志、浏览器缓存、微信/钉钉容器，以及 Xcode DerivedData、Homebrew、npm/pnpm、Go、Cargo、Python、Playwright 等开发构建缓存。",
+        "f2.title": "大文件定位与三阶段哈希去重",
+        "f2.desc": "按体积分级扫描全盘隐藏大文件，并通过「大小 → 头部采样 → 完整 SHA-256」三阶段校验精准找出重复文件副本，安全回收数十 GB 空间。",
+        "f3.title": "实时性能监控 & 菜单栏常驻",
+        "f3.desc": "秒级刷新能效/性能核 CPU、Apple Silicon 温度、GPU 渲染负载、内存压力与 Swap、SSD 读写与实时网速，支持进程详情透视与强杀。",
+        "f4.title": "完整应用卸载与残留清扫",
+        "f4.desc": "精准识别应用本体及关联的 Containers、Preferences、Caches、Application Support 与后台启动项残留，一键彻底卸载不留垃圾。",
+        "f5.title": "端口监听与进程路径溯源",
+        "f5.desc": "实时扫描 TCP/UDP 监听端口，精准定位宿主应用、Node/Python 脚本入口与项目目录，标记局域网/全网段暴露端口并一键释放。",
+        "f6.title": "开机启动项与代码签名核验",
+        "f6.desc": "列出用户与系统级 LaunchAgents / LaunchDaemons，调用 macOS 原生 Security.framework 核验签名真伪，一键停用或清理孤儿残留项。",
+        "f7.title": "安全体检与 YARA 恶意软件审计",
+        "f7.desc": "联合核查 SIP、Gatekeeper、防火墙、XProtect、TCC 高危隐私授权、hosts/代理/SSH/Crontab 持久化风险，内置 600+ Elastic YARA 规则与 SHA-256 威胁库。",
+        "f8.title": "完整操作审计日志与维护报告",
+        "f8.desc": "每一笔清理、卸载与端口释放均有时间、路径与释放体积记录，支持筛选导出，并可由 AI 一键生成可读的系统维护总结报告。",
+        "f9.title": "内置 AI 诊断与自定义模型",
+        "f9.desc": "任意缓存、进程、端口或启动项一键问「能不能删 AI」或批量智能分类；注册免费试用 2 次，$1.99 终身会员解锁官方 AI 及 DeepSeek / OpenAI / 本地 Ollama 自有模型。",
         "ai.title": "不知道某个缓存、端口或启动项能不能关？直接问内置 AI",
         "ai.desc": "支持单条精准诊断与一键批量智能分类，既支持本地免费 Ollama 与自定义 API Key（DeepSeek / Qwen / OpenAI / 智谱 GLM），也可平滑接入官方云端 AI 服务。",
         "ai.p1": "<strong>批量分类：</strong>一键对几十个监听端口、启动项与缓存目录打上「可关闭 / 开发工具 / 系统核心 / 高危」标签。",
         "ai.p2": "<strong>删除前评估：</strong>明确告知文件用途、删除后果与操作建议，不再盲删踩坑。",
         "ai.p3": "<strong>隐私优先：</strong>仅发送路径/进程元信息，绝不上传用户个人文件内容。",
         "inst.title": "30 秒完成安装",
-        "inst.sub": "所有安装包通过 Cloudflare R2 全球边缘节点直出，支持断点续传与 SHA-256 校验。",
+        "inst.sub": "官方全球节点高速直连下载，支持断点续传与 SHA-256 完整性校验。",
         "inst.s1t": "下载 Universal DMG",
         "inst.s1d": "点击页面下载按钮，一份安装包同时原生适配 Apple Silicon 与 Intel 芯片。",
         "inst.s2t": "拖入 Applications",
@@ -1236,7 +1147,7 @@
         "redeem.sub": "Redeem right here or inside the PopMac app to unlock Lifetime AI across all your Macs.",
         "redeem.btn": "Redeem",
         "auth.title": "Sign in to PopMac",
-        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code. Get 2 free AI trials or sync Lifetime Pro.",
+        "auth.sub": "Continue with Google or 6-digit email code. Get 2 free AI trials or sync Lifetime Pro.",
         "auth.google": "Continue with Google",
         "auth.wechat": "Sign in with WeChat QR",
         "auth.orEmail": "or sign in with email code",
@@ -1254,45 +1165,46 @@
         "hero.title1": "Keep your Mac clean, fast,",
         "hero.title2": "and explained by built-in AI",
         "hero.sub": "Native SwiftUI cleaner, real-time CPU/temp/GPU monitor, full app uninstaller, port & LaunchAgent manager, security auditor, and AI assistant in one lightweight macOS app.",
-        "hero.download": "Download DMG (Fast R2 CDN)",
+        "hero.download": "Download DMG (Direct)",
         "hero.github": "GitHub Releases",
         "hero.metaDefault": "Apple Silicon (M1–M4) & Intel Universal Binary · Native SwiftUI",
-        "mock.cleaner": "✦ Junk Cleaner",
-        "mock.monitor": "⚡ Live Monitor",
-        "mock.uninstall": "📦 Uninstaller",
-        "mock.ports": "🔌 Ports",
-        "mock.startup": "🚀 Startup Items",
-        "mock.security": "🛡 Security Audit",
-        "mock.ai": "✨ AI Advisor",
-        "mock.header": "Mac Real-Time Health Overview",
-        "mock.pill": "Delivered via Cloudflare R2",
-        "mock.mem": "Memory Used",
-        "mock.reclaim": "Safe to Clean",
-        "mock.score": "Security Score",
-        "mock.tag1": "AI: Safe to clean · 9.4 GB",
-        "mock.tag2": "Dev Tool · Localhost",
-        "mock.tag3": "Native signature verified",
-        "feat.title": "Six native modules built for power users & developers",
-        "feat.sub": "Pure Swift & SwiftUI with zero Electron overhead. Every cleanup moves files safely to Trash with a full activity audit log.",
+        "shot.tab.resources": "⚡ Live Monitor",
+        "shot.tab.cleaner": "✨ Space Cleaner",
+        "shot.tab.security": "🛡 Security Audit",
+        "shot.tab.ports": "🔌 Port Manager",
+        "shot.tab.uninstaller": "📦 App Uninstaller",
+        "shot.cap.resources": "Real-time per-core CPU, Apple Silicon temperature, GPU load, memory pressure, and disk/network throughput",
+        "shot.cap.cleaner": "Scan system junk, developer build caches, large files, and duplicates—all safely moved to Trash",
+        "shot.cap.security": "Unified audit of SIP, Gatekeeper, Firewall, XProtect, TCC privacy grants, and 600+ YARA rules",
+        "shot.cap.ports": "Trace every TCP/UDP listening port to its real process & script path, with one-click AI analysis and release",
+        "shot.cap.uninstaller": "Inspect every app bundle alongside its caches, containers, preferences, and launch agents for clean removal",
+        "feat.title": "Nine native modules covering performance, cleanup & security",
+        "feat.sub": "Pure Swift & SwiftUI with zero Electron overhead. Every cleanup moves files safely to Trash with a full audit log.",
         "f1.title": "Deep System & Developer Cache Cleaner",
-        "f1.desc": "Clean app caches, browser caches, IM containers, plus Xcode DerivedData, Homebrew, npm/pnpm, Go, Cargo, Python, and Playwright caches.",
-        "f2.title": "Real-Time Telemetry & Menu Bar",
-        "f2.desc": "Track per-core CPU, Apple Silicon temperature, GPU utilization, memory pressure, swap, disk I/O, network speed, and active processes.",
-        "f3.title": "Large Files, Duplicates & Uninstaller",
-        "f3.desc": "Multi-stage SHA-256 duplicate finder, large file explorer, and complete app uninstaller matching containers, preferences, and agents.",
-        "f4.title": "Port Inspector & Process Lineage",
-        "f4.desc": "Trace every listening TCP/UDP port back to its parent app, script target, and working directory—release stuck dev ports in one click.",
-        "f5.title": "Startup Manager & Code Signature Check",
-        "f5.desc": "Audit user and system LaunchAgents/LaunchDaemons with native Security.framework signature verification and safe orphan cleanup.",
-        "f6.title": "Security Baseline & Malware Audit",
-        "f6.desc": "Inspect SIP, Gatekeeper, Firewall, XProtect, TCC privacy grants, /etc/hosts, proxies, SSH keys, plus Elastic YARA & SHA-256 threat intel.",
+        "f1.desc": "Clean system logs, browser caches, IM containers, plus Xcode DerivedData, Homebrew, npm/pnpm, Go, Cargo, Python, and Playwright build caches.",
+        "f2.title": "Large Files & 3-Stage Hash Deduplication",
+        "f2.desc": "Surface hidden gigabyte-sized files and detect exact duplicate copies via Size → Partial Hash → Full SHA-256 verification.",
+        "f3.title": "Real-Time Telemetry & Menu Bar",
+        "f3.desc": "Monitor E/P-core CPU, Apple Silicon temperature, GPU render load, memory pressure & Swap, SSD I/O, network speed, and live processes.",
+        "f4.title": "Complete App Uninstaller",
+        "f4.desc": "Automatically match app bundles with Containers, Preferences, Caches, Application Support, and LaunchAgents for spotless removal.",
+        "f5.title": "Port Inspector & Process Lineage",
+        "f5.desc": "Trace listening TCP/UDP ports to their real app, Node/Python script target, and working directory—flag exposed ports and release in one click.",
+        "f6.title": "Startup Manager & Signature Check",
+        "f6.desc": "Audit user and system LaunchAgents/LaunchDaemons using native Security.framework code signature verification and safe orphan cleanup.",
+        "f7.title": "Security Audit & YARA Malware Scanner",
+        "f7.desc": "Check SIP, Gatekeeper, Firewall, XProtect, TCC privacy grants, /etc/hosts, proxies, SSH & Crontab persistence, plus 600+ Elastic YARA rules.",
+        "f8.title": "Activity Audit Log & AI Summary Report",
+        "f8.desc": "Every cleanup, uninstall, and port kill is logged with timestamps and bytes freed—exportable and summarized by AI in one click.",
+        "f9.title": "Built-in AI Advisor & Custom Models",
+        "f9.desc": "Ask 'Can I delete this?' or batch-classify items in one click. Start with 2 free trials, or unlock Lifetime Pro ($1.99) for unlimited built-in AI plus DeepSeek, OpenAI & local Ollama.",
         "ai.title": "Unsure what a cache, port, or daemon does? Ask built-in AI",
-        "ai.desc": "Get single-item verdicts or one-click batch classification across ports, startup items, and caches using local Ollama or OpenAI-compatible models.",
+        "ai.desc": "Get single-item verdicts or one-click batch classification across ports, startup items, and caches using official PopMac Cloud AI or your own models.",
         "ai.p1": "<strong>Batch Classification:</strong> Tag dozens of ports, startup agents, and caches as Safe / Dev Tool / System / Risky in one shot.",
         "ai.p2": "<strong>Impact Before Action:</strong> Understand exact purpose and consequences before deleting files or stopping services.",
         "ai.p3": "<strong>Privacy First:</strong> Only metadata paths and names are analyzed—never your personal files.",
         "inst.title": "Install in 30 seconds",
-        "inst.sub": "Served from Cloudflare R2 global edge with resumable downloads and SHA-256 verification.",
+        "inst.sub": "Fast global direct download with resumable support and SHA-256 checksum verification.",
         "inst.s1t": "Download Universal DMG",
         "inst.s1d": "One compact DMG runs natively on both Apple Silicon and Intel Macs.",
         "inst.s2t": "Drag to Applications",
@@ -1309,6 +1221,25 @@
     let currentLang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
     let releaseData = null;
     let lifetimePriceUsd = 1.99;
+    let activeShot = "resources";
+
+    function switchShot(key) {
+      activeShot = key;
+      const img = document.getElementById("showcaseImg");
+      const cap = document.getElementById("showcaseCaption");
+      if (img) {
+        img.style.opacity = "0.55";
+        img.src = `/screenshots/${key}.jpg`;
+        img.onload = () => { img.style.opacity = "1"; };
+      }
+      if (cap) {
+        cap.setAttribute("data-i18n", `shot.cap.${key}`);
+        cap.textContent = I18N[currentLang][`shot.cap.${key}`] || "";
+      }
+      document.querySelectorAll(".showcase-tab").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-shot") === key);
+      });
+    }
 
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return "";
@@ -1616,8 +1547,68 @@
       }
     }
 
+    // MARK: - Google One Tap Auto-Prompt (GIS)
+    let oneTapInitialized = false;
+
+    async function handleGoogleOneTapCredential(response) {
+      if (!response?.credential) return;
+      try {
+        const res = await fetch("/api/auth/google/one-tap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential: response.credential }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Google One Tap failed");
+        await loadMe();
+        closeAuthModal();
+        showWebToast(
+          currentLang === "zh"
+            ? (data.bonusGranted > 0 ? `Google 一键登录成功！获赠 ${data.bonusGranted} 次免费 AI 试用` : "Google 一键登录成功！")
+            : (data.bonusGranted > 0 ? `Signed in with Google! ${data.bonusGranted} free AI trials ready` : "Signed in with Google!")
+        );
+        if (typeof pendingActionAfterLogin === "function") {
+          const fn = pendingActionAfterLogin;
+          pendingActionAfterLogin = null;
+          fn();
+        }
+      } catch (e) {
+        showWebToast(e.message, true);
+      }
+    }
+
+    async function initGoogleOneTap() {
+      if (oneTapInitialized || currentUser) return;
+      try {
+        const res = await fetch("/api/auth/providers", { cache: "no-store" });
+        if (!res.ok) return;
+        const p = await res.json();
+        if (!p.google || !p.googleClientId) return;
+
+        const startPrompt = (tries = 0) => {
+          if (currentUser || oneTapInitialized) return;
+          if (window.google?.accounts?.id) {
+            oneTapInitialized = true;
+            window.google.accounts.id.initialize({
+              client_id: p.googleClientId,
+              callback: handleGoogleOneTapCredential,
+              auto_select: false,
+              cancel_on_tap_outside: true,
+              use_fedcm_for_prompt: true,
+            });
+            window.google.accounts.id.prompt();
+          } else if (tries < 25) {
+            setTimeout(() => startPrompt(tries + 1), 250);
+          }
+        };
+        startPrompt();
+      } catch {}
+    }
+
     loadPlans();
-    loadMe();
+    loadMe().then(() => {
+      if (!currentUser) initGoogleOneTap();
+    });
     const qs = new URLSearchParams(location.search);
     if (qs.get("payment") === "success") {
       showWebToast("支付完成！正在同步你的 AI Credits 余额...");

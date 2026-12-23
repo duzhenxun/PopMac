@@ -22,11 +22,26 @@ struct ActivityLogView: View {
         ("duplicates", "nav.duplicates"),
         ("ports", "nav.ports"),
         ("resources", "nav.resources"),
-        ("startup", "nav.startup")
+        ("startup", "nav.startup"),
+        ("risk", "nav.risk")
     ]
 
-    private func displayModule(_ raw: String) -> String {
+    private func canonicalModuleKey(_ raw: String) -> String {
         switch raw {
+        case "cleaner", "空间清理", "空間清理", "Space Cleaner": return "cleaner"
+        case "largeFiles", "大文件", "大文件清理", "Large Files": return "largeFiles"
+        case "uninstaller", "应用卸载", "應用解除安裝", "App Uninstaller": return "uninstaller"
+        case "duplicates", "重复文件", "重複檔案", "Duplicate Files": return "duplicates"
+        case "ports", "端口占用", "連接埠占用", "Port Manager": return "ports"
+        case "resources", "资源监控", "資源監控", "Live Monitor": return "resources"
+        case "startup", "开机启动", "開機啟動", "Startup": return "startup"
+        case "risk", "security", "安全防护", "安全防護", "风险检测", "風險檢測", "Security": return "risk"
+        default: return raw
+        }
+    }
+
+    private func displayModule(_ raw: String) -> String {
+        switch canonicalModuleKey(raw) {
         case "cleaner": return L10n.t("nav.cleaner")
         case "largeFiles": return L10n.t("nav.largeFiles")
         case "uninstaller": return L10n.t("nav.uninstaller")
@@ -34,6 +49,7 @@ struct ActivityLogView: View {
         case "ports": return L10n.t("nav.ports")
         case "resources": return L10n.t("nav.resources")
         case "startup": return L10n.t("nav.startup")
+        case "risk": return L10n.t("nav.risk")
         default: return raw
         }
     }
@@ -41,7 +57,7 @@ struct ActivityLogView: View {
     private var filteredLogs: [ActivityLogEntry] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return logStore.entries.filter { e in
-            if filterModule != "all" && e.module != filterModule { return false }
+            if filterModule != "all" && canonicalModuleKey(e.module) != filterModule { return false }
             if q.isEmpty { return true }
             return e.target.localizedCaseInsensitiveContains(q)
                 || e.action.localizedCaseInsensitiveContains(q)

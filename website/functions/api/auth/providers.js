@@ -12,7 +12,8 @@ export async function onRequestGet({ env }) {
       {
         emailOtp: true,
         google: google.configured,
-        wechat: wechat.configured,
+        googleClientId: google.configured ? google.clientId : "",
+        wechat: false,
       },
       200,
       { "Cache-Control": "public, max-age=60" }

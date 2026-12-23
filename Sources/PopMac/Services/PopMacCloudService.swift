@@ -277,7 +277,7 @@ actor PopMacCloudService {
             }
             let granted = (json["creditsGranted"] as? Int) ?? 0
             let balance = (json["balanceAfter"] as? Int) ?? 0
-            let message = (json["message"] as? String) ?? "兑换成功！已解锁 PopMac 终身会员"
+            let message = (json["message"] as? String) ?? L10n.t("cloud.redeemOkFallback")
             return .success((granted, balance, message))
         } catch {
             return .failure(error)

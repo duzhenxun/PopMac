@@ -1202,6 +1202,411 @@ enum L10nCatalog {
                 .de: "Auto-Update fehlgeschlagen: %@",
                 .ko: "자동 업그레이드 실패: %@",
                 .fr: "Échec de la mise à jour : %@"
+            ],
+            "cloud.memberSubtitle": [
+                .en: "No API key needed · Full built-in AI unlocked forever",
+                .zhHans: "免配 API Key · 全部内置 AI 智能分析已永久解锁",
+                .zhHant: "免配 API Key · 全部內建 AI 智能分析已永久解鎖",
+                .ja: "API キー不要 · 組み込み AI が永久アンロック済み",
+                .de: "Kein API-Key nötig · Volle integrierte KI dauerhaft aktiv",
+                .ko: "API 키 불필요 · 내장 AI 전체 영구 잠금 해제됨",
+                .fr: "Aucune clé API requise · IA intégrée débloquée à vie"
+            ],
+            "cloud.trialSubtitle": [
+                .en: "Free trial account · Upgrade to $1.99 Lifetime Pro for full AI",
+                .zhHans: "免费试用账号 · 升级 $1.99 终身会员永久解锁全部 AI 功能",
+                .zhHant: "免費試用帳號 · 升級 $1.99 終身會員永久解鎖全部 AI 功能",
+                .ja: "無料トライアル · $1.99 買い切りで全 AI 機能を永久解放",
+                .de: "Testkonto · Einmalig 1,99 $ für dauerhafte KI-Freischaltung",
+                .ko: "무료 체험 계정 · $1.99 평생 회원으로 모든 AI 영구 해제",
+                .fr: "Compte d'essai · 1,99 $ à vie pour débloquer toute l'IA"
+            ],
+            "cloud.memberBadge": [
+                .en: "Lifetime Pro",
+                .zhHans: "终身会员",
+                .zhHant: "終身會員",
+                .ja: "買い切り会員",
+                .de: "Lifetime Pro",
+                .ko: "평생 회원",
+                .fr: "À vie Pro"
+            ],
+            "cloud.memberUnlocked": [
+                .en: "AI Unlocked Forever",
+                .zhHans: "AI 已永久解锁",
+                .zhHant: "AI 已永久解鎖",
+                .ja: "AI 永久アンロック",
+                .de: "KI dauerhaft aktiv",
+                .ko: "AI 영구 잠금 해제",
+                .fr: "IA débloquée à vie"
+            ],
+            "cloud.trialLeftFmt": [
+                .en: "%d left",
+                .zhHans: "剩余 %d 次",
+                .zhHant: "剩餘 %d 次",
+                .ja: "残り %d 回",
+                .de: "Noch %d",
+                .ko: "%d회 남음",
+                .fr: "%d restant(s)"
+            ],
+            "cloud.trialExhausted": [
+                .en: "Trial Used Up",
+                .zhHans: "试用已用完",
+                .zhHant: "試用已用完",
+                .ja: "試用終了",
+                .de: "Aufgebraucht",
+                .ko: "체험 소진됨",
+                .fr: "Essai épuisé"
+            ],
+            "cloud.trialLabel": [
+                .en: "Free AI Trial",
+                .zhHans: "AI 免费试用",
+                .zhHant: "AI 免費試用",
+                .ja: "AI 無料体験",
+                .de: "KI-Testversion",
+                .ko: "AI 무료 체험",
+                .fr: "Essai IA gratuit"
+            ],
+            "cloud.needUpgrade": [
+                .en: "Upgrade Required",
+                .zhHans: "需升级终身会员",
+                .zhHant: "需升級終身會員",
+                .ja: "アップグレードが必要",
+                .de: "Upgrade erforderlich",
+                .ko: "업그레이드 필요",
+                .fr: "Mise à niveau requise"
+            ],
+            "cloud.redeemTitle": [
+                .en: "Activation Code (Unlock Lifetime Pro)",
+                .zhHans: "激活码 / 兑换码解锁终身会员",
+                .zhHant: "啟用碼 / 兌換碼解鎖終身會員",
+                .ja: "アクティベーションコードで永久解放",
+                .de: "Aktivierungscode (Lifetime Pro freischalten)",
+                .ko: "활성화 코드로 평생 회원 잠금 해제",
+                .fr: "Code d'activation (Débloquer À vie Pro)"
+            ],
+            "cloud.redeemBtn": [
+                .en: "Redeem",
+                .zhHans: "立即兑换",
+                .zhHant: "立即兌換",
+                .ja: "適用する",
+                .de: "Einlösen",
+                .ko: "등록하기",
+                .fr: "Activer"
+            ],
+            "cloud.upgradeBtn": [
+                .en: "Upgrade to Lifetime ($1.99)",
+                .zhHans: "升级终身会员 ($1.99)",
+                .zhHant: "升級終身會員 ($1.99)",
+                .ja: "買い切り会員 ($1.99)",
+                .de: "Lifetime Pro (1,99 $)",
+                .ko: "평생 회원 업그레이드 ($1.99)",
+                .fr: "Passer À vie (1,99 $)"
+            ],
+            "cloud.refreshStatus": [
+                .en: "Refresh",
+                .zhHans: "刷新状态",
+                .zhHant: "重新整理狀態",
+                .ja: "状態を更新",
+                .de: "Aktualisieren",
+                .ko: "상태 새로고침",
+                .fr: "Actualiser"
+            ],
+            "cloud.signOut": [
+                .en: "Sign Out",
+                .zhHans: "退出登录",
+                .zhHant: "登出",
+                .ja: "サインアウト",
+                .de: "Abmelden",
+                .ko: "로그아웃",
+                .fr: "Se déconnecter"
+            ],
+            "cloud.providerOfficial": [
+                .en: "PopMac Cloud (Built-in)",
+                .zhHans: "PopMac Cloud（官方内置）",
+                .zhHant: "PopMac Cloud（官方內建）",
+                .ja: "PopMac Cloud（標準内蔵）",
+                .de: "PopMac Cloud (Integriert)",
+                .ko: "PopMac Cloud (기본 내장)",
+                .fr: "PopMac Cloud (Intégré)"
+            ],
+            "cloud.providerLockedSuffix": [
+                .en: " (Lifetime Pro)",
+                .zhHans: "（仅限终身会员）",
+                .zhHant: "（僅限終身會員）",
+                .ja: "（買い切り限定）",
+                .de: " (Lifetime Pro)",
+                .ko: " (평생 회원 전용)",
+                .fr: " (À vie Pro)"
+            ],
+            "cloud.customUnlockedBadge": [
+                .en: "Custom Models Unlocked",
+                .zhHans: "已解锁自定义模型",
+                .zhHant: "已解鎖自訂模型",
+                .ja: "カスタムモデル解放済み",
+                .de: "Eigene Modelle freigeschaltet",
+                .ko: "사용자 지정 모델 해제됨",
+                .fr: "Modèles perso débloqués"
+            ],
+            "cloud.customLockedBadge": [
+                .en: "Custom Models: Lifetime Pro",
+                .zhHans: "自定义模型仅限终身会员",
+                .zhHant: "自訂模型僅限終身會員",
+                .ja: "カスタムモデルは買い切り限定",
+                .de: "Eigene Modelle: Lifetime Pro",
+                .ko: "사용자 지정 모델: 평생 회원 전용",
+                .fr: "Modèles perso : À vie Pro"
+            ],
+            "cloud.lockedTitleFmt": [
+                .en: "%@ requires Lifetime Pro",
+                .zhHans: "「%@」为终身会员专属能力",
+                .zhHant: "「%@」為終身會員專屬能力",
+                .ja: "「%@」は買い切り会員限定です",
+                .de: "„%@“ erfordert Lifetime Pro",
+                .ko: "'%@'은(는) 평생 회원 전용 기능입니다",
+                .fr: "« %@ » nécessite À vie Pro"
+            ],
+            "cloud.lockedDesc": [
+                .en: "Free accounts include 2 PopMac Cloud trials. Upgrade once for $1.99 to unlock custom API keys & local Ollama.",
+                .zhHans: "免费账号可使用 PopMac Cloud 试用 2 次；一次性 $1.99 升级终身会员后，即可自由配置自有 API Key 或本地 Ollama 模型。",
+                .zhHant: "免費帳號可使用 PopMac Cloud 試用 2 次；一次性 $1.99 升級終身會員後，即可自由設定自有 API Key 或本機 Ollama 模型。",
+                .ja: "無料アカウントは 2 回試用可能。$1.99 の買い切りで独自 API キーやローカル Ollama を自由に設定できます。",
+                .de: "Kostenlose Konten enthalten 2 PopMac-Cloud-Tests. Für einmalig 1,99 $ lassen sich eigene API-Keys & lokales Ollama nutzen.",
+                .ko: "무료 계정은 2회 무료 체험이 제공됩니다. $1.99 평생 회원 업그레이드 시 직접 API 키와 로컬 Ollama를 설정할 수 있습니다.",
+                .fr: "Les comptes gratuits incluent 2 essais. Passez À vie pour 1,99 $ afin de configurer vos propres clés API ou Ollama."
+            ],
+            "cloud.loginTitle": [
+                .en: "Sign in to PopMac Cloud AI (2 Free Trials)",
+                .zhHans: "登录 PopMac Cloud AI（注册免费试用 2 次）",
+                .zhHant: "登入 PopMac Cloud AI（註冊免費試用 2 次）",
+                .ja: "PopMac Cloud AI にサインイン（2 回無料体験）",
+                .de: "Bei PopMac Cloud AI anmelden (2 Tests gratis)",
+                .ko: "PopMac Cloud AI 로그인 (2회 무료 체험)",
+                .fr: "Connexion à PopMac Cloud AI (2 essais gratuits)"
+            ],
+            "cloud.loginDesc": [
+                .en: "Authorize on popmac.app in your browser for 2 free AI trials, or upgrade once ($1.99) for Lifetime Pro.",
+                .zhHans: "点击按钮将在浏览器打开 popmac.app 完成授权，登录即享 2 次免费试用；升级 $1.99 终身会员永久解锁。",
+                .zhHant: "點擊按鈕將在瀏覽器開啟 popmac.app 完成授權，登入即享 2 次免費試用；升級 $1.99 終身會員永久解鎖。",
+                .ja: "ブラウザで popmac.app を開いて認証すると 2 回無料体験可能。$1.99 で永久アンロック。",
+                .de: "Im Browser auf popmac.app anmelden für 2 kostenlose KI-Tests oder für 1,99 $ dauerhaft freischalten.",
+                .ko: "브라우저에서 popmac.app 인증 후 2회 무료 체험을 시작하거나 $1.99로 평생 잠금 해제하세요.",
+                .fr: "Connectez-vous sur popmac.app pour 2 essais gratuits ou débloquez l'IA à vie pour 1,99 $."
+            ],
+            "cloud.waitingBrowser": [
+                .en: "Waiting for browser authorization...",
+                .zhHans: "正在等待网页授权完成，客户端将自动登录...",
+                .zhHant: "正在等待網頁授權完成，用戶端將自動登入...",
+                .ja: "ブラウザでの認証を待機しています...",
+                .de: "Warte auf Browser-Autorisierung...",
+                .ko: "브라우저 인증 완료 대기 중...",
+                .fr: "En attente de l'autorisation du navigateur..."
+            ],
+            "cloud.reopenBrowser": [
+                .en: "Reopen Browser",
+                .zhHans: "重新打开网页",
+                .zhHant: "重新開啟網頁",
+                .ja: "ブラウザを再開",
+                .de: "Browser erneut öffnen",
+                .ko: "브라우저 다시 열기",
+                .fr: "Rouvrir le navigateur"
+            ],
+            "cloud.openingBrowser": [
+                .en: "Opening...",
+                .zhHans: "正在打开...",
+                .zhHant: "正在開啟...",
+                .ja: "開いています...",
+                .de: "Wird geöffnet...",
+                .ko: "여는 중...",
+                .fr: "Ouverture..."
+            ],
+            "cloud.webLoginBtn": [
+                .en: "Sign in via Browser",
+                .zhHans: "打开网页一键登录",
+                .zhHant: "開啟網頁一鍵登入",
+                .ja: "ブラウザでサインイン",
+                .de: "Im Browser anmelden",
+                .ko: "웹 브라우저로 로그인",
+                .fr: "Connexion via navigateur"
+            ],
+            "cloud.viewPricingBtn": [
+                .en: "Pricing & Website",
+                .zhHans: "查看套餐 / 官网",
+                .zhHant: "檢視方案 / 官網",
+                .ja: "料金・公式サイト",
+                .de: "Preise & Website",
+                .ko: "요금제 / 웹사이트",
+                .fr: "Tarifs & site web"
+            ],
+            "cloud.altEmailDisclosure": [
+                .en: "Or sign in with 6-digit email code",
+                .zhHans: "备选：在应用内直接输入邮箱验证码登录",
+                .zhHant: "備選：在應用內直接輸入信箱驗證碼登入",
+                .ja: "またはアプリ内でメール認証コードを入力",
+                .de: "Alternativ mit 6-stelligem E-Mail-Code anmelden",
+                .ko: "또는 앱 내에서 이메일 6자리 코드로 로그인",
+                .fr: "Ou se connecter par code e-mail à 6 chiffres"
+            ],
+            "cloud.sendCode": [
+                .en: "Send Code",
+                .zhHans: "发送验证码",
+                .zhHant: "傳送驗證碼",
+                .ja: "コードを送信",
+                .de: "Code senden",
+                .ko: "코드 전송",
+                .fr: "Envoyer le code"
+            ],
+            "cloud.resendCode": [
+                .en: "Resend",
+                .zhHans: "重发",
+                .zhHant: "重發",
+                .ja: "再送",
+                .de: "Erneut senden",
+                .ko: "재전송",
+                .fr: "Renvoyer"
+            ],
+            "cloud.codePlaceholder": [
+                .en: "Enter 6-digit code",
+                .zhHans: "输入 6 位数字验证码",
+                .zhHant: "輸入 6 位數字驗證碼",
+                .ja: "6 桁の認証コードを入力",
+                .de: "6-stelligen Code eingeben",
+                .ko: "6자리 인증 코드 입력",
+                .fr: "Saisissez le code à 6 chiffres"
+            ],
+            "cloud.verifyLogin": [
+                .en: "Verify & Sign In",
+                .zhHans: "验证登录",
+                .zhHant: "驗證登入",
+                .ja: "認証してサインイン",
+                .de: "Bestätigen & anmelden",
+                .ko: "인증 및 로그인",
+                .fr: "Vérifier et se connecter"
+            ],
+            "cloud.openingBrowserMsg": [
+                .en: "Opening browser authorization page...",
+                .zhHans: "正在打开浏览器授权页...",
+                .zhHant: "正在開啟瀏覽器授權頁...",
+                .ja: "ブラウザ認証ページを開いています...",
+                .de: "Browser-Autorisierungsseite wird geöffnet...",
+                .ko: "브라우저 인증 페이지 여는 중...",
+                .fr: "Ouverture de la page d'autorisation..."
+            ],
+            "cloud.browserOpenedMsg": [
+                .en: "Browser opened — PopMac will sign in automatically once approved.",
+                .zhHans: "已在浏览器打开授权页，完成后将自动返回登录...",
+                .zhHant: "已在瀏覽器開啟授權頁，完成後將自動返回登入...",
+                .ja: "ブラウザで認証を完了すると自動的にサインインされます。",
+                .de: "Browser geöffnet — PopMac meldet sich nach Freigabe automatisch an.",
+                .ko: "브라우저에서 인증을 완료하면 자동으로 로그인됩니다.",
+                .fr: "Navigateur ouvert — PopMac se connectera automatiquement après validation."
+            ],
+            "cloud.authTimeoutMsg": [
+                .en: "Browser sign-in timed out. Please try again.",
+                .zhHans: "网页授权超时，请重新点击登录",
+                .zhHant: "網頁授權逾時，請重新點擊登入",
+                .ja: "認証がタイムアウトしました。再度お試しください。",
+                .de: "Zeitüberschreitung bei der Anmeldung. Bitte erneut versuchen.",
+                .ko: "웹 인증 시간이 초과되었습니다. 다시 시도해 주세요.",
+                .fr: "Délai d'autorisation expiré. Veuillez réessayer."
+            ],
+            "cloud.authExpiredMsg": [
+                .en: "Authorization expired. Please sign in again.",
+                .zhHans: "网页授权已过期，请重新点击登录",
+                .zhHant: "網頁授權已過期，請重新點擊登入",
+                .ja: "認証の有効期限が切れました。再度サインインしてください。",
+                .de: "Autorisierung abgelaufen. Bitte erneut anmelden.",
+                .ko: "웹 인증이 만료되었습니다. 다시 로그인해 주세요.",
+                .fr: "Autorisation expirée. Veuillez vous reconnecter."
+            ],
+            "cloud.signedInMemberFmt": [
+                .en: "Signed in as %@ · Lifetime Pro",
+                .zhHans: "已登录 %@ · 终身会员",
+                .zhHant: "已登入 %@ · 終身會員",
+                .ja: "%@ でサインイン済み · 買い切り会員",
+                .de: "Angemeldet als %@ · Lifetime Pro",
+                .ko: "%@ 로그인됨 · 평생 회원",
+                .fr: "Connecté : %@ · À vie Pro"
+            ],
+            "cloud.signedInTrialFmt": [
+                .en: "Signed in as %@ · %d free trial(s) left",
+                .zhHans: "已登录 %@ · 剩余 %d 次免费试用",
+                .zhHant: "已登入 %@ · 剩餘 %d 次免費試用",
+                .ja: "%@ でサインイン済み · 無料体験残り %d 回",
+                .de: "Angemeldet als %@ · noch %d Test(s)",
+                .ko: "%@ 로그인됨 · 무료 체험 %d회 남음",
+                .fr: "Connecté : %@ · %d essai(s) restant(s)"
+            ],
+            "cloud.enterEmailMsg": [
+                .en: "Please enter your email address",
+                .zhHans: "请输入邮箱地址",
+                .zhHant: "請輸入信箱地址",
+                .ja: "メールアドレスを入力してください",
+                .de: "Bitte E-Mail-Adresse eingeben",
+                .ko: "이메일 주소를 입력해 주세요",
+                .fr: "Veuillez saisir votre adresse e-mail"
+            ],
+            "cloud.loginMemberOk": [
+                .en: "Signed in · Lifetime Pro active",
+                .zhHans: "登录成功 · 终身会员已激活",
+                .zhHant: "登入成功 · 終身會員已啟用",
+                .ja: "サインイン成功 · 買い切り会員有効",
+                .de: "Angemeldet · Lifetime Pro aktiv",
+                .ko: "로그인 성공 · 평생 회원 활성화됨",
+                .fr: "Connecté · À vie Pro actif"
+            ],
+            "cloud.loginTrialGrantedFmt": [
+                .en: "Signed in! %d free AI trial(s) unlocked",
+                .zhHans: "登录成功！获赠 %d 次免费 AI 试用",
+                .zhHant: "登入成功！獲贈 %d 次免費 AI 試用",
+                .ja: "サインイン成功！AI 無料体験 %d 回付与",
+                .de: "Angemeldet! %d kostenlose KI-Tests erhalten",
+                .ko: "로그인 성공! 무료 AI 체험 %d회 지급됨",
+                .fr: "Connecté ! %d essai(s) IA gratuit(s) offerts"
+            ],
+            "cloud.loginTrialLeftFmt": [
+                .en: "Signed in · %d free trial(s) left",
+                .zhHans: "登录成功 · 剩余 %d 次免费试用",
+                .zhHant: "登入成功 · 剩餘 %d 次免費試用",
+                .ja: "サインイン成功 · 無料体験残り %d 回",
+                .de: "Angemeldet · noch %d KI-Test(s)",
+                .ko: "로그인 성공 · 무료 체험 %d회 남음",
+                .fr: "Connecté · %d essai(s) restant(s)"
+            ],
+            "cloud.enterCodeMsg": [
+                .en: "Please enter an activation code",
+                .zhHans: "请输入激活码 / 兑换码",
+                .zhHant: "請輸入啟用碼 / 兌換碼",
+                .ja: "アクティベーションコードを入力してください",
+                .de: "Bitte Aktivierungscode eingeben",
+                .ko: "활성화 코드를 입력해 주세요",
+                .fr: "Veuillez saisir un code d'activation"
+            ],
+            "cloud.signInFirstMsg": [
+                .en: "Please sign in to your PopMac account first",
+                .zhHans: "请先登录 PopMac 账号",
+                .zhHant: "請先登入 PopMac 帳號",
+                .ja: "先に PopMac アカウントにサインインしてください",
+                .de: "Bitte zuerst bei deinem PopMac-Konto anmelden",
+                .ko: "먼저 PopMac 계정에 로그인해 주세요",
+                .fr: "Veuillez d'abord vous connecter à votre compte PopMac"
+            ],
+            "cloud.signedOutMsg": [
+                .en: "Signed out of PopMac Cloud",
+                .zhHans: "已退出 PopMac Cloud 账号",
+                .zhHant: "已登出 PopMac Cloud 帳號",
+                .ja: "PopMac Cloud からサインアウトしました",
+                .de: "Von PopMac Cloud abgemeldet",
+                .ko: "PopMac Cloud에서 로그아웃되었습니다",
+                .fr: "Déconnecté de PopMac Cloud"
+            ],
+            "cloud.redeemOkFallback": [
+                .en: "Redeemed! PopMac Lifetime Pro unlocked",
+                .zhHans: "兑换成功！已解锁 PopMac 终身会员",
+                .zhHant: "兌換成功！已解鎖 PopMac 終身會員",
+                .ja: "適用完了！PopMac 買い切り会員が解放されました",
+                .de: "Eingelöst! PopMac Lifetime Pro freigeschaltet",
+                .ko: "등록 완료! PopMac 평생 회원이 활성화되었습니다",
+                .fr: "Activé ! PopMac À vie Pro débloqué"
             ]
         ]
     }

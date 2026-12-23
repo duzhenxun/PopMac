@@ -721,7 +721,7 @@ struct AIConfigFormView: View {
                         viewModel.aiTestResultText = nil
                     } label: {
                         HStack {
-                            Text("PopMac Cloud（官方内置）")
+                            Text(L10n.t("cloud.providerOfficial"))
                             if viewModel.aiConfig.provider == .popmacCloud {
                                 Image(systemName: "checkmark")
                             }
@@ -745,7 +745,7 @@ struct AIConfigFormView: View {
                             }
                         } label: {
                             HStack {
-                                Text(isMember ? preset.localizedName : "\(preset.localizedName)（仅限终身会员）")
+                                Text(isMember ? preset.localizedName : "\(preset.localizedName)\(L10n.t("cloud.providerLockedSuffix"))")
                                 if isMember && viewModel.aiConfig.provider == preset {
                                     Image(systemName: "checkmark")
                                 } else if !isMember {
@@ -758,7 +758,7 @@ struct AIConfigFormView: View {
                     HStack(spacing: 6) {
                         Text(
                             viewModel.aiConfig.provider == .popmacCloud
-                                ? "PopMac Cloud（官方内置）"
+                                ? L10n.t("cloud.providerOfficial")
                                 : viewModel.aiConfig.provider.localizedName
                         )
                         .font(.system(size: 12, weight: .semibold))
@@ -777,13 +777,13 @@ struct AIConfigFormView: View {
 
                 if isMember {
                     BadgePill(
-                        text: "已解锁自定义模型",
+                        text: L10n.t("cloud.customUnlockedBadge"),
                         fg: PulseTheme.primaryDark,
                         bg: PulseTheme.primaryTint
                     )
                 } else {
                     BadgePill(
-                        text: "自定义模型仅限终身会员",
+                        text: L10n.t("cloud.customLockedBadge"),
                         fg: PulseTheme.textSecondary,
                         bg: PulseTheme.canvasBg
                     )
@@ -821,15 +821,15 @@ struct AIConfigFormView: View {
                 .font(.system(size: 22))
                 .foregroundColor(PulseTheme.primary)
             VStack(alignment: .leading, spacing: 3) {
-                Text("「\(preset.localizedName)」为终身会员专属能力")
+                Text(L10n.fmt("cloud.lockedTitleFmt", preset.localizedName))
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
-                Text("免费账号可使用 PopMac Cloud 试用 2 次；一次性 $1.99 升级终身会员后，即可自由配置自有 API Key 或本地 Ollama 模型。")
+                Text(L10n.t("cloud.lockedDesc"))
                     .font(.system(size: 11.5))
                     .foregroundColor(PulseTheme.textSecondary)
             }
             Spacer()
-            PrimaryGreenButton(title: "升级终身会员 ($1.99)", icon: "crown.fill") {
+            PrimaryGreenButton(title: L10n.t("cloud.upgradeBtn"), icon: "crown.fill") {
                 viewModel.openCloudPricingPage()
             }
         }
@@ -852,8 +852,8 @@ struct AIConfigFormView: View {
                         }
                         Text(
                             acc.isLifetimeMember
-                                ? "免配 API Key · 全部内置 AI 智能分析已永久解锁"
-                                : "免费试用账号 · 升级 $1.99 终身会员永久解锁全部 AI 功能"
+                                ? L10n.t("cloud.memberSubtitle")
+                                : L10n.t("cloud.trialSubtitle")
                         )
                         .font(.system(size: 11.5))
                         .foregroundColor(PulseTheme.textSecondary)
@@ -861,22 +861,22 @@ struct AIConfigFormView: View {
                     Spacer()
                     if acc.isLifetimeMember {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text("终身会员")
+                            Text(L10n.t("cloud.memberBadge"))
                                 .font(.system(size: 15, weight: .heavy, design: .rounded))
                                 .foregroundColor(PulseTheme.primaryDark)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 4)
                                 .background(Capsule().fill(Color.white.opacity(0.85)))
-                            Text("AI 已永久解锁")
+                            Text(L10n.t("cloud.memberUnlocked"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundColor(PulseTheme.textSecondary)
                         }
                     } else {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text(acc.trialRemaining > 0 ? "剩余 \(acc.trialRemaining) 次" : "试用已用完")
+                            Text(acc.trialRemaining > 0 ? L10n.fmt("cloud.trialLeftFmt", acc.trialRemaining) : L10n.t("cloud.trialExhausted"))
                                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                                 .foregroundColor(acc.trialRemaining > 0 ? PulseTheme.primaryDark : PulseTheme.coral)
-                            Text(acc.trialRemaining > 0 ? "AI 免费试用" : "需升级终身会员")
+                            Text(acc.trialRemaining > 0 ? L10n.t("cloud.trialLabel") : L10n.t("cloud.needUpgrade"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundColor(PulseTheme.textSecondary)
                         }
@@ -889,7 +889,7 @@ struct AIConfigFormView: View {
                 // In-app Activation / Redeem Code input (shown for non-members)
                 if !acc.isLifetimeMember {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("激活码 / 兑换码解锁终身会员")
+                        Text(L10n.t("cloud.redeemTitle"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(PulseTheme.textPrimary)
                         HStack(spacing: 8) {
@@ -897,7 +897,7 @@ struct AIConfigFormView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(size: 12.5, design: .monospaced))
                             PrimaryGreenButton(
-                                title: viewModel.isRedeemingCode ? "..." : "立即兑换",
+                                title: viewModel.isRedeemingCode ? "..." : L10n.t("cloud.redeemBtn"),
                                 icon: "ticket.fill",
                                 disabled: viewModel.isRedeemingCode || redeemCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             ) {
@@ -913,15 +913,15 @@ struct AIConfigFormView: View {
 
                 HStack(spacing: 10) {
                     if !acc.isLifetimeMember {
-                        PrimaryGreenButton(title: "升级终身会员 ($1.99)", icon: "crown.fill") {
+                        PrimaryGreenButton(title: L10n.t("cloud.upgradeBtn"), icon: "crown.fill") {
                             viewModel.openCloudPricingPage()
                         }
                     }
-                    SecondaryOutlineButton(title: "刷新状态", icon: "arrow.clockwise") {
+                    SecondaryOutlineButton(title: L10n.t("cloud.refreshStatus"), icon: "arrow.clockwise") {
                         Task { await viewModel.refreshCloudAccount() }
                     }
                     Spacer()
-                    Button("退出登录") {
+                    Button(L10n.t("cloud.signOut")) {
                         viewModel.signOutCloudAccount()
                         otpSent = false
                         cloudOTPInput = ""
@@ -936,10 +936,10 @@ struct AIConfigFormView: View {
                         Image(systemName: "sparkles")
                             .foregroundColor(PulseTheme.primary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("登录 PopMac Cloud AI（注册免费试用 2 次）")
+                            Text(L10n.t("cloud.loginTitle"))
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(PulseTheme.textPrimary)
-                            Text("点击按钮将在浏览器打开 popmac.app 完成授权，登录即享 2 次免费试用；升级 $1.99 终身会员永久解锁。")
+                            Text(L10n.t("cloud.loginDesc"))
                                 .font(.system(size: 11.5))
                                 .foregroundColor(PulseTheme.textSecondary)
                         }
@@ -948,14 +948,14 @@ struct AIConfigFormView: View {
                     if viewModel.isWaitingBrowserLogin {
                         HStack(spacing: 10) {
                             ProgressView().controlSize(.small)
-                            Text("正在等待网页授权完成，客户端将自动登录...")
+                            Text(L10n.t("cloud.waitingBrowser"))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(PulseTheme.primaryDark)
                             Spacer()
-                            SecondaryOutlineButton(title: "重新打开网页", icon: "safari") {
+                            SecondaryOutlineButton(title: L10n.t("cloud.reopenBrowser"), icon: "safari") {
                                 viewModel.reopenBrowserAuthPage()
                             }
-                            Button("取消") {
+                            Button(L10n.t("common.cancel")) {
                                 viewModel.cancelBrowserCloudLogin()
                             }
                             .buttonStyle(.plain)
@@ -967,13 +967,13 @@ struct AIConfigFormView: View {
                     } else {
                         HStack(spacing: 10) {
                             PrimaryGreenButton(
-                                title: viewModel.isCloudAuthBusy ? "正在打开..." : "打开网页一键登录",
+                                title: viewModel.isCloudAuthBusy ? L10n.t("cloud.openingBrowser") : L10n.t("cloud.webLoginBtn"),
                                 icon: "arrow.up.right.square.fill",
                                 disabled: viewModel.isCloudAuthBusy
                             ) {
                                 Task { await viewModel.startBrowserCloudLogin() }
                             }
-                            SecondaryOutlineButton(title: "查看套餐 / 官网", icon: "safari") {
+                            SecondaryOutlineButton(title: L10n.t("cloud.viewPricingBtn"), icon: "safari") {
                                 viewModel.openCloudPricingPage()
                             }
                         }
@@ -985,14 +985,14 @@ struct AIConfigFormView: View {
                             .foregroundColor(PulseTheme.primaryDark)
                     }
 
-                    DisclosureGroup("备选：在应用内直接输入邮箱验证码登录") {
+                    DisclosureGroup(L10n.t("cloud.altEmailDisclosure")) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
                                 TextField("you@example.com", text: $cloudEmailInput)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 12.5))
                                 SecondaryOutlineButton(
-                                    title: viewModel.isCloudAuthBusy ? "..." : (otpSent ? "重发" : "发送验证码"),
+                                    title: viewModel.isCloudAuthBusy ? "..." : (otpSent ? L10n.t("cloud.resendCode") : L10n.t("cloud.sendCode")),
                                     icon: "envelope.fill",
                                     disabled: viewModel.isCloudAuthBusy || cloudEmailInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 ) {
@@ -1006,11 +1006,11 @@ struct AIConfigFormView: View {
 
                             if otpSent {
                                 HStack(spacing: 8) {
-                                    TextField("输入 6 位数字验证码", text: $cloudOTPInput)
+                                    TextField(L10n.t("cloud.codePlaceholder"), text: $cloudOTPInput)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(size: 12.5, weight: .bold, design: .monospaced))
                                     PrimaryGreenButton(
-                                        title: viewModel.isCloudAuthBusy ? "..." : "验证登录",
+                                        title: viewModel.isCloudAuthBusy ? "..." : L10n.t("cloud.verifyLogin"),
                                         icon: "checkmark.circle.fill",
                                         disabled: viewModel.isCloudAuthBusy || cloudOTPInput.trimmingCharacters(in: .whitespacesAndNewlines).count < 6
                                     ) {

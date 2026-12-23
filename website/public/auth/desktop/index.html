@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>授权登录 PopMac 客户端</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --primary: #08b873;
@@ -128,18 +129,17 @@
       <a class="btn btn-primary" href="/" style="display:inline-block;text-decoration:none;">返回 PopMac 官网</a>
     </div>
 
-    <!-- Login with Google / WeChat / Email OTP -->
+    <!-- Login with Google / Email OTP -->
     <div id="viewLogin" style="display:none;">
       <h1>登录并授权 PopMac 客户端</h1>
-      <p class="sub">选择任意方式登录账号，验证完成后将自动返回 PopMac；开通 $1.99 终身会员即可永久解锁全部 AI 功能。</p>
+      <p class="sub">使用 Google 账号或邮箱 6 位验证码登录，注册免费试用 2 次 AI；验证完成后自动返回 PopMac。</p>
 
       <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;">
         <a id="googleDesktopBtn" class="btn btn-secondary" href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin-top:0;">
           <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
           <span>使用 Google 邮箱一键登录</span>
         </a>
-        <a id="wechatDesktopBtn" class="btn" href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#07c160;color:#fff;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.69 4C4.45 4 1 6.91 1 10.5c0 2.04 1.11 3.86 2.86 5.05l-.72 2.17 2.51-1.26c.96.28 1.98.44 3.04.44.32 0 .64-.02.95-.05-.2-.63-.31-1.3-.31-1.99 0-3.32 3.09-6.01 6.9-6.01.36 0 .71.03 1.06.08C16.58 6.13 13 4 8.69 4zm-2.6 5.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.2 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm5.16.95c-3.35 0-6.07 2.29-6.07 5.12 0 2.83 2.72 5.12 6.07 5.12.74 0 1.45-.11 2.11-.32l1.98 1-.57-1.71c1.38-.95 2.28-2.42 2.28-4.09 0-2.83-2.72-5.12-5.8-5.12zm-2.06 4.18a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84zm4.12 0a.92.92 0 1 1 0-1.84.92.92 0 0 1 0 1.84z"/></svg>
+        <a id="wechatDesktopBtn" class="btn" href="#" style="display:none;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#07c160;color:#fff;">
           <span>微信扫码登录</span>
         </a>
       </div>
@@ -165,8 +165,8 @@
       <div class="account-box">
         <div style="font-size:12px;color:var(--text-2);">当前已登录账号</div>
         <div style="font-size:15px;font-weight:700;margin-top:2px;" id="approveEmail">-</div>
-        <div style="font-size:13px;color:var(--primary-dark);font-weight:600;margin-top:4px;">
-          剩余余额：<span id="approveCredits">0</span> AI Credits
+        <div style="font-size:13px;color:var(--primary-dark);font-weight:600;margin-top:4px;" id="approveStatusText">
+          PopMac 云端账号
         </div>
       </div>
       <div class="msg" id="approveMsg"></div>
@@ -234,18 +234,61 @@
         const res = await fetch("/api/auth/me", { cache: "no-store" });
         const data = await res.json();
         if (data.authenticated && data.user) {
-          document.getElementById("approveEmail").textContent =
-            data.user.displayName && String(data.user.email).endsWith("@wechat.popmac.local")
-              ? `${data.user.displayName}（微信登录）`
-              : data.user.email;
-          document.getElementById("approveCredits").textContent = data.user.creditBalance;
+          document.getElementById("approveEmail").textContent = data.user.email;
+          const statusEl = document.getElementById("approveStatusText");
+          if (statusEl) {
+            statusEl.textContent = data.user.isLifetimeMember
+              ? "终身会员（AI 已永久解锁）"
+              : `免费试用账号（剩余 ${data.user.trialRemaining ?? 0} 次 AI 试用）`;
+          }
           showView("viewApprove");
         } else {
           showView("viewLogin");
+          initDesktopOneTap();
         }
       } catch {
         showView("viewLogin");
+        initDesktopOneTap();
       }
+    }
+
+    async function initDesktopOneTap() {
+      try {
+        const res = await fetch("/api/auth/providers", { cache: "no-store" });
+        if (!res.ok) return;
+        const p = await res.json();
+        if (!p.google || !p.googleClientId) return;
+        const start = (tries = 0) => {
+          if (window.google?.accounts?.id) {
+            window.google.accounts.id.initialize({
+              client_id: p.googleClientId,
+              callback: async (resp) => {
+                if (!resp?.credential) return;
+                setMsg("loginMsg", "正在通过 Google 一键登录并授权客户端...");
+                const r = await fetch("/api/auth/google/one-tap", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ credential: resp.credential, desktopState: state }),
+                });
+                const d = await r.json();
+                if (!r.ok) return setMsg("loginMsg", d.error || "Google 登录失败", true);
+                if (d.desktopRedirect) {
+                  window.location.href = d.desktopRedirect;
+                } else {
+                  await approveDesktop();
+                }
+              },
+              auto_select: false,
+              cancel_on_tap_outside: true,
+              use_fedcm_for_prompt: true,
+            });
+            window.google.accounts.id.prompt();
+          } else if (tries < 25) {
+            setTimeout(() => start(tries + 1), 250);
+          }
+        };
+        start();
+      } catch {}
     }
 
     async function sendCode() {
@@ -314,7 +357,7 @@
         document.getElementById("openAppLink").href = deepLink;
         if (data.email) {
           document.getElementById("successSub").textContent =
-            `账号 ${data.email}（剩余 ${data.creditBalance ?? 0} AI Credits）已授权成功，PopMac 客户端会自动完成登录。`;
+            `账号 ${data.email} 已授权成功，PopMac 客户端会自动完成登录。`;
         }
         showView("viewSuccess");
 

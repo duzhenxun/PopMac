@@ -1624,7 +1624,7 @@ final class AppViewModel: ObservableObject {
         guard !isCloudAuthBusy else { return }
         browserLoginTask?.cancel()
         isCloudAuthBusy = true
-        cloudStatusMessage = "正在打开浏览器授权页..."
+        cloudStatusMessage = L10n.t("cloud.openingBrowserMsg")
 
         let startRes = await cloudService.startDesktopAuth()
         isCloudAuthBusy = false
@@ -1639,7 +1639,7 @@ final class AppViewModel: ObservableObject {
             pendingBrowserAuthState = info.state
             pendingBrowserAuthURL = info.authURL
             isWaitingBrowserLogin = true
-            cloudStatusMessage = "已在浏览器打开授权页，完成后将自动返回登录..."
+            cloudStatusMessage = L10n.t("cloud.browserOpenedMsg")
             _ = NSWorkspace.shared.open(info.authURL)
 
             browserLoginTask = Task { [weak self] in
@@ -1655,7 +1655,7 @@ final class AppViewModel: ObservableObject {
                 if !Task.isCancelled && self.pendingBrowserAuthState == info.state {
                     self.isWaitingBrowserLogin = false
                     self.pendingBrowserAuthState = nil
-                    self.cloudStatusMessage = "网页授权超时，请重新点击登录"
+                    self.cloudStatusMessage = L10n.t("cloud.authTimeoutMsg")
                 }
             }
         }
@@ -1710,8 +1710,8 @@ final class AppViewModel: ObservableObject {
             aiConfig.apiKey = token
 
             let msg = account.isLifetimeMember
-                ? "已登录 \(account.email) · 终身会员"
-                : "已登录 \(account.email) · 剩余 \(account.trialRemaining) 次免费试用"
+                ? L10n.fmt("cloud.signedInMemberFmt", account.email)
+                : L10n.fmt("cloud.signedInTrialFmt", account.email, account.trialRemaining)
             cloudStatusMessage = msg
             showToast(msg)
             NSApp.activate(ignoringOtherApps: true)
@@ -1720,7 +1720,7 @@ final class AppViewModel: ObservableObject {
             browserLoginTask?.cancel()
             pendingBrowserAuthState = nil
             isWaitingBrowserLogin = false
-            cloudStatusMessage = "网页授权已过期，请重新点击登录"
+            cloudStatusMessage = L10n.t("cloud.authExpiredMsg")
             return true
         case .success(.consumed):
             if cloudAccount != nil {
@@ -1737,7 +1737,7 @@ final class AppViewModel: ObservableObject {
     func sendCloudOTP(email: String) async -> Bool {
         let clean = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !clean.isEmpty else {
-            cloudStatusMessage = "请输入邮箱地址"
+            cloudStatusMessage = L10n.t("cloud.enterEmailMsg")
             return false
         }
         isCloudAuthBusy = true
@@ -1773,11 +1773,11 @@ final class AppViewModel: ObservableObject {
             aiConfig.apiKey = data.token
             let msg: String
             if data.account.isLifetimeMember {
-                msg = "登录成功 · 终身会员已激活"
+                msg = L10n.t("cloud.loginMemberOk")
             } else if data.bonusGranted > 0 {
-                msg = "登录成功！获赠 \(data.bonusGranted) 次免费 AI 试用"
+                msg = L10n.fmt("cloud.loginTrialGrantedFmt", data.bonusGranted)
             } else {
-                msg = "登录成功 · 剩余 \(data.account.trialRemaining) 次免费试用"
+                msg = L10n.fmt("cloud.loginTrialLeftFmt", data.account.trialRemaining)
             }
             cloudStatusMessage = msg
             showToast(msg)
@@ -1814,11 +1814,11 @@ final class AppViewModel: ObservableObject {
     func redeemCloudCode(_ rawCode: String) async -> Bool {
         let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !code.isEmpty else {
-            showToast("请输入激活码 / 兑换码", isError: true)
+            showToast(L10n.t("cloud.enterCodeMsg"), isError: true)
             return false
         }
         guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else {
-            showToast("请先登录 PopMac 云端邮箱账号", isError: true)
+            showToast(L10n.t("cloud.signInFirstMsg"), isError: true)
             return false
         }
         isRedeemingCode = true
@@ -1854,7 +1854,7 @@ final class AppViewModel: ObservableObject {
         aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
         aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
         aiConfig.apiKey = ""
-        showToast("已退出 PopMac Cloud 账号")
+        showToast(L10n.t("cloud.signedOutMsg"))
     }
 
     func openCloudPricingPage() {
