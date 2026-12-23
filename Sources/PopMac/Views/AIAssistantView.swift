@@ -282,7 +282,18 @@ struct AIAssistantView: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
 
-                if viewModel.aiConfig.isReadyForRemoteCall {
+                if viewModel.aiConfig.provider == .popmacCloud, let acc = viewModel.cloudAccount {
+                    Button {
+                        viewModel.showAIConfigSheet = true
+                    } label: {
+                        BadgePill(
+                            text: "PopMac Cloud · \(acc.creditBalance) Credits",
+                            fg: acc.creditBalance > 0 ? PulseTheme.primaryDark : PulseTheme.coral,
+                            bg: acc.creditBalance > 0 ? PulseTheme.primaryTint : PulseTheme.coralTint
+                        )
+                    }
+                    .buttonStyle(.plain)
+                } else if viewModel.aiConfig.isReadyForRemoteCall {
                     BadgePill(
                         text: "\(viewModel.aiConfig.provider.rawValue) · \(viewModel.aiConfig.model)",
                         fg: PulseTheme.primaryDark,
@@ -678,6 +689,10 @@ struct AIAskSheet: View {
 struct AIConfigFormView: View {
     @ObservedObject var viewModel: AppViewModel
     @State private var showAPIKey = false
+    @State private var cloudEmailInput = ""
+    @State private var cloudOTPInput = ""
+    @State private var otpSent = false
+    @State private var redeemCodeInput = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -686,26 +701,239 @@ struct AIConfigFormView: View {
                 Text(L10n.t("ai.providerLabel"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(PulseTheme.textPrimary)
-                HStack(spacing: 6) {
-                    ForEach(AIProviderPreset.allCases) { preset in
-                        let active = viewModel.aiConfig.provider == preset
-                        Button(preset.localizedName) {
-                            viewModel.aiConfig.provider = preset
-                            viewModel.aiConfig.baseURL = preset.defaultBaseURL
-                            viewModel.aiConfig.model = preset.defaultModel
-                            viewModel.aiTestResultText = nil
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(AIProviderPreset.allCases) { preset in
+                            let active = viewModel.aiConfig.provider == preset
+                            Button(preset.localizedName) {
+                                viewModel.aiConfig.provider = preset
+                                viewModel.aiConfig.baseURL = preset.defaultBaseURL
+                                viewModel.aiConfig.model = preset.defaultModel
+                                if preset == .popmacCloud {
+                                    viewModel.aiConfig.apiKey = PopMacCloudKeychain.loadToken() ?? ""
+                                }
+                                viewModel.aiTestResultText = nil
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                            .foregroundColor(active ? .white : PulseTheme.textSecondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5.5)
+                            .background(Capsule().fill(active ? PulseTheme.primary : PulseTheme.canvasBg))
+                            .overlay(Capsule().stroke(active ? Color.clear : PulseTheme.cardBorder, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                        .foregroundColor(active ? .white : PulseTheme.textSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5.5)
-                        .background(Capsule().fill(active ? PulseTheme.primary : PulseTheme.canvasBg))
-                        .overlay(Capsule().stroke(active ? Color.clear : PulseTheme.cardBorder, lineWidth: 1))
                     }
                 }
             }
 
+            if viewModel.aiConfig.provider == .popmacCloud {
+                popMacCloudCard
+            } else {
+                byokFields
+            }
+
+            // Test connectivity row
+            HStack(spacing: 10) {
+                PrimaryGreenButton(
+                    title: viewModel.isTestingAI ? "..." : L10n.t("ai.testConnection"),
+                    icon: "bolt.horizontal.circle.fill",
+                    disabled: viewModel.isTestingAI
+                ) {
+                    Task { await viewModel.testAIConnection() }
+                }
+
+                if let res = viewModel.aiTestResultText {
+                    Text(res)
+                        .font(.system(size: 12))
+                        .foregroundColor(viewModel.aiTestSucceeded ? PulseTheme.primaryDark : PulseTheme.coral)
+                        .lineLimit(2)
+                }
+                Spacer()
+            }
+
+            Text(L10n.t("ai.privacyNote"))
+                .font(.system(size: 11.5))
+                .foregroundColor(PulseTheme.textMuted)
+        }
+    }
+
+    private var popMacCloudCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let acc = viewModel.cloudAccount {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .foregroundColor(PulseTheme.primary)
+                            Text(acc.email)
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(PulseTheme.textPrimary)
+                        }
+                        Text("单次对话 \(acc.creditsPerChat) Credit · 批量分析 \(acc.creditsPerBatch) Credits · 免配 API Key")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(PulseTheme.textSecondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(acc.creditBalance)")
+                            .font(.system(size: 22, weight: .heavy, design: .rounded))
+                            .foregroundColor(acc.creditBalance > 0 ? PulseTheme.primaryDark : PulseTheme.coral)
+                        Text("AI Credits")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(PulseTheme.textSecondary)
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12).fill(PulseTheme.primaryTint))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(PulseTheme.primaryBorder.opacity(0.6), lineWidth: 1))
+
+                // In-app Activation / Redeem Code input
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("激活码 / 兑换码充值")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                    HStack(spacing: 8) {
+                        TextField("POPMAC-XXXX-XXXX-XXXX", text: $redeemCodeInput)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12.5, design: .monospaced))
+                        PrimaryGreenButton(
+                            title: viewModel.isRedeemingCode ? "..." : "立即兑换",
+                            icon: "ticket.fill",
+                            disabled: viewModel.isRedeemingCode || redeemCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ) {
+                            Task {
+                                if await viewModel.redeemCloudCode(redeemCodeInput) {
+                                    redeemCodeInput = ""
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    SecondaryOutlineButton(title: "前往官网购买 / 订购", icon: "safari") {
+                        viewModel.openCloudPricingPage()
+                    }
+                    SecondaryOutlineButton(title: "刷新余额", icon: "arrow.clockwise") {
+                        Task { await viewModel.refreshCloudAccount() }
+                    }
+                    Spacer()
+                    Button("退出登录") {
+                        viewModel.signOutCloudAccount()
+                        otpSent = false
+                        cloudOTPInput = ""
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(PulseTheme.coral)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .foregroundColor(PulseTheme.primary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("登录 PopMac Cloud AI（免配 Key · 新用户送 15 Credits）")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(PulseTheme.textPrimary)
+                            Text("点击按钮将在浏览器打开 popmac.xs25.cn 完成邮箱授权，授权后客户端自动登录并同步余额。")
+                                .font(.system(size: 11.5))
+                                .foregroundColor(PulseTheme.textSecondary)
+                        }
+                    }
+
+                    if viewModel.isWaitingBrowserLogin {
+                        HStack(spacing: 10) {
+                            ProgressView().controlSize(.small)
+                            Text("正在等待网页授权完成，客户端将自动登录...")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(PulseTheme.primaryDark)
+                            Spacer()
+                            SecondaryOutlineButton(title: "重新打开网页", icon: "safari") {
+                                viewModel.reopenBrowserAuthPage()
+                            }
+                            Button("取消") {
+                                viewModel.cancelBrowserCloudLogin()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12))
+                            .foregroundColor(PulseTheme.textSecondary)
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(PulseTheme.primaryTint))
+                    } else {
+                        HStack(spacing: 10) {
+                            PrimaryGreenButton(
+                                title: viewModel.isCloudAuthBusy ? "正在打开..." : "打开网页一键登录",
+                                icon: "arrow.up.right.square.fill",
+                                disabled: viewModel.isCloudAuthBusy
+                            ) {
+                                Task { await viewModel.startBrowserCloudLogin() }
+                            }
+                            SecondaryOutlineButton(title: "查看套餐 / 官网", icon: "safari") {
+                                viewModel.openCloudPricingPage()
+                            }
+                        }
+                    }
+
+                    if let msg = viewModel.cloudStatusMessage, !msg.isEmpty {
+                        Text(msg)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(PulseTheme.primaryDark)
+                    }
+
+                    DisclosureGroup("备选：在应用内直接输入邮箱验证码登录") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                TextField("you@example.com", text: $cloudEmailInput)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(size: 12.5))
+                                SecondaryOutlineButton(
+                                    title: viewModel.isCloudAuthBusy ? "..." : (otpSent ? "重发" : "发送验证码"),
+                                    icon: "envelope.fill",
+                                    disabled: viewModel.isCloudAuthBusy || cloudEmailInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ) {
+                                    Task {
+                                        if await viewModel.sendCloudOTP(email: cloudEmailInput) {
+                                            otpSent = true
+                                        }
+                                    }
+                                }
+                            }
+
+                            if otpSent {
+                                HStack(spacing: 8) {
+                                    TextField("输入 6 位数字验证码", text: $cloudOTPInput)
+                                        .textFieldStyle(.roundedBorder)
+                                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                    PrimaryGreenButton(
+                                        title: viewModel.isCloudAuthBusy ? "..." : "验证登录",
+                                        icon: "checkmark.circle.fill",
+                                        disabled: viewModel.isCloudAuthBusy || cloudOTPInput.trimmingCharacters(in: .whitespacesAndNewlines).count < 6
+                                    ) {
+                                        Task {
+                                            if await viewModel.verifyCloudOTP(email: cloudEmailInput, code: cloudOTPInput) {
+                                                cloudOTPInput = ""
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 8)
+                    }
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(PulseTheme.textSecondary)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12).fill(PulseTheme.canvasBg))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(PulseTheme.cardBorder, lineWidth: 1))
+            }
+        }
+    }
+
+    private var byokFields: some View {
+        VStack(alignment: .leading, spacing: 14) {
             // Base URL
             VStack(alignment: .leading, spacing: 5) {
                 Text(L10n.t("ai.baseURLLabel"))
@@ -776,29 +1004,6 @@ struct AIConfigFormView: View {
                     }
                 }
             }
-
-            // Test connectivity row
-            HStack(spacing: 10) {
-                PrimaryGreenButton(
-                    title: viewModel.isTestingAI ? "..." : L10n.t("ai.testConnection"),
-                    icon: "bolt.horizontal.circle.fill",
-                    disabled: viewModel.isTestingAI
-                ) {
-                    Task { await viewModel.testAIConnection() }
-                }
-
-                if let res = viewModel.aiTestResultText {
-                    Text(res)
-                        .font(.system(size: 12))
-                        .foregroundColor(viewModel.aiTestSucceeded ? PulseTheme.primaryDark : PulseTheme.coral)
-                        .lineLimit(2)
-                }
-                Spacer()
-            }
-
-            Text(L10n.t("ai.privacyNote"))
-                .font(.system(size: 11.5))
-                .foregroundColor(PulseTheme.textMuted)
         }
     }
 }

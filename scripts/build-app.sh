@@ -285,6 +285,19 @@ cat > "$CONTENTS/Info.plist" <<PLIST
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>com.popmac.app.auth</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>popmac</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>
 PLIST

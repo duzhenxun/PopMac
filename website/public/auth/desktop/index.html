@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>授权登录 PopMac 客户端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --primary: #08b873;
+      --primary-dark: #00945c;
+      --primary-tint: #ebfcf5;
+      --primary-border: #b8eed7;
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #e5eaf0;
+      --text: #1c242e;
+      --text-2: #5b6778;
+      --coral: #ed5440;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      background: radial-gradient(circle at 50% 0%, rgba(8, 184, 115, 0.14), transparent 55%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 60px rgba(10, 42, 28, 0.12);
+      text-align: center;
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 15px;
+      margin: 0 auto 14px;
+      display: block;
+      box-shadow: 0 8px 20px rgba(3, 184, 115, 0.28);
+    }
+    h1 { font-size: 21px; font-weight: 800; margin-bottom: 6px; }
+    .sub { font-size: 13.5px; color: var(--text-2); margin-bottom: 22px; line-height: 1.55; }
+    .input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+    .input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(8, 184, 115, 0.14); }
+    .btn {
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #09c47b, #00995d);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(8, 184, 115, 0.26);
+    }
+    .btn-secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    .account-box {
+      background: var(--primary-tint);
+      border: 1px solid var(--primary-border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+    .msg {
+      font-size: 13px;
+      min-height: 20px;
+      margin-bottom: 12px;
+      color: var(--primary-dark);
+    }
+    .msg.err { color: var(--coral); }
+    .check-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--primary-tint);
+      color: var(--primary-dark);
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img class="logo" src="/favicon.svg" alt="PopMac" />
+
+    <!-- Loading -->
+    <div id="viewLoading">
+      <h1>正在连接 PopMac 授权服务...</h1>
+      <p class="sub">请稍候，正在检查当前登录状态</p>
+    </div>
+
+    <!-- Invalid State -->
+    <div id="viewInvalid" style="display:none;">
+      <h1>缺少授权参数</h1>
+      <p class="sub">请从 PopMac macOS 客户端内点击「网页登录」打开此页面。</p>
+      <a class="btn btn-primary" href="/" style="display:inline-block;text-decoration:none;">返回 PopMac 官网</a>
+    </div>
+
+    <!-- Login with Email OTP -->
+    <div id="viewLogin" style="display:none;">
+      <h1>登录并授权 PopMac 客户端</h1>
+      <p class="sub">使用邮箱 6 位验证码登录，新账号自动获赠 15 AI Credits，验证完成后将自动返回 PopMac。</p>
+      <input class="input" id="emailInput" type="email" placeholder="输入你的邮箱 you@example.com" />
+      <input class="input" id="codeInput" type="text" maxlength="6" placeholder="输入 6 位数字验证码" style="display:none;text-align:center;letter-spacing:5px;font-weight:700;" />
+      <div class="msg" id="loginMsg"></div>
+      <button class="btn btn-primary" id="sendBtn" onclick="sendCode()">发送 6 位验证码</button>
+      <button class="btn btn-primary" id="verifyBtn" style="display:none;" onclick="verifyAndApprove()">验证并自动登录 PopMac</button>
+      <button class="btn btn-secondary" id="resendBtn" style="display:none;" onclick="sendCode()">重新发送验证码</button>
+    </div>
+
+    <!-- Already signed in on web: 1-click Authorize -->
+    <div id="viewApprove" style="display:none;">
+      <h1>确认授权 PopMac 客户端</h1>
+      <p class="sub">点击下方按钮即可让本机 PopMac 客户端使用当前账号自动登录，无需重复输入验证码。</p>
+      <div class="account-box">
+        <div style="font-size:12px;color:var(--text-2);">当前已登录账号</div>
+        <div style="font-size:15px;font-weight:700;margin-top:2px;" id="approveEmail">-</div>
+        <div style="font-size:13px;color:var(--primary-dark);font-weight:600;margin-top:4px;">
+          剩余余额：<span id="approveCredits">0</span> AI Credits
+        </div>
+      </div>
+      <div class="msg" id="approveMsg"></div>
+      <button class="btn btn-primary" id="approveBtn" onclick="approveDesktop()">一键授权并返回 PopMac</button>
+      <button class="btn btn-secondary" onclick="switchAccount()">切换其他邮箱账号</button>
+    </div>
+
+    <!-- Success -->
+    <div id="viewSuccess" style="display:none;">
+      <div class="check-circle">✓</div>
+      <h1>已授权登录 PopMac</h1>
+      <p class="sub" id="successSub">正在自动唤醒 PopMac 客户端并同步账号余额，你可以直接切回客户端或关闭此标签页。</p>
+      <a class="btn btn-primary" id="openAppLink" href="#" style="display:inline-block;text-decoration:none;margin-bottom:10px;">重新唤起 PopMac 客户端</a>
+      <a class="btn btn-secondary" href="/#pricing" style="display:inline-block;text-decoration:none;">前往官网查看余额 / 兑换码充值</a>
+    </div>
+  </div>
+
+  <script>
+    const state = new URLSearchParams(location.search).get("state") || "";
+
+    function showView(id) {
+      for (const v of ["viewLoading", "viewInvalid", "viewLogin", "viewApprove", "viewSuccess"]) {
+        document.getElementById(v).style.display = v === id ? "block" : "none";
+      }
+    }
+
+    function setMsg(id, text, isErr = false) {
+      const el = document.getElementById(id);
+      el.textContent = text || "";
+      el.className = isErr ? "msg err" : "msg";
+    }
+
+    async function init() {
+      if (!state) {
+        showView("viewInvalid");
+        return;
+      }
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          document.getElementById("approveEmail").textContent = data.user.email;
+          document.getElementById("approveCredits").textContent = data.user.creditBalance;
+          showView("viewApprove");
+        } else {
+          showView("viewLogin");
+        }
+      } catch {
+        showView("viewLogin");
+      }
+    }
+
+    async function sendCode() {
+      const email = document.getElementById("emailInput").value.trim();
+      if (!email) return setMsg("loginMsg", "请先输入邮箱地址", true);
+      const sendBtn = document.getElementById("sendBtn");
+      sendBtn.disabled = true;
+      setMsg("loginMsg", "正在发送验证码...");
+      try {
+        const res = await fetch("/api/auth/send-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "发送失败");
+        setMsg("loginMsg", data.message || "验证码已发送，请查收邮箱");
+        document.getElementById("codeInput").style.display = "block";
+        document.getElementById("sendBtn").style.display = "none";
+        document.getElementById("verifyBtn").style.display = "block";
+        document.getElementById("resendBtn").style.display = "block";
+        document.getElementById("codeInput").focus();
+      } catch (e) {
+        setMsg("loginMsg", e.message, true);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    async function verifyAndApprove() {
+      const email = document.getElementById("emailInput").value.trim();
+      const code = document.getElementById("codeInput").value.trim();
+      const btn = document.getElementById("verifyBtn");
+      btn.disabled = true;
+      setMsg("loginMsg", "正在验证并授权客户端...");
+      try {
+        const vRes = await fetch("/api/auth/verify-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code }),
+        });
+        const vData = await vRes.json();
+        if (!vRes.ok) throw new Error(vData.error || "验证码校验失败");
+        await approveDesktop();
+      } catch (e) {
+        setMsg("loginMsg", e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function approveDesktop() {
+      const btn = document.getElementById("approveBtn");
+      if (btn) btn.disabled = true;
+      setMsg("approveMsg", "正在授权 PopMac 客户端...");
+      try {
+        const res = await fetch("/api/auth/desktop/approve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "授权失败");
+
+        const deepLink = data.deepLink || `popmac://auth/callback?state=${encodeURIComponent(state)}`;
+        document.getElementById("openAppLink").href = deepLink;
+        if (data.email) {
+          document.getElementById("successSub").textContent =
+            `账号 ${data.email}（剩余 ${data.creditBalance ?? 0} AI Credits）已授权成功，PopMac 客户端会自动完成登录。`;
+        }
+        showView("viewSuccess");
+
+        // Trigger macOS custom URL scheme to wake PopMac immediately
+        setTimeout(() => {
+          window.location.href = deepLink;
+        }, 200);
+      } catch (e) {
+        setMsg("approveMsg", e.message, true);
+        setMsg("loginMsg", e.message, true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function switchAccount() {
+      await fetch("/api/auth/logout", { method: "POST" });
+      showView("viewLogin");
+    }
+
+    init();
+  </script>
+</body>
+</html>

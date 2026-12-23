@@ -5,3 +5,12 @@ pages_build_output_dir = "public"
 [[r2_buckets]]
 binding = "RELEASES_BUCKET"
 bucket_name = "popmac"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "popmac-db"
+database_id = "2d323e15-ed3c-4965-bd58-7dced5dfad2b"
+migrations_dir = "migrations"
+
+[vars]
+APP_URL = "https://popmac.xs25.cn"

@@ -75,6 +75,19 @@ final class AppViewModel: ObservableObject {
     private let uninstallerService = AppUninstallerService()
     private let aiService = AIAssistantService()
     private let updateService = AppUpdateService()
+    private let cloudService = PopMacCloudService()
+
+    // PopMac Cloud AI Membership State
+    @Published var cloudAccount: PopMacCloudAccount? = nil
+    @Published var isCloudAuthBusy: Bool = false
+    @Published var isWaitingBrowserLogin: Bool = false
+    @Published var isRedeemingCode: Bool = false
+    @Published var cloudStatusMessage: String? = nil
+    private var cloudCreditsObserver: NSObjectProtocol?
+    private var incomingURLObserver: NSObjectProtocol?
+    private var browserLoginTask: Task<Void, Never>?
+    private var pendingBrowserAuthState: String? = nil
+    private var pendingBrowserAuthURL: URL? = nil
 
     // App Version & Auto-Update State
     @Published var availableUpdate: AppReleaseInfo? = nil
@@ -216,6 +229,28 @@ final class AppViewModel: ObservableObject {
         self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
 
         startTelemetryTimer()
+        cloudCreditsObserver = NotificationCenter.default.addObserver(
+            forName: .popMacCloudCreditsUpdated,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            if let remaining = note.userInfo?["remaining"] as? Int {
+                Task { @MainActor in
+                    self?.cloudAccount?.creditBalance = remaining
+                }
+            }
+        }
+        incomingURLObserver = NotificationCenter.default.addObserver(
+            forName: .popMacIncomingURL,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            if let url = note.object as? URL {
+                Task { @MainActor in
+                    self?.handleIncomingURL(url)
+                }
+            }
+        }
         Task {
             await initialLoad()
         }
@@ -277,6 +312,7 @@ final class AppViewModel: ObservableObject {
         }
         await runRiskScan()
         startPeriodicUpdateChecker()
+        Task { await refreshCloudAccount() }
     }
 
     // MARK: - App Version Check & Auto-Upgrade
@@ -1510,6 +1546,241 @@ final class AppViewModel: ObservableObject {
 
     func clearAIChat() {
         aiMessages.removeAll()
+    }
+
+    // MARK: - PopMac Cloud AI Membership & Redemption Actions
+
+    /// Standard desktop OAuth-style login: opens popmac.xs25.cn/auth/desktop in default browser
+    /// and completes login automatically via either `popmac://auth/callback` deep link or 2s polling.
+    func startBrowserCloudLogin() async {
+        guard !isCloudAuthBusy else { return }
+        browserLoginTask?.cancel()
+        isCloudAuthBusy = true
+        cloudStatusMessage = "正在打开浏览器授权页..."
+
+        let startRes = await cloudService.startDesktopAuth()
+        isCloudAuthBusy = false
+
+        switch startRes {
+        case .failure(let err):
+            isWaitingBrowserLogin = false
+            cloudStatusMessage = err.localizedDescription
+            showToast(err.localizedDescription, isError: true)
+            return
+        case .success(let info):
+            pendingBrowserAuthState = info.state
+            pendingBrowserAuthURL = info.authURL
+            isWaitingBrowserLogin = true
+            cloudStatusMessage = "已在浏览器打开授权页，完成后将自动返回登录..."
+            _ = NSWorkspace.shared.open(info.authURL)
+
+            browserLoginTask = Task { [weak self] in
+                guard let self else { return }
+                let deadline = Date().addingTimeInterval(300) // 5 minutes
+                while !Task.isCancelled && Date() < deadline {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    if Task.isCancelled { return }
+                    guard self.pendingBrowserAuthState == info.state else { return }
+                    let finished = await self.pollDesktopAuthOnce(state: info.state)
+                    if finished { return }
+                }
+                if !Task.isCancelled && self.pendingBrowserAuthState == info.state {
+                    self.isWaitingBrowserLogin = false
+                    self.pendingBrowserAuthState = nil
+                    self.cloudStatusMessage = "网页授权超时，请重新点击登录"
+                }
+            }
+        }
+    }
+
+    func reopenBrowserAuthPage() {
+        if let url = pendingBrowserAuthURL {
+            _ = NSWorkspace.shared.open(url)
+        }
+    }
+
+    func cancelBrowserCloudLogin() {
+        browserLoginTask?.cancel()
+        browserLoginTask = nil
+        pendingBrowserAuthState = nil
+        pendingBrowserAuthURL = nil
+        isWaitingBrowserLogin = false
+        cloudStatusMessage = nil
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "popmac" else { return }
+        NSApp.activate(ignoringOtherApps: true)
+
+        let host = url.host?.lowercased() ?? ""
+        if host == "auth",
+           let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let state = comps.queryItems?.first(where: { $0.name == "state" })?.value,
+           !state.isEmpty {
+            Task {
+                _ = await self.pollDesktopAuthOnce(state: state)
+            }
+        }
+    }
+
+    @discardableResult
+    private func pollDesktopAuthOnce(state: String) async -> Bool {
+        let res = await cloudService.pollDesktopAuth(state: state)
+        switch res {
+        case .success(.approved(let token, let account)):
+            browserLoginTask?.cancel()
+            browserLoginTask = nil
+            pendingBrowserAuthState = nil
+            pendingBrowserAuthURL = nil
+            isWaitingBrowserLogin = false
+
+            PopMacCloudKeychain.saveToken(token)
+            cloudAccount = account
+            aiConfig.provider = .popmacCloud
+            aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+            aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
+            aiConfig.apiKey = token
+
+            let msg = "已登录 \(account.email) · 剩余 \(account.creditBalance) AI Credits"
+            cloudStatusMessage = msg
+            showToast(msg)
+            NSApp.activate(ignoringOtherApps: true)
+            return true
+        case .success(.expired):
+            browserLoginTask?.cancel()
+            pendingBrowserAuthState = nil
+            isWaitingBrowserLogin = false
+            cloudStatusMessage = "网页授权已过期，请重新点击登录"
+            return true
+        case .success(.consumed):
+            if cloudAccount != nil {
+                browserLoginTask?.cancel()
+                isWaitingBrowserLogin = false
+                return true
+            }
+            return false
+        case .success(.pending), .failure:
+            return false
+        }
+    }
+
+    func sendCloudOTP(email: String) async -> Bool {
+        let clean = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !clean.isEmpty else {
+            cloudStatusMessage = "请输入邮箱地址"
+            return false
+        }
+        isCloudAuthBusy = true
+        cloudStatusMessage = nil
+        let res = await cloudService.sendOTPCode(email: clean)
+        isCloudAuthBusy = false
+        switch res {
+        case .success(let msg):
+            cloudStatusMessage = msg
+            showToast(msg)
+            return true
+        case .failure(let err):
+            cloudStatusMessage = err.localizedDescription
+            showToast(err.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    func verifyCloudOTP(email: String, code: String) async -> Bool {
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        isCloudAuthBusy = true
+        cloudStatusMessage = nil
+        let res = await cloudService.verifyOTPCode(email: cleanEmail, code: cleanCode)
+        isCloudAuthBusy = false
+        switch res {
+        case .success(let data):
+            PopMacCloudKeychain.saveToken(data.token)
+            cloudAccount = data.account
+            aiConfig.provider = .popmacCloud
+            aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+            aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
+            aiConfig.apiKey = data.token
+            let msg = data.bonusGranted > 0
+                ? "登录成功！获赠 +\(data.bonusGranted) AI Credits"
+                : "登录成功 · 剩余 \(data.account.creditBalance) AI Credits"
+            cloudStatusMessage = msg
+            showToast(msg)
+            return true
+        case .failure(let err):
+            cloudStatusMessage = err.localizedDescription
+            showToast(err.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    func refreshCloudAccount() async {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else {
+            cloudAccount = nil
+            return
+        }
+        if aiConfig.provider == .popmacCloud {
+            aiConfig.apiKey = token
+        }
+        let res = await cloudService.fetchAccount(token: token)
+        switch res {
+        case .success(let account):
+            cloudAccount = account
+        case .failure(let err):
+            if (err as NSError).code == 401 {
+                PopMacCloudKeychain.clearToken()
+                cloudAccount = nil
+                if aiConfig.provider == .popmacCloud {
+                    aiConfig.apiKey = ""
+                }
+            }
+        }
+    }
+
+    func redeemCloudCode(_ rawCode: String) async -> Bool {
+        let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty else {
+            showToast("请输入激活码 / 兑换码", isError: true)
+            return false
+        }
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else {
+            showToast("请先登录 PopMac 云端邮箱账号", isError: true)
+            return false
+        }
+        isRedeemingCode = true
+        let res = await cloudService.redeemCode(code, token: token)
+        isRedeemingCode = false
+        switch res {
+        case .success(let info):
+            cloudAccount?.creditBalance = info.balanceAfter
+            cloudStatusMessage = info.message
+            logStore.append(
+                module: "Cloud AI",
+                action: "Redeem Code",
+                target: "\(code) (+\(info.creditsGranted) Credits)",
+                succeeded: true
+            )
+            showToast(info.message)
+            return true
+        case .failure(let err):
+            cloudStatusMessage = err.localizedDescription
+            showToast(err.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    func signOutCloudAccount() {
+        PopMacCloudKeychain.clearToken()
+        cloudAccount = nil
+        cloudStatusMessage = nil
+        if aiConfig.provider == .popmacCloud {
+            aiConfig.apiKey = ""
+        }
+        showToast("已退出 PopMac Cloud 账号")
+    }
+
+    func openCloudPricingPage() {
+        _ = NSWorkspace.shared.open(PopMacCloudService.pricingURL)
     }
 
     func testAIConnection() async {

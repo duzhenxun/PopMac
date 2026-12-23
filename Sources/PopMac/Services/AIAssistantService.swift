@@ -3,6 +3,7 @@ import Foundation
 // MARK: - AI Provider & Config
 
 enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
+    case popmacCloud = "PopMac Cloud"
     case deepseek = "DeepSeek"
     case qwen = "Qwen"
     case openai = "OpenAI"
@@ -14,6 +15,7 @@ enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var localizedName: String {
         switch self {
+        case .popmacCloud: return "PopMac Cloud"
         case .deepseek: return "DeepSeek"
         case .qwen: return L10n.t("ai.provider.qwen")
         case .openai: return "OpenAI"
@@ -25,6 +27,7 @@ enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var defaultBaseURL: String {
         switch self {
+        case .popmacCloud: return "https://popmac.xs25.cn/api/v1"
         case .deepseek: return "https://api.deepseek.com/v1"
         case .qwen: return "https://dashscope.aliyuncs.com/compatible-mode/v1"
         case .openai: return "https://api.openai.com/v1"
@@ -36,6 +39,7 @@ enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var defaultModel: String {
         switch self {
+        case .popmacCloud: return "popmac-cloud-auto"
         case .deepseek: return "deepseek-chat"
         case .qwen: return "qwen-plus"
         case .openai: return "gpt-4o-mini"
@@ -49,10 +53,10 @@ enum AIProviderPreset: String, CaseIterable, Identifiable, Codable, Sendable {
 }
 
 struct AIConfig: Codable, Equatable, Sendable {
-    var provider: AIProviderPreset = .deepseek
-    var baseURL: String = AIProviderPreset.deepseek.defaultBaseURL
+    var provider: AIProviderPreset = .popmacCloud
+    var baseURL: String = AIProviderPreset.popmacCloud.defaultBaseURL
     var apiKey: String = ""
-    var model: String = AIProviderPreset.deepseek.defaultModel
+    var model: String = AIProviderPreset.popmacCloud.defaultModel
 
     var isReadyForRemoteCall: Bool {
         let trimmedURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,20 +72,33 @@ struct AIConfig: Codable, Equatable, Sendable {
     private static let legacyStorageKey = "macpulse.ai.config.v1"
 
     static func load() -> AIConfig {
+        var config: AIConfig
         if let data = UserDefaults.standard.data(forKey: storageKey),
            let decoded = try? JSONDecoder().decode(AIConfig.self, from: data) {
-            return decoded
+            config = decoded
+        } else if let legacyData = UserDefaults.standard.data(forKey: legacyStorageKey),
+                  let decoded = try? JSONDecoder().decode(AIConfig.self, from: legacyData) {
+            config = decoded
+            config.save()
+        } else {
+            config = AIConfig()
         }
-        if let legacyData = UserDefaults.standard.data(forKey: legacyStorageKey),
-           let decoded = try? JSONDecoder().decode(AIConfig.self, from: legacyData) {
-            decoded.save()
-            return decoded
+
+        if config.provider == .popmacCloud {
+            config.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
+            config.model = AIProviderPreset.popmacCloud.defaultModel
+            config.apiKey = PopMacCloudKeychain.loadToken() ?? ""
         }
-        return AIConfig()
+        return config
     }
 
     func save() {
-        if let data = try? JSONEncoder().encode(self) {
+        // Never persist PopMac Cloud session token in plain UserDefaults; it lives in Keychain
+        var sanitized = self
+        if sanitized.provider == .popmacCloud {
+            sanitized.apiKey = ""
+        }
+        if let data = try? JSONEncoder().encode(sanitized) {
             UserDefaults.standard.set(data, forKey: Self.storageKey)
         }
     }
@@ -342,6 +359,10 @@ actor AIAssistantService {
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        if config.provider == .popmacCloud {
+            request.setValue(maxTokens >= 3000 ? "batch" : "chat", forHTTPHeaderField: "X-PopMac-Action")
+        }
         let key = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
@@ -360,7 +381,26 @@ actor AIAssistantService {
             throw NSError(domain: "PopMac.AI", code: -1, userInfo: [NSLocalizedDescriptionKey: "No valid HTTP response"])
         }
 
+        if let remStr = http.value(forHTTPHeaderField: "X-PopMac-Credits-Remaining"),
+           let remaining = Int(remStr) {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(
+                    name: .popMacCloudCreditsUpdated,
+                    object: nil,
+                    userInfo: ["remaining": remaining]
+                )
+            }
+        }
+
         guard (200...299).contains(http.statusCode) else {
+            if let errObj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let errMsg = errObj["error"] as? String, !errMsg.isEmpty {
+                throw NSError(
+                    domain: "PopMac.AI",
+                    code: http.statusCode,
+                    userInfo: [NSLocalizedDescriptionKey: errMsg]
+                )
+            }
             let errBody = String(data: data, encoding: .utf8) ?? ""
             throw NSError(
                 domain: "PopMac.AI",

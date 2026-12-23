@@ -545,6 +545,184 @@
 
     .copy-btn:hover { background: var(--primary); }
 
+    /* Pricing & Redeem */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .price-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .price-card.popular {
+      border: 2px solid var(--primary);
+      box-shadow: 0 14px 36px rgba(8, 184, 115, 0.14);
+    }
+
+    .popular-tag {
+      position: absolute;
+      top: -12px;
+      right: 18px;
+      background: linear-gradient(135deg, #09c47b, #00995d);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .price-val {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .price-val span {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+
+    .price-credits {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-tint);
+      color: var(--primary-deep);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      width: fit-content;
+    }
+
+    .price-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+      color: var(--text-2);
+      margin: 6px 0 14px;
+      flex: 1;
+    }
+
+    .redeem-bar {
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .redeem-input-group {
+      display: flex;
+      gap: 10px;
+      flex: 1;
+      min-width: 280px;
+      max-width: 480px;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      font-size: 14px;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .input-field:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(8, 184, 115, 0.14);
+    }
+
+    .account-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-tint);
+      color: var(--primary-deep);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 25, 21, 0.5);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 420px;
+      padding: 26px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      border: none;
+      background: #f1f4f8;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--text-2);
+    }
+
+    .web-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1c242e;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      z-index: 120;
+      display: none;
+    }
+
     footer {
       border-top: 1px solid var(--border);
       padding: 32px 0 44px;
@@ -574,7 +752,7 @@
       .mock-sidebar { flex-direction: row; overflow-x: auto; padding: 12px; }
       .traffic-lights { display: none; }
       .mock-stats { grid-template-columns: repeat(2, 1fr); }
-      .grid-3, .steps, .ai-box { grid-template-columns: 1fr; }
+      .grid-3, .steps, .ai-box, .pricing-grid { grid-template-columns: 1fr; }
       .ai-box { padding: 28px 22px; }
     }
   </style>
@@ -589,11 +767,15 @@
       <nav class="nav-links">
         <a href="#features" data-i18n="nav.features">核心功能</a>
         <a href="#ai" data-i18n="nav.ai">AI 诊断</a>
+        <a href="#pricing" data-i18n="nav.pricing">定价 & 兑换</a>
         <a href="#install" data-i18n="nav.install">安装指引</a>
         <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="nav-actions">
         <button class="lang-btn" id="langToggle" type="button">EN</button>
+        <button class="account-pill" id="authNavBtn" type="button" onclick="openAuthModal()">
+          <span id="authNavText" data-i18n="nav.login">邮箱登录</span>
+        </button>
         <a class="btn btn-primary btn-sm" id="navDownloadBtn" href="/releases/latest/PopMac-universal.dmg" data-i18n="nav.download">下载 macOS 版</a>
       </div>
     </div>
@@ -761,6 +943,65 @@
       </div>
     </section>
 
+    <section id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="price.title">基础功能永久免费，官方托管 AI 按需充值</h2>
+          <p data-i18n="price.sub">清理、性能监控、端口/启动项与安全审计 100% 免费使用；登录邮箱即送 15 AI Credits，充值额度永久有效、Web 与 macOS 客户端实时互通。</p>
+        </div>
+
+        <div class="pricing-grid" id="pricingGrid">
+          <div class="price-card">
+            <h3 style="font-size:18px;">Lite 体验包</h3>
+            <div class="price-val" id="price_lite">$4.99 <span>USD</span></div>
+            <div class="price-credits" id="credits_lite">✦ 100 AI Credits</div>
+            <ul class="price-list">
+              <li>✓ 免配 API Key，开箱即用官方高速 AI</li>
+              <li>✓ 单项诊断 1 Credit · 批量分析 2 Credits</li>
+              <li>✓ 永久有效，永不过期</li>
+            </ul>
+            <button class="btn btn-secondary" onclick="startCheckout('lite')" data-i18n="price.buy">立即订购</button>
+          </div>
+
+          <div class="price-card popular">
+            <span class="popular-tag" data-i18n="price.popular">最受欢迎</span>
+            <h3 style="font-size:18px;">Starter 主力包</h3>
+            <div class="price-val" id="price_starter">$9.99 <span>USD</span></div>
+            <div class="price-credits" id="credits_starter">✦ 300 AI Credits</div>
+            <ul class="price-list">
+              <li>✓ 适合日常清理、端口排查与安全审计</li>
+              <li>✓ 失败请求自动全额退还 Credits</li>
+              <li>✓ 账号在所有 Mac 设备无缝同步</li>
+            </ul>
+            <button class="btn btn-primary" onclick="startCheckout('starter')" data-i18n="price.buy">立即订购</button>
+          </div>
+
+          <div class="price-card">
+            <h3 style="font-size:18px;">Pro 重度开发包</h3>
+            <div class="price-val" id="price_pro">$19.99 <span>USD</span></div>
+            <div class="price-credits" id="credits_pro">✦ 800 AI Credits</div>
+            <ul class="price-list">
+              <li>✓ 折合单次成本最低，畅享高频批量分析</li>
+              <li>✓ 优先接入最新高性能推理模型</li>
+              <li>✓ 永久有效，支持随时按需续充</li>
+            </ul>
+            <button class="btn btn-secondary" onclick="startCheckout('pro')" data-i18n="price.buy">立即订购</button>
+          </div>
+        </div>
+
+        <div class="redeem-bar">
+          <div>
+            <h3 style="font-size:16px;margin-bottom:4px;" data-i18n="redeem.title">已有激活码 / 兑换码？立即充值到账</h3>
+            <p style="font-size:13px;color:var(--text-2);" data-i18n="redeem.sub">支持在此处或 PopMac 客户端内直接输入兑换码，Credits 秒到账并同步所有设备。</p>
+          </div>
+          <div class="redeem-input-group">
+            <input class="input-field" id="redeemCodeInput" placeholder="POPMAC-XXXX-XXXX-XXXX" style="font-family:ui-monospace,monospace;text-transform:uppercase;" />
+            <button class="btn btn-primary" style="white-space:nowrap;" onclick="submitRedeemCode()" data-i18n="redeem.btn">立即兑换</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="install">
       <div class="container">
         <div class="section-head">
@@ -811,12 +1052,73 @@
     </div>
   </footer>
 
+  <!-- Auth & Account Modal -->
+  <div class="modal-backdrop" id="authModal" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal-card">
+      <button class="modal-close" type="button" onclick="closeAuthModal()">×</button>
+
+      <div id="authLoginView">
+        <h3 style="font-size:20px;margin-bottom:6px;" data-i18n="auth.title">邮箱验证码登录 PopMac</h3>
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:16px;" data-i18n="auth.sub">
+          无需记忆密码，新邮箱登录自动获赠 15 AI Credits，与 Mac 客户端通用。
+        </p>
+
+        <div style="margin-bottom:12px;">
+          <input class="input-field" id="authEmailInput" type="email" placeholder="you@example.com" />
+        </div>
+
+        <div id="otpStepBox" style="display:none;margin-bottom:12px;">
+          <input class="input-field" id="authCodeInput" type="text" maxlength="6" placeholder="输入 6 位数字验证码" style="letter-spacing:4px;font-weight:700;text-align:center;" />
+        </div>
+
+        <div id="authMsg" style="font-size:12.5px;color:var(--primary-dark);margin-bottom:12px;min-height:18px;"></div>
+
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-secondary" id="sendCodeBtn" style="flex:1;" type="button" onclick="sendOtpCode()">发送验证码</button>
+          <button class="btn btn-primary" id="verifyCodeBtn" style="flex:1;display:none;" type="button" onclick="verifyOtpCode()">验证并登录</button>
+        </div>
+      </div>
+
+      <div id="authAccountView" style="display:none;">
+        <h3 style="font-size:19px;margin-bottom:6px;">PopMac 会员账户</h3>
+        <div style="background:var(--primary-tint);border:1px solid var(--primary-border);border-radius:12px;padding:14px;margin:12px 0;">
+          <div style="font-size:13px;color:var(--text-2);" id="accEmailText">-</div>
+          <div style="font-size:26px;font-weight:800;color:var(--primary-deep);margin-top:4px;">
+            <span id="accCreditsVal">0</span> <span style="font-size:13px;font-weight:600;">AI Credits</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <input class="input-field" id="modalRedeemInput" placeholder="输入激活码 POPMAC-..." style="font-family:ui-monospace,monospace;text-transform:uppercase;" />
+          <button class="btn btn-primary btn-sm" type="button" onclick="submitRedeemCode('modalRedeemInput')" style="white-space:nowrap;">兑换</button>
+        </div>
+        <div id="accLedgerBox" style="max-height:140px;overflow-y:auto;font-size:12px;color:var(--text-2);border-top:1px solid var(--border);padding-top:10px;margin-bottom:14px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-secondary btn-sm" style="flex:1;" type="button" onclick="loadMe()">刷新余额</button>
+          <button class="btn btn-secondary btn-sm" style="flex:1;color:var(--coral);" type="button" onclick="doLogout()">退出登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="web-toast" id="webToast"></div>
+
   <script>
     const I18N = {
       zh: {
         "nav.features": "核心功能",
         "nav.ai": "AI 诊断",
+        "nav.pricing": "定价 & 兑换",
+        "nav.login": "邮箱登录",
         "nav.install": "安装指引",
+        "price.title": "基础功能永久免费，官方托管 AI 按需充值",
+        "price.sub": "清理、性能监控、端口/启动项与安全审计 100% 免费使用；登录邮箱即送 15 AI Credits，充值额度永久有效、Web 与 macOS 客户端实时互通。",
+        "price.popular": "最受欢迎",
+        "price.buy": "立即订购",
+        "redeem.title": "已有激活码 / 兑换码？立即充值到账",
+        "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，Credits 秒到账并同步所有设备。",
+        "redeem.btn": "立即兑换",
+        "auth.title": "邮箱验证码登录 PopMac",
+        "auth.sub": "无需记忆密码，新邮箱登录自动获赠 15 AI Credits，与 Mac 客户端通用。",
         "nav.download": "下载 macOS 版",
         "hero.badge": "macOS 13+ · Universal（Apple Silicon & Intel）",
         "hero.title1": "让你的 Mac 更干净、更透明、",
@@ -875,7 +1177,18 @@
       en: {
         "nav.features": "Features",
         "nav.ai": "AI Advisor",
+        "nav.pricing": "Pricing & Redeem",
+        "nav.login": "Sign In",
         "nav.install": "Install",
+        "price.title": "Core Mac Tools Free Forever. Pay Only for Cloud AI",
+        "price.sub": "Cleaner, Monitor, Ports, Startup & Security Audit are 100% free. Sign in with email for 15 free AI Credits—synced across Web and your Mac.",
+        "price.popular": "Most Popular",
+        "price.buy": "Buy Credits",
+        "redeem.title": "Have an Activation Code? Redeem Instantly",
+        "redeem.sub": "Redeem right here or inside the PopMac app—credits sync immediately across all your Macs.",
+        "redeem.btn": "Redeem",
+        "auth.title": "Sign in to PopMac via Email",
+        "auth.sub": "Passwordless 6-digit code. New accounts receive 15 free AI Credits.",
         "nav.download": "Download for Mac",
         "hero.badge": "macOS 13+ · Universal (Apple Silicon & Intel)",
         "hero.title1": "Keep your Mac clean, fast,",
@@ -1025,6 +1338,208 @@
         }
       })
       .catch(() => {});
+
+    // MARK: - Membership Auth, Credits & Activation Code Logic
+    let currentUser = null;
+    let pendingActionAfterLogin = null;
+
+    function showWebToast(msg, isErr = false) {
+      const el = document.getElementById("webToast");
+      el.textContent = msg;
+      el.style.background = isErr ? "#c93424" : "#1c242e";
+      el.style.display = "block";
+      clearTimeout(window._wt);
+      window._wt = setTimeout(() => { el.style.display = "none"; }, 3400);
+    }
+
+    function openAuthModal() {
+      document.getElementById("authModal").classList.add("open");
+      renderAuthModalState();
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.remove("open");
+    }
+
+    function renderAuthModalState() {
+      const loginView = document.getElementById("authLoginView");
+      const accView = document.getElementById("authAccountView");
+      const navText = document.getElementById("authNavText");
+
+      if (currentUser) {
+        loginView.style.display = "none";
+        accView.style.display = "block";
+        const shortEmail = currentUser.email.split("@")[0];
+        navText.textContent = `${shortEmail} · ${currentUser.creditBalance} Cr`;
+        document.getElementById("accEmailText").textContent = currentUser.email;
+        document.getElementById("accCreditsVal").textContent = currentUser.creditBalance;
+      } else {
+        loginView.style.display = "block";
+        accView.style.display = "none";
+        navText.textContent = I18N[currentLang]["nav.login"];
+      }
+    }
+
+    async function loadMe() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        currentUser = data.authenticated ? data.user : null;
+        renderAuthModalState();
+        const ledgerEl = document.getElementById("accLedgerBox");
+        if (ledgerEl && Array.isArray(data.recentLedger)) {
+          ledgerEl.innerHTML = data.recentLedger.length
+            ? data.recentLedger.slice(0, 6).map((l) =>
+                `<div style="display:flex;justify-content:space-between;padding:4px 0;">
+                   <span>${l.note || l.kind}</span>
+                   <strong style="color:${l.delta >= 0 ? "#00945c" : "#ed5440"}">${l.delta >= 0 ? "+" + l.delta : l.delta}</strong>
+                 </div>`
+              ).join("")
+            : "<div>暂无积分记录</div>";
+        }
+      } catch {}
+    }
+
+    async function loadPlans() {
+      try {
+        const res = await fetch("/api/plans");
+        if (!res.ok) return;
+        const data = await res.json();
+        for (const p of (data.plans || [])) {
+          const pEl = document.getElementById(`price_${p.id}`);
+          const cEl = document.getElementById(`credits_${p.id}`);
+          if (pEl) pEl.innerHTML = `$${Number(p.priceUsd).toFixed(2)} <span>USD</span>`;
+          if (cEl) cEl.textContent = `✦ ${p.credits} AI Credits`;
+        }
+      } catch {}
+    }
+
+    async function sendOtpCode() {
+      const email = document.getElementById("authEmailInput").value.trim();
+      const msgEl = document.getElementById("authMsg");
+      if (!email) { msgEl.textContent = "请先输入邮箱地址"; return; }
+      const btn = document.getElementById("sendCodeBtn");
+      btn.disabled = true;
+      msgEl.textContent = "正在发送验证码...";
+      try {
+        const res = await fetch("/api/auth/send-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "发送失败");
+        msgEl.textContent = data.message || "验证码已发送，请查收邮箱";
+        document.getElementById("otpStepBox").style.display = "block";
+        document.getElementById("verifyCodeBtn").style.display = "inline-flex";
+        document.getElementById("authCodeInput").focus();
+      } catch (e) {
+        msgEl.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function verifyOtpCode() {
+      const email = document.getElementById("authEmailInput").value.trim();
+      const code = document.getElementById("authCodeInput").value.trim();
+      const msgEl = document.getElementById("authMsg");
+      try {
+        const res = await fetch("/api/auth/verify-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "验证失败");
+        currentUser = data.user;
+        await loadMe();
+        showWebToast(
+          data.bonusGranted > 0
+            ? `登录成功！已赠送 +${data.bonusGranted} AI Credits`
+            : `欢迎回来，当前余额 ${currentUser.creditBalance} Credits`
+        );
+        closeAuthModal();
+        if (typeof pendingActionAfterLogin === "function") {
+          const fn = pendingActionAfterLogin;
+          pendingActionAfterLogin = null;
+          fn();
+        }
+      } catch (e) {
+        msgEl.textContent = e.message;
+      }
+    }
+
+    async function doLogout() {
+      await fetch("/api/auth/logout", { method: "POST" });
+      currentUser = null;
+      renderAuthModalState();
+      closeAuthModal();
+      showWebToast("已退出登录");
+    }
+
+    async function submitRedeemCode(inputId = "redeemCodeInput") {
+      const input = document.getElementById(inputId);
+      const code = (input?.value || "").trim().toUpperCase();
+      if (!code) {
+        showWebToast("请先输入激活码 / 兑换码", true);
+        return;
+      }
+      if (!currentUser) {
+        pendingActionAfterLogin = () => submitRedeemCode(inputId);
+        openAuthModal();
+        showWebToast("请先登录邮箱账号，登录后自动完成兑换");
+        return;
+      }
+      try {
+        const res = await fetch("/api/redeem", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "兑换失败");
+        if (input) input.value = "";
+        await loadMe();
+        showWebToast(data.message || `兑换成功！+${data.creditsGranted} Credits`);
+      } catch (e) {
+        showWebToast(e.message, true);
+      }
+    }
+
+    async function startCheckout(plan) {
+      if (!currentUser) {
+        pendingActionAfterLogin = () => startCheckout(plan);
+        openAuthModal();
+        showWebToast("请先登录邮箱账号后再订购");
+        return;
+      }
+      try {
+        const res = await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plan }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "下单失败");
+        if (data.completed) {
+          await loadMe();
+          showWebToast(`模拟支付成功！已入账 +${data.credits} Credits`);
+        } else if (data.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+        }
+      } catch (e) {
+        showWebToast(e.message, true);
+      }
+    }
+
+    loadPlans();
+    loadMe();
+    if (new URLSearchParams(location.search).get("payment") === "success") {
+      showWebToast("支付完成！正在同步你的 AI Credits 余额...");
+      setTimeout(loadMe, 2500);
+    }
   </script>
 </body>
 </html>

@@ -59,6 +59,43 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
         case .fr: return "French (Français)"
         }
     }
+
+    /// Maps macOS `Locale.preferredLanguages` to the closest supported `AppLanguage`, falling back to `.en`.
+    static func detectSystemLanguage(preferredLanguages: [String] = Locale.preferredLanguages) -> AppLanguage {
+        for raw in preferredLanguages {
+            let normalized = raw
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "_", with: "-")
+                .lowercased()
+            guard !normalized.isEmpty else { continue }
+
+            if normalized.hasPrefix("zh-hant")
+                || normalized.hasPrefix("zh-tw")
+                || normalized.hasPrefix("zh-hk")
+                || normalized.hasPrefix("zh-mo") {
+                return .zhHant
+            }
+            if normalized == "zh" || normalized.hasPrefix("zh-") {
+                return .zhHans
+            }
+            if normalized == "ja" || normalized.hasPrefix("ja-") {
+                return .ja
+            }
+            if normalized == "de" || normalized.hasPrefix("de-") {
+                return .de
+            }
+            if normalized == "ko" || normalized.hasPrefix("ko-") {
+                return .ko
+            }
+            if normalized == "fr" || normalized.hasPrefix("fr-") {
+                return .fr
+            }
+            if normalized == "en" || normalized.hasPrefix("en-") {
+                return .en
+            }
+        }
+        return .en
+    }
 }
 
 final class L10n: ObservableObject {
@@ -66,7 +103,7 @@ final class L10n: ObservableObject {
     private static let storageKey = "popmac.language.v1"
 
     /// Thread-safe snapshot for background actors/services.
-    nonisolated(unsafe) static var current: AppLanguage = .en
+    nonisolated(unsafe) static var current: AppLanguage = AppLanguage.detectSystemLanguage()
 
     @Published var language: AppLanguage {
         didSet {
@@ -81,9 +118,11 @@ final class L10n: ObservableObject {
             self.language = saved
             Self.current = saved
         } else {
-            // Default to English as requested
-            self.language = .en
-            Self.current = .en
+            // First launch: follow macOS system preferred language, fallback to English.
+            let detected = AppLanguage.detectSystemLanguage()
+            self.language = detected
+            Self.current = detected
+            UserDefaults.standard.set(detected.rawValue, forKey: Self.storageKey)
         }
     }
 

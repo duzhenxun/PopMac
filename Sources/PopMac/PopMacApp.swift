@@ -10,6 +10,12 @@ final class PopMacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
     }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            NotificationCenter.default.post(name: .popMacIncomingURL, object: url)
+        }
+    }
 }
 
 @main
@@ -21,6 +27,9 @@ struct PopMacApp: App {
         WindowGroup("PopMac") {
             MainShellView(viewModel: viewModel)
                 .frame(minWidth: 820, minHeight: 540)
+                .onOpenURL { url in
+                    viewModel.handleIncomingURL(url)
+                }
         }
         .defaultSize(width: 1040, height: 680)
         .windowStyle(.titleBar)
