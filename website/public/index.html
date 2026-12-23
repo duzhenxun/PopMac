@@ -965,7 +965,7 @@
       <div id="authLoginView">
         <h3 style="font-size:20px;margin-bottom:6px;" data-i18n="auth.title">登录 PopMac 会员账户</h3>
         <p style="font-size:13px;color:var(--text-2);margin-bottom:16px;" data-i18n="auth.sub">
-          支持 Google、微信扫码或邮箱 6 位验证码登录，新账号获赠 15 AI Credits，与 Mac 客户端通用。
+          支持 Google 一键登录或邮箱 6 位验证码登录，注册免费试用 2 次 AI，升级 $1.99 终身会员全设备同步。
         </p>
 
         <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;">
@@ -1222,6 +1222,9 @@
     let releaseData = null;
     let lifetimePriceUsd = 1.99;
     let activeShot = "resources";
+    let currentUser = null;
+    let pendingActionAfterLogin = null;
+    let oneTapInitialized = false;
 
     function switchShot(key) {
       activeShot = key;
@@ -1346,9 +1349,6 @@
       .catch(() => {});
 
     // MARK: - Membership Auth, Credits & Activation Code Logic
-    let currentUser = null;
-    let pendingActionAfterLogin = null;
-
     function showWebToast(msg, isErr = false) {
       const el = document.getElementById("webToast");
       el.textContent = msg;
@@ -1377,7 +1377,7 @@
         accView.style.display = "block";
         const shortName = currentUser.displayName
           ? currentUser.displayName.slice(0, 14)
-          : currentUser.email.split("@")[0];
+          : (currentUser.email || "").split("@")[0];
         navText.textContent = currentUser.isLifetimeMember
           ? (currentLang === "zh" ? `${shortName} · 终身会员` : `${shortName} · Lifetime`)
           : (currentLang === "zh" ? `${shortName} · 试用剩 ${currentUser.trialRemaining ?? 0} 次` : `${shortName} · ${currentUser.trialRemaining ?? 0} trials`);
@@ -1469,9 +1469,11 @@
         currentUser = data.user;
         await loadMe();
         showWebToast(
-          data.bonusGranted > 0
-            ? `登录成功！已赠送 +${data.bonusGranted} AI Credits`
-            : `欢迎回来，当前余额 ${currentUser.creditBalance} Credits`
+          currentUser.isLifetimeMember
+            ? (currentLang === "zh" ? "欢迎回来，当前为终身会员" : "Welcome back, Lifetime Pro active")
+            : (data.bonusGranted > 0
+                ? (currentLang === "zh" ? `登录成功！已赠送 ${data.bonusGranted} 次免费 AI 试用` : `Signed in! ${data.bonusGranted} free AI trials ready`)
+                : (currentLang === "zh" ? `欢迎回来，剩余 ${currentUser.trialRemaining ?? 0} 次 AI 试用` : `Welcome back, ${currentUser.trialRemaining ?? 0} AI trials left`))
         );
         closeAuthModal();
         if (typeof pendingActionAfterLogin === "function") {
@@ -1525,9 +1527,10 @@
       if (!currentUser) {
         pendingActionAfterLogin = () => startCheckout(plan);
         openAuthModal();
-        showWebToast("请先登录邮箱账号后再订购");
+        showWebToast(currentLang === "zh" ? "请先登录账号后再解锁终身会员" : "Please sign in first to unlock Lifetime Pro");
         return;
       }
+      showWebToast(currentLang === "zh" ? "正在跳转支付页面..." : "Redirecting to checkout...");
       try {
         const res = await fetch("/api/checkout", {
           method: "POST",
@@ -1538,7 +1541,7 @@
         if (!res.ok) throw new Error(data.error || "下单失败");
         if (data.completed) {
           await loadMe();
-          showWebToast(`模拟支付成功！已入账 +${data.credits} Credits`);
+          showWebToast(currentLang === "zh" ? "支付成功！终身会员已解锁" : "Payment complete! Lifetime Pro unlocked");
         } else if (data.checkoutUrl) {
           window.location.href = data.checkoutUrl;
         }
@@ -1548,8 +1551,6 @@
     }
 
     // MARK: - Google One Tap Auto-Prompt (GIS)
-    let oneTapInitialized = false;
-
     async function handleGoogleOneTapCredential(response) {
       if (!response?.credential) return;
       try {
@@ -1611,7 +1612,7 @@
     });
     const qs = new URLSearchParams(location.search);
     if (qs.get("payment") === "success") {
-      showWebToast("支付完成！正在同步你的 AI Credits 余额...");
+      showWebToast(currentLang === "zh" ? "支付完成！正在同步你的终身会员状态..." : "Payment complete! Syncing Lifetime Pro...");
       setTimeout(loadMe, 2500);
     }
     if (qs.get("auth") === "google_ok") {
