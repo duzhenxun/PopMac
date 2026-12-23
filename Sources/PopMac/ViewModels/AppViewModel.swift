@@ -79,7 +79,6 @@ final class AppViewModel: ObservableObject {
 
     // PopMac Cloud AI Membership State
     @Published var cloudAccount: PopMacCloudAccount? = nil
-    @Published var aiGatePrompt: AIAccessGateReason? = nil
     @Published var isCloudAuthBusy: Bool = false
     @Published var isWaitingBrowserLogin: Bool = false
     @Published var isRedeemingCode: Bool = false
@@ -1552,11 +1551,11 @@ final class AppViewModel: ObservableObject {
             let code = (err as NSError).code
             if code == 401 {
                 signOutCloudAccount()
-                aiGatePrompt = .loginRequired
+                showAIConfigSheet = true
             } else if code == 402 {
                 cloudAccount?.trialRemaining = 0
                 cloudAccount?.creditBalance = 0
-                aiGatePrompt = .upgradeRequired
+                showAIConfigSheet = true
             }
             aiMessages.append(AIChatMessage(isUser: false, content: "⚠️ \(err.localizedDescription)"))
             showToast(err.localizedDescription, isError: true)
@@ -1580,19 +1579,19 @@ final class AppViewModel: ObservableObject {
     }
 
     /// Unified AI gate called before every AI action (single ask, batch analysis, log summary, chat).
-    /// Blocks unauthenticated users (prompts login) and exhausted trial users (prompts $1.99 Lifetime upgrade).
+    /// Opens the unified AIConfigSheet directly when unauthenticated or out of free trials.
     @discardableResult
     func ensureAIAccessOrPrompt() -> Bool {
         guard let acc = cloudAccount else {
             inspectingJunkCategory = nil
-            aiGatePrompt = .loginRequired
+            showAIConfigSheet = true
             return false
         }
         if acc.isLifetimeMember || acc.trialRemaining > 0 {
             return true
         }
         inspectingJunkCategory = nil
-        aiGatePrompt = .upgradeRequired
+        showAIConfigSheet = true
         return false
     }
 
@@ -1714,11 +1713,6 @@ final class AppViewModel: ObservableObject {
                 ? "已登录 \(account.email) · 终身会员"
                 : "已登录 \(account.email) · 剩余 \(account.trialRemaining) 次免费试用"
             cloudStatusMessage = msg
-            if account.isLifetimeMember || account.trialRemaining > 0 {
-                aiGatePrompt = nil
-            } else if aiGatePrompt == .loginRequired {
-                aiGatePrompt = .upgradeRequired
-            }
             showToast(msg)
             NSApp.activate(ignoringOtherApps: true)
             return true
@@ -1808,11 +1802,6 @@ final class AppViewModel: ObservableObject {
         case .success(let account):
             cloudAccount = account
             enforceMembershipProviderGuard()
-            if account.isLifetimeMember {
-                aiGatePrompt = nil
-            } else if aiGatePrompt == .loginRequired && account.trialRemaining > 0 {
-                aiGatePrompt = nil
-            }
         case .failure(let err):
             if (err as NSError).code == 401 {
                 PopMacCloudKeychain.clearToken()
@@ -1841,7 +1830,6 @@ final class AppViewModel: ObservableObject {
             cloudAccount?.trialRemaining = 0
             cloudAccount?.creditBalance = info.balanceAfter
             cloudStatusMessage = info.message
-            aiGatePrompt = nil
             logStore.append(
                 module: "Cloud AI",
                 action: "Redeem Code",
