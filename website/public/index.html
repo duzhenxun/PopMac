@@ -930,9 +930,9 @@
             </p>
             <div class="provider-chips">
               <span class="chip">DeepSeek</span>
-              <span class="chip">Qwen 通义千问</span>
+              <span class="chip" data-i18n="ai.chipQwen">Qwen 通义千问</span>
               <span class="chip">OpenAI</span>
-              <span class="chip">Zhipu GLM</span>
+              <span class="chip" data-i18n="ai.chipGlm">Zhipu GLM</span>
               <span class="chip">Ollama (Local)</span>
               <span class="chip">OpenAI-Compatible</span>
             </div>
@@ -955,26 +955,26 @@
 
         <div class="pricing-grid" id="pricingGrid">
           <div class="price-card">
-            <h3 style="font-size:18px;">免费版 · Free</h3>
-            <div class="price-val">$0 <span>永久免费</span></div>
-            <div class="price-credits">✦ 六大原生工具免费 + 注册试用 2 次 AI</div>
+            <h3 style="font-size:18px;" data-i18n="plan.free.title">免费版 · Free</h3>
+            <div class="price-val">$0 <span data-i18n="plan.free.unit">永久免费</span></div>
+            <div class="price-credits" data-i18n="plan.free.badge">✦ 六大原生工具免费 + 注册试用 2 次 AI</div>
             <ul class="price-list">
-              <li>✓ 深度垃圾与开发缓存清理</li>
-              <li>✓ 实时性能监控、应用完整卸载、安全审计</li>
-              <li>✓ 注册登录即可免费体验 2 次内置 AI 诊断</li>
+              <li data-i18n="plan.free.li1">✓ 深度垃圾与开发缓存清理</li>
+              <li data-i18n="plan.free.li2">✓ 实时性能监控、应用完整卸载、安全审计</li>
+              <li data-i18n="plan.free.li3">✓ 注册登录即可免费体验 2 次内置 AI 诊断</li>
             </ul>
-            <a class="btn btn-secondary" href="/releases/latest/PopMac-universal.dmg" style="text-align:center;text-decoration:none;">免费下载安装</a>
+            <a class="btn btn-secondary" href="/releases/latest/PopMac-universal.dmg" style="text-align:center;text-decoration:none;" data-i18n="plan.free.cta">免费下载安装</a>
           </div>
 
           <div class="price-card popular">
             <span class="popular-tag" data-i18n="price.popular">一次性买断 · 永不续费</span>
-            <h3 style="font-size:18px;">终身会员 · Lifetime Pro</h3>
-            <div class="price-val" id="price_pro">$1.99 <span>USD · 终身</span></div>
-            <div class="price-credits" id="credits_pro">✦ 永久解锁全套 AI 功能</div>
+            <h3 style="font-size:18px;" data-i18n="plan.pro.title">终身会员 · Lifetime Pro</h3>
+            <div class="price-val" id="price_pro">$1.99 <span data-i18n="plan.pro.unit">USD · 终身</span></div>
+            <div class="price-credits" id="credits_pro" data-i18n="plan.pro.badge">✦ 永久解锁全套 AI 功能</div>
             <ul class="price-list">
-              <li>✓ 永久解锁内置 AI 智能诊断与一键批量分类</li>
-              <li>✓ 免配 API Key，登录账号即开即用</li>
-              <li>✓ 一次性买断无订阅，全 Mac 设备实时同步</li>
+              <li data-i18n="plan.pro.li1">✓ 永久解锁内置 AI 智能诊断与一键批量分类</li>
+              <li data-i18n="plan.pro.li2">✓ 免配 API Key，登录账号即开即用</li>
+              <li data-i18n="plan.pro.li3">✓ 一次性买断无订阅，全 Mac 设备实时同步</li>
             </ul>
             <button class="btn btn-primary" onclick="startCheckout('lifetime')" data-i18n="price.buy">$1.99 立即解锁终身会员</button>
           </div>
@@ -1076,33 +1076,31 @@
         </div>
 
         <div id="otpStepBox" style="display:none;margin-bottom:12px;">
-          <input class="input-field" id="authCodeInput" type="text" maxlength="6" placeholder="输入 6 位数字验证码" style="letter-spacing:4px;font-weight:700;text-align:center;" />
+          <input class="input-field" id="authCodeInput" type="text" maxlength="6" placeholder="输入 6 位数字验证码" data-i18n-placeholder="auth.codePh" style="letter-spacing:4px;font-weight:700;text-align:center;" />
         </div>
 
         <div id="authMsg" style="font-size:12.5px;color:var(--primary-dark);margin-bottom:12px;min-height:18px;"></div>
 
         <div style="display:flex;gap:10px;">
-          <button class="btn btn-secondary" id="sendCodeBtn" style="flex:1;" type="button" onclick="sendOtpCode()">发送验证码</button>
-          <button class="btn btn-primary" id="verifyCodeBtn" style="flex:1;display:none;" type="button" onclick="verifyOtpCode()">验证并登录</button>
+          <button class="btn btn-secondary" id="sendCodeBtn" style="flex:1;" type="button" onclick="sendOtpCode()" data-i18n="auth.sendCode">发送验证码</button>
+          <button class="btn btn-primary" id="verifyCodeBtn" style="flex:1;display:none;" type="button" onclick="verifyOtpCode()" data-i18n="auth.verifyLogin">验证并登录</button>
         </div>
       </div>
 
       <div id="authAccountView" style="display:none;">
-        <h3 style="font-size:19px;margin-bottom:6px;">PopMac 会员账户</h3>
+        <h3 style="font-size:19px;margin-bottom:6px;" data-i18n="acc.title">PopMac 会员账户</h3>
         <div style="background:var(--primary-tint);border:1px solid var(--primary-border);border-radius:12px;padding:14px;margin:12px 0;">
           <div style="font-size:13px;color:var(--text-2);" id="accEmailText">-</div>
-          <div style="font-size:26px;font-weight:800;color:var(--primary-deep);margin-top:4px;">
-            <span id="accCreditsVal">0</span> <span style="font-size:13px;font-weight:600;">AI Credits</span>
-          </div>
+          <div style="font-size:20px;font-weight:800;color:var(--primary-deep);margin-top:6px;" id="accCreditsVal">-</div>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <input class="input-field" id="modalRedeemInput" placeholder="输入激活码 POPMAC-..." style="font-family:ui-monospace,monospace;text-transform:uppercase;" />
-          <button class="btn btn-primary btn-sm" type="button" onclick="submitRedeemCode('modalRedeemInput')" style="white-space:nowrap;">兑换</button>
+          <input class="input-field" id="modalRedeemInput" placeholder="输入激活码 POPMAC-..." data-i18n-placeholder="acc.redeemPh" style="font-family:ui-monospace,monospace;text-transform:uppercase;" />
+          <button class="btn btn-primary btn-sm" type="button" onclick="submitRedeemCode('modalRedeemInput')" style="white-space:nowrap;" data-i18n="acc.redeemBtn">兑换</button>
         </div>
         <div id="accLedgerBox" style="max-height:140px;overflow-y:auto;font-size:12px;color:var(--text-2);border-top:1px solid var(--border);padding-top:10px;margin-bottom:14px;"></div>
         <div style="display:flex;gap:10px;">
-          <button class="btn btn-secondary btn-sm" style="flex:1;" type="button" onclick="loadMe()">刷新余额</button>
-          <button class="btn btn-secondary btn-sm" style="flex:1;color:var(--coral);" type="button" onclick="doLogout()">退出登录</button>
+          <button class="btn btn-secondary btn-sm" style="flex:1;" type="button" onclick="loadMe()" data-i18n="acc.refresh">刷新状态</button>
+          <button class="btn btn-secondary btn-sm" style="flex:1;color:var(--coral);" type="button" onclick="doLogout()" data-i18n="acc.logout">退出登录</button>
         </div>
       </div>
     </div>
@@ -1122,14 +1120,38 @@
         "price.sub": "没有包月、没有包年、没有隐形续费。六大原生 Mac 工具永久免费，仅需 $1.99 升级终身会员即可永久解锁全套 AI 智能分析。",
         "price.popular": "一次性买断 · 永不续费",
         "price.buy": "$1.99 立即解锁终身会员",
+        "plan.free.title": "免费版 · Free",
+        "plan.free.unit": "永久免费",
+        "plan.free.badge": "✦ 六大原生工具免费 + 注册试用 2 次 AI",
+        "plan.free.li1": "✓ 深度垃圾与开发缓存清理",
+        "plan.free.li2": "✓ 实时性能监控、应用完整卸载、安全审计",
+        "plan.free.li3": "✓ 注册登录即可免费体验 2 次内置 AI 诊断",
+        "plan.free.cta": "免费下载安装",
+        "plan.pro.title": "终身会员 · Lifetime Pro",
+        "plan.pro.unit": "USD · 终身",
+        "plan.pro.badge": "✦ 永久解锁全套 AI 功能",
+        "plan.pro.li1": "✓ 永久解锁内置 AI 智能诊断与一键批量分类",
+        "plan.pro.li2": "✓ 免配 API Key，登录账号即开即用",
+        "plan.pro.li3": "✓ 一次性买断无订阅，全 Mac 设备实时同步",
+        "ai.chipQwen": "Qwen 通义千问",
+        "ai.chipGlm": "智谱 GLM",
         "redeem.title": "已有激活码 / 兑换码？立即解锁终身会员",
         "redeem.sub": "支持在此处或 PopMac 客户端内直接输入兑换码，立即解锁终身 AI 权益并同步所有设备。",
         "redeem.btn": "立即兑换",
         "auth.title": "登录 PopMac 会员账户",
-        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，开通 $1.99 终身会员即可在所有 Mac 解锁 AI 功能。",
+        "auth.sub": "支持 Google、微信扫码或邮箱 6 位验证码登录，注册免费试用 2 次 AI，升级 $1.99 终身会员全设备同步。",
         "auth.google": "使用 Google 邮箱一键登录",
         "auth.wechat": "微信扫码登录",
         "auth.orEmail": "或使用邮箱验证码",
+        "auth.codePh": "输入 6 位数字验证码",
+        "auth.sendCode": "发送验证码",
+        "auth.verifyLogin": "验证并登录",
+        "acc.title": "PopMac 会员账户",
+        "acc.redeemPh": "输入激活码 POPMAC-...",
+        "acc.redeemBtn": "兑换",
+        "acc.refresh": "刷新状态",
+        "acc.logout": "退出登录",
+        "doc.title": "PopMac — 原生 macOS 清理、性能监控、安全审计与 AI 助手",
         "nav.download": "下载 macOS 版",
         "hero.badge": "macOS 13+ · Universal（Apple Silicon & Intel）",
         "hero.title1": "让你的 Mac 更干净、更透明、",
@@ -1195,14 +1217,38 @@
         "price.sub": "No subscriptions, no monthly or yearly bills. Core Mac tools are 100% free; unlock full AI features forever with a single $1.99 payment.",
         "price.popular": "One-Time · Lifetime",
         "price.buy": "Unlock Lifetime ($1.99)",
+        "plan.free.title": "Free",
+        "plan.free.unit": "Free Forever",
+        "plan.free.badge": "✦ 6 Core Native Tools + 2 Free AI Trials",
+        "plan.free.li1": "✓ Deep system junk & developer cache cleaning",
+        "plan.free.li2": "✓ Real-time telemetry, app uninstaller & security audit",
+        "plan.free.li3": "✓ Sign in to enjoy 2 free built-in AI diagnoses",
+        "plan.free.cta": "Download Free",
+        "plan.pro.title": "Lifetime Pro",
+        "plan.pro.unit": "USD · Lifetime",
+        "plan.pro.badge": "✦ Full AI Features Unlocked Forever",
+        "plan.pro.li1": "✓ Permanent access to AI advisor & one-click batch analysis",
+        "plan.pro.li2": "✓ Zero API key setup—plus BYOK & local Ollama unlocked",
+        "plan.pro.li3": "✓ One-time payment, synced across all your Macs",
+        "ai.chipQwen": "Qwen",
+        "ai.chipGlm": "Zhipu GLM",
         "redeem.title": "Have an Activation Code? Redeem Instantly",
         "redeem.sub": "Redeem right here or inside the PopMac app to unlock Lifetime AI across all your Macs.",
         "redeem.btn": "Redeem",
         "auth.title": "Sign in to PopMac",
-        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code to sync your Lifetime AI membership.",
+        "auth.sub": "Continue with Google, WeChat QR, or 6-digit email code. Get 2 free AI trials or sync Lifetime Pro.",
         "auth.google": "Continue with Google",
         "auth.wechat": "Sign in with WeChat QR",
         "auth.orEmail": "or sign in with email code",
+        "auth.codePh": "Enter 6-digit code",
+        "auth.sendCode": "Send Code",
+        "auth.verifyLogin": "Verify & Sign In",
+        "acc.title": "PopMac Account",
+        "acc.redeemPh": "Enter code POPMAC-...",
+        "acc.redeemBtn": "Redeem",
+        "acc.refresh": "Refresh Status",
+        "acc.logout": "Sign Out",
+        "doc.title": "PopMac — Native macOS Cleaner, Telemetry, Security Audit & AI Advisor",
         "nav.download": "Download for Mac",
         "hero.badge": "macOS 13+ · Universal (Apple Silicon & Intel)",
         "hero.title1": "Keep your Mac clean, fast,",
@@ -1262,6 +1308,7 @@
 
     let currentLang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
     let releaseData = null;
+    let lifetimePriceUsd = 1.99;
 
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return "";
@@ -1269,15 +1316,29 @@
       return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
     }
 
+    function renderLifetimePrice() {
+      const pEl = document.getElementById("price_pro");
+      if (!pEl) return;
+      const unit = I18N[currentLang]["plan.pro.unit"] || "USD · Lifetime";
+      pEl.innerHTML = `$${Number(lifetimePriceUsd).toFixed(2)} <span>${unit}</span>`;
+    }
+
     function applyLang() {
       const dict = I18N[currentLang];
       document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+      if (dict["doc.title"]) document.title = dict["doc.title"];
       document.getElementById("langToggle").textContent = currentLang === "zh" ? "EN" : "中文";
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         const key = el.getAttribute("data-i18n");
         if (dict[key]) el.innerHTML = dict[key];
       });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-placeholder");
+        if (dict[key]) el.setAttribute("placeholder", dict[key]);
+      });
+      renderLifetimePrice();
       renderReleaseMeta();
+      if (typeof renderAuthModalState === "function") renderAuthModalState();
     }
 
     function renderReleaseMeta() {
@@ -1387,14 +1448,14 @@
           ? currentUser.displayName.slice(0, 14)
           : currentUser.email.split("@")[0];
         navText.textContent = currentUser.isLifetimeMember
-          ? `${shortName} · 终身会员`
-          : `${shortName} · 试用剩 ${currentUser.trialRemaining ?? 0} 次`;
+          ? (currentLang === "zh" ? `${shortName} · 终身会员` : `${shortName} · Lifetime`)
+          : (currentLang === "zh" ? `${shortName} · 试用剩 ${currentUser.trialRemaining ?? 0} 次` : `${shortName} · ${currentUser.trialRemaining ?? 0} trials`);
         document.getElementById("accEmailText").textContent = currentUser.displayName && currentUser.email.endsWith("@wechat.popmac.local")
-          ? `${currentUser.displayName}（微信登录）`
+          ? (currentLang === "zh" ? `${currentUser.displayName}（微信登录）` : `${currentUser.displayName} (WeChat)`)
           : currentUser.email;
         document.getElementById("accCreditsVal").textContent = currentUser.isLifetimeMember
-          ? "终身会员（AI 已永久解锁）"
-          : `免费试用（剩余 ${currentUser.trialRemaining ?? 0} 次）`;
+          ? (currentLang === "zh" ? "终身会员（AI 已永久解锁）" : "Lifetime Pro (AI Unlocked)")
+          : (currentLang === "zh" ? `免费试用（剩余 ${currentUser.trialRemaining ?? 0} 次）` : `Free Trial (${currentUser.trialRemaining ?? 0} left)`);
       } else {
         loginView.style.display = "block";
         accView.style.display = "none";
@@ -1429,9 +1490,9 @@
         if (!res.ok) return;
         const data = await res.json();
         const lifetime = (data.plans || [])[0];
-        if (lifetime) {
-          const pEl = document.getElementById("price_pro");
-          if (pEl) pEl.innerHTML = `$${Number(lifetime.priceUsd).toFixed(2)} <span>USD · 终身</span>`;
+        if (lifetime && Number(lifetime.priceUsd) > 0) {
+          lifetimePriceUsd = Number(lifetime.priceUsd);
+          renderLifetimePrice();
         }
       } catch {}
     }
