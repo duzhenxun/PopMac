@@ -1,5 +1,6 @@
+import CryptoKit
+import Darwin
 import Foundation
-import Security
 
 extension Notification.Name {
     static let popMacCloudCreditsUpdated = Notification.Name("popmac.cloud.credits.updated")
@@ -86,53 +87,61 @@ struct PopMacReferralSummary: Sendable, Equatable {
     var invitees: [PopMacReferralInvitee]
 }
 
-// MARK: - macOS Keychain Storage for PopMac Cloud Session Token
+// MARK: - Hardware-Bound AES-256-GCM Encrypted Local Session Storage (Zero Keychain Prompts)
 
 enum PopMacCloudKeychain {
-    private static let service = "com.popmac.cloud.session"
-    private static let account = "default"
-
-    static func saveToken(_ token: String) {
-        guard let data = token.data(using: .utf8) else { return }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        SecItemDelete(query as CFDictionary)
-
-        var attrs = query
-        attrs[kSecValueData as String] = data
-        attrs[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attrs as CFDictionary, nil)
+    static var defaultSessionURL: URL {
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return appSupport
+            .appendingPathComponent("PopMac", isDirectory: true)
+            .appendingPathComponent(".session.dat", isDirectory: false)
     }
 
-    static func loadToken() -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess,
-              let data = result as? Data,
-              let token = String(data: data, encoding: .utf8),
-              !token.isEmpty else {
+    private static var encryptionKey: SymmetricKey {
+        let digest = SHA256.hash(data: Data("popmac-session-aes256-v1:\(DeviceIdentity.hardwareSeed)".utf8))
+        return SymmetricKey(data: digest)
+    }
+
+    static func saveToken(_ token: String, fileURL: URL = defaultSessionURL) {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let plaintext = trimmed.data(using: .utf8) else { return }
+
+        do {
+            let sealed = try AES.GCM.seal(plaintext, using: encryptionKey)
+            guard let combined = sealed.combined else { return }
+
+            let dir = fileURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            _ = chmod(dir.path, 0o700)
+
+            try combined.write(to: fileURL, options: .atomic)
+            _ = chmod(fileURL.path, 0o600)
+        } catch {
+            // Silently ignore write failure; user can sign in again
+        }
+    }
+
+    static func loadToken(fileURL: URL = defaultSessionURL) -> String? {
+        guard let combined = try? Data(contentsOf: fileURL), !combined.isEmpty else {
             return nil
         }
-        return token
+        do {
+            let box = try AES.GCM.SealedBox(combined: combined)
+            let plaintext = try AES.GCM.open(box, using: encryptionKey)
+            guard let token = String(data: plaintext, encoding: .utf8), !token.isEmpty else {
+                return nil
+            }
+            return token
+        } catch {
+            // Corrupted or copied from another Mac: cannot decrypt, treat as signed out silently
+            return nil
+        }
     }
 
-    static func clearToken() {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        SecItemDelete(query as CFDictionary)
+    static func clearToken(fileURL: URL = defaultSessionURL) {
+        try? FileManager.default.removeItem(at: fileURL)
     }
 }
 

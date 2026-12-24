@@ -813,4 +813,33 @@ final class PopMacTests: XCTestCase {
         XCTAssertTrue(healthRes.sanitizedJSON.contains("memoryPercent"))
         XCTAssertFalse(healthRes.sanitizedJSON.contains("/Users/"))
     }
+
+    func testEncryptedSessionStorageRoundTripIsCiphertextAndOwnerOnly() throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("popmac-session-test-\(UUID().uuidString)", isDirectory: true)
+        let sessionURL = tmpDir.appendingPathComponent(".session.dat", isDirectory: false)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let sampleToken = "pm_live_secret_token_9876543210_abcdef"
+        PopMacCloudKeychain.saveToken(sampleToken, fileURL: sessionURL)
+
+        // Round-trip decrypts cleanly without Keychain
+        XCTAssertEqual(PopMacCloudKeychain.loadToken(fileURL: sessionURL), sampleToken)
+
+        // Raw file on disk must be AES-GCM ciphertext, never plaintext
+        let rawBytes = try Data(contentsOf: sessionURL)
+        let rawText = String(decoding: rawBytes, as: UTF8.self)
+        XCTAssertFalse(rawText.contains(sampleToken))
+        XCTAssertFalse(rawText.contains("pm_live_secret"))
+
+        // POSIX permissions must be owner-only (0600)
+        let attrs = try FileManager.default.attributesOfItem(atPath: sessionURL.path)
+        let posix = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        XCTAssertEqual(posix & 0o777, 0o600)
+
+        // Clear deletes file and load returns nil
+        PopMacCloudKeychain.clearToken(fileURL: sessionURL)
+        XCTAssertNil(PopMacCloudKeychain.loadToken(fileURL: sessionURL))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sessionURL.path))
+    }
 }

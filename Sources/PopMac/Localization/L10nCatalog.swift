@@ -1127,6 +1127,33 @@ enum L10nCatalog {
             "fda.companionStep": [.en: "Grab the PopMac icon below and drop it onto the Full Disk Access list beside this window.", .zhHans: "按住下方 PopMac 图标，直接拖放到旁边「完全磁盘访问权限」列表中松手即可。", .zhHant: "按住下方 PopMac 圖示，直接拖放到旁邊的「完整磁碟存取權限」列表即可。", .ja: "下の PopMac アイコンを掴み、隣の「フルディスクアクセス」一覧へドロップしてください。", .de: "Ziehen Sie das PopMac-Symbol unten direkt in die Liste neben diesem Fenster.", .ko: "아래 PopMac 아이콘을 잡아 옆의 '전체 디스크 접근 권한' 목록에 놓으세요.", .fr: "Attrapez l'icône PopMac ci-dessous et déposez-la dans la liste à côté."],
             "fda.relaunch": [.en: "Relaunch PopMac", .zhHans: "已授权？点此重启生效", .zhHant: "已授權？點此重啟生效", .ja: "再起動して反映", .de: "PopMac neu starten", .ko: "재시작하여 적용", .fr: "Relancer PopMac"],
             "fda.openSettingsAgain": [.en: "Reopen Settings", .zhHans: "再次打开设置", .zhHant: "再次開啟設定", .ja: "設定を再度開く", .de: "Einstellungen öffnen", .ko: "설정 다시 열기", .fr: "Rouvrir Réglages"],
+            "fda.alreadyOnTitle": [
+                .en: "Already toggled ON in Settings, yet still denied?",
+                .zhHans: "系统设置里开关已打开，但仍提示无权限？",
+                .zhHant: "系統設定開關已開啟，卻仍提示無權限？",
+                .ja: "システム設定でオンなのに権限なしと表示される場合",
+                .de: "In den Einstellungen aktiviert, aber weiterhin kein Zugriff?",
+                .ko: "시스템 설정에서 켰는데도 권한 없음으로 표시되나요?",
+                .fr: "Déjà activé dans Réglages mais toujours refusé ?"
+            ],
+            "fda.alreadyOnBody": [
+                .en: "Updating an ad-hoc signed app changes its signature, so macOS keeps a stale ON entry. Select PopMac in Full Disk Access, click \"-\" at bottom-left to remove it, re-add /Applications/PopMac.app, then relaunch PopMac.",
+                .zhHans: "升级覆盖后 macOS 会缓存旧版签名导致开关“假开启”（仅关闭再开通常无效）。请在列表选中 PopMac 点左下角「-」号彻底删除，再重新拖入 /Applications/PopMac.app 并点上方「重启生效」。",
+                .zhHant: "升級覆蓋後 macOS 會快取舊版簽名導致開關「假開啟」。請在列表選取 PopMac 點左下角「-」移除舊紀錄，再重新拖入 /Applications/PopMac.app 並重啟 PopMac。",
+                .ja: "アップデート後に macOS が旧署名を保持するためオン表示でも無効になることがあります。一覧から PopMac を選び左下の「−」で削除し、/Applications/PopMac.app を追加し直して再起動してください。",
+                .de: "Nach Updates speichert macOS die alte Signatur. Wählen Sie PopMac in der Liste, entfernen Sie den Eintrag mit „-“, fügen Sie /Applications/PopMac.app neu hinzu und starten Sie PopMac neu.",
+                .ko: "업데이트 후 macOS가 이전 서명을 캐시해 스위치가 켜져 있어도 거부될 수 있습니다. 목록에서 PopMac을 선택해 좌측 하단 '-'로 삭제한 뒤 /Applications/PopMac.app을 다시 추가하고 재시작하세요.",
+                .fr: "Après une mise à jour, macOS peut conserver une ancienne signature. Sélectionnez PopMac, cliquez sur « - » pour le supprimer, ajoutez de nouveau /Applications/PopMac.app puis relancez PopMac."
+            ],
+            "cleaner.goAuthorize": [
+                .en: "Grant Access",
+                .zhHans: "去授权",
+                .zhHant: "去授權",
+                .ja: "権限を許可",
+                .de: "Erlauben",
+                .ko: "권한 허용",
+                .fr: "Autoriser"
+            ],
 
             // Menu Bar Display Mode
             "menubar.mode.title": [.en: "Menu Bar Display", .zhHans: "顶部菜单栏显示内容", .zhHant: "頂部選單列顯示內容", .ja: "メニューバー表示", .de: "Menüleisten-Anzeige", .ko: "메뉴 막대 표시", .fr: "Barre des menus"],

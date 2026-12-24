@@ -53,6 +53,27 @@ struct StorageCleanerHubView: View {
                 }
 
                 Spacer(minLength: 4)
+
+                if viewModel.lastFreedBytesForShare > 0 {
+                    Button {
+                        viewModel.openShareCenter(freedBytes: viewModel.lastFreedBytesForShare)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 11.5, weight: .bold))
+                            Text(L10n.t("share.postCleanBtn"))
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(PulseTheme.primaryDark)
+                        .padding(.horizontal, 12)
+                        .frame(height: 31)
+                        .background(Capsule().fill(PulseTheme.primaryTint))
+                        .overlay(Capsule().stroke(PulseTheme.primaryBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize(horizontal: true, vertical: false)
+                }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 13)

@@ -705,6 +705,27 @@ struct FullDiskAccessSheet: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(PulseTheme.primaryTint.opacity(0.55)))
+
+                        // Troubleshooting note for stale macOS TCC entries after app updates
+                        HStack(alignment: .top, spacing: 9) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 13.5))
+                                .foregroundColor(PulseTheme.amber)
+                                .padding(.top, 1)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L10n.t("fda.alreadyOnTitle"))
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(PulseTheme.textPrimary)
+                                Text(L10n.t("fda.alreadyOnBody"))
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(PulseTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(11)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(PulseTheme.amberTint.opacity(0.75)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.amber.opacity(0.35), lineWidth: 1))
                     }
 
                     // Path & Optional Helper Actions
@@ -763,7 +784,7 @@ struct FullDiskAccessSheet: View {
             .padding(14)
             .background(Color.white)
         }
-        .frame(width: 600, height: 478)
+        .frame(width: 600, height: 548)
         .onAppear { pulseDot = true }
         .task {
             // Auto-poll permission every 1 second while sheet is visible

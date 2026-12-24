@@ -143,60 +143,40 @@ struct CleanerView: View {
                             iconBg: group == .system ? PulseTheme.purpleTint : PulseTheme.blueTint,
                             subtitle: group == .system ? L10n.t("cleaner.heroSub") : L10n.t("cleaner.app.idleSub")
                         ) {
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            (
                                 Text(L10n.t("cleaner.foundPrefix"))
                                     .font(.system(size: 19, weight: .bold))
                                     .foregroundColor(PulseTheme.textPrimary)
-                                Text(ByteFormatter.string(totalBytesThisGroup))
+                                + Text(" ")
+                                + Text(ByteFormatter.string(totalBytesThisGroup))
                                     .font(.system(size: 20, weight: .heavy, design: .rounded))
                                     .foregroundColor(PulseTheme.coral)
-                                Text(L10n.t("cleaner.reclaimableSelected"))
+                                + Text(" ")
+                                + Text(L10n.t("cleaner.reclaimableSelected"))
                                     .font(.system(size: 18, weight: .bold))
                                     .foregroundColor(PulseTheme.textPrimary)
-                                Text(ByteFormatter.string(selectedBytesThisGroup))
+                                + Text(" ")
+                                + Text(ByteFormatter.string(selectedBytesThisGroup))
                                     .font(.system(size: 20, weight: .heavy, design: .rounded))
                                     .foregroundColor(PulseTheme.coral)
-                            }
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.80)
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
                         } trailing: {
-                            HStack(spacing: 10) {
-                                if !viewModel.hasFullDiskAccess {
-                                    Button {
-                                        viewModel.openFullDiskAccessGuide()
-                                    } label: {
-                                        Text(L10n.t("perm.grantFDA"))
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .lineLimit(1)
-                                            .foregroundColor(PulseTheme.amber)
-                                            .padding(.horizontal, 14)
-                                            .frame(height: 40)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .fill(PulseTheme.amberTint)
-                                            )
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .stroke(PulseTheme.amber.opacity(0.45), lineWidth: 1)
-                                            )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-
+                            HStack(spacing: 8) {
                                 if isScanningThisGroup {
                                     Button {
                                         viewModel.stopJunkScan()
                                     } label: {
-                                        HStack(spacing: 6) {
+                                        HStack(spacing: 5) {
                                             Image(systemName: "stop.fill")
-                                                .font(.system(size: 12.5, weight: .bold))
+                                                .font(.system(size: 12, weight: .bold))
                                             Text(L10n.t("common.stopScan"))
-                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .font(.system(size: 13, weight: .semibold))
                                                 .lineLimit(1)
                                         }
                                         .foregroundColor(PulseTheme.textPrimary)
-                                        .padding(.horizontal, 15)
-                                        .frame(height: 40)
+                                        .padding(.horizontal, 13)
+                                        .frame(height: 38)
                                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
                                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
                                     }
@@ -205,38 +185,18 @@ struct CleanerView: View {
                                     Button {
                                         viewModel.startSmartJunkScan()
                                     } label: {
-                                        HStack(spacing: 6) {
+                                        HStack(spacing: 5) {
                                             Image(systemName: "sparkles")
-                                                .font(.system(size: 13, weight: .semibold))
+                                                .font(.system(size: 12.5, weight: .semibold))
                                             Text(L10n.t("disk.smartScanJunk"))
-                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .font(.system(size: 13, weight: .semibold))
                                                 .lineLimit(1)
                                         }
                                         .foregroundColor(PulseTheme.textPrimary)
-                                        .padding(.horizontal, 15)
-                                        .frame(height: 40)
+                                        .padding(.horizontal, 13)
+                                        .frame(height: 38)
                                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
                                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-
-                                if viewModel.lastFreedBytesForShare > 0 {
-                                    Button {
-                                        viewModel.openShareCenter(freedBytes: viewModel.lastFreedBytesForShare)
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            Image(systemName: "square.and.arrow.up")
-                                                .font(.system(size: 13, weight: .semibold))
-                                            Text(L10n.t("share.postCleanBtn"))
-                                                .font(.system(size: 13.5, weight: .semibold))
-                                                .lineLimit(1)
-                                        }
-                                        .foregroundColor(PulseTheme.primaryDark)
-                                        .padding(.horizontal, 15)
-                                        .frame(height: 40)
-                                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(PulseTheme.primaryTint))
-                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.primaryBorder, lineWidth: 1))
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -247,16 +207,16 @@ struct CleanerView: View {
                                         showCleanConfirm = true
                                     }
                                 } label: {
-                                    HStack(spacing: 6) {
+                                    HStack(spacing: 5) {
                                         Image(systemName: "sparkles")
-                                            .font(.system(size: 13.5, weight: .bold))
+                                            .font(.system(size: 13, weight: .bold))
                                         Text(viewModel.isCleaningJunk ? L10n.t("common.cleaning") : L10n.t("common.cleanNow"))
-                                            .font(.system(size: 14, weight: .bold))
+                                            .font(.system(size: 13.5, weight: .bold))
                                             .lineLimit(1)
                                     }
                                     .foregroundColor(.white)
-                                    .padding(.horizontal, 18)
-                                    .frame(height: 40)
+                                    .padding(.horizontal, 16)
+                                    .frame(height: 38)
                                     .background(
                                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .fill(
@@ -743,24 +703,40 @@ private struct JunkCategoryCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Size or Clean / Permission status
-                Group {
-                    if category.accessDenied {
-                        Text(L10n.t("cleaner.needsPerm"))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(PulseTheme.textMuted)
-                    } else if isClean {
-                        Text(L10n.t("cleaner.clean"))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(PulseTheme.textMuted)
-                    } else {
-                        Text(ByteFormatter.string(category.totalSize))
-                            .font(.system(size: 15.5, weight: .heavy, design: .rounded))
-                            .foregroundColor(PulseTheme.coral)
+                // Size or Clean / Inline Grant Permission Button
+                if category.accessDenied {
+                    Button {
+                        viewModel.openFullDiskAccessGuide()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "lock.open.fill")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(L10n.t("cleaner.goAuthorize"))
+                                .font(.system(size: 12, weight: .bold))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(PulseTheme.amber)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(PulseTheme.amberTint))
+                        .overlay(Capsule().stroke(PulseTheme.amber.opacity(0.42), lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
+                } else {
+                    Group {
+                        if isClean {
+                            Text(L10n.t("cleaner.clean"))
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(PulseTheme.textMuted)
+                        } else {
+                            Text(ByteFormatter.string(category.totalSize))
+                                .font(.system(size: 15.5, weight: .heavy, design: .rounded))
+                                .foregroundColor(PulseTheme.coral)
+                        }
+                    }
+                    .lineLimit(1)
+                    .frame(minWidth: 82, alignment: .trailing)
                 }
-                .lineLimit(1)
-                .frame(minWidth: 82, alignment: .trailing)
 
                 // Direct Empty Trash button on Trash Bin row for instant 1-click removal
                 if category.id == "trash_bin" && category.fileCount > 0 {
@@ -819,7 +795,9 @@ private struct JunkCategoryCard: View {
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture {
-                if category.fileCount > 0 {
+                if category.accessDenied {
+                    viewModel.openFullDiskAccessGuide()
+                } else if category.fileCount > 0 {
                     withAnimation(.easeInOut(duration: 0.16)) {
                         isExpanded.toggle()
                     }
@@ -912,7 +890,6 @@ private struct JunkCategoryCard: View {
                 )
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .opacity(category.accessDenied ? 0.72 : 1)
         .alert(L10n.t("cleaner.confirmTitle"), isPresented: Binding(
             get: { pendingDeleteItem != nil },
             set: { if !$0 { pendingDeleteItem = nil } }

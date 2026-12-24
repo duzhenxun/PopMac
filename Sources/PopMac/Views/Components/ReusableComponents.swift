@@ -1,6 +1,82 @@
 import AppKit
 import SwiftUI
 
+// MARK: - Responsive Hero Layout (gives left content priority; stacks buttons onto row 2 on narrow windows)
+
+private struct HeroResponsiveLayout: Layout {
+    var horizontalSpacing: CGFloat = 16
+    var verticalSpacing: CGFloat = 12
+    var minLeftWidth: CGFloat = 390
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else {
+            return subviews.first?.sizeThatFits(proposal) ?? .zero
+        }
+        let trailingSize = subviews[1].sizeThatFits(.unspecified)
+        guard let totalWidth = proposal.width, totalWidth.isFinite else {
+            let leftSize = subviews[0].sizeThatFits(.unspecified)
+            return CGSize(
+                width: leftSize.width + horizontalSpacing + trailingSize.width,
+                height: max(leftSize.height, trailingSize.height)
+            )
+        }
+
+        let leftAvailable = totalWidth - horizontalSpacing - trailingSize.width
+        if leftAvailable >= minLeftWidth {
+            let leftSize = subviews[0].sizeThatFits(ProposedViewSize(width: leftAvailable, height: nil))
+            return CGSize(width: totalWidth, height: max(leftSize.height, trailingSize.height))
+        } else {
+            let leftSize = subviews[0].sizeThatFits(ProposedViewSize(width: totalWidth, height: nil))
+            let fitTrailing = subviews[1].sizeThatFits(ProposedViewSize(width: totalWidth, height: nil))
+            return CGSize(width: totalWidth, height: leftSize.height + verticalSpacing + fitTrailing.height)
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else {
+            subviews.first?.place(at: bounds.origin, proposal: proposal)
+            return
+        }
+        let totalWidth = bounds.width
+        let trailingIdeal = subviews[1].sizeThatFits(.unspecified)
+        let leftAvailable = totalWidth - horizontalSpacing - trailingIdeal.width
+
+        if leftAvailable >= minLeftWidth {
+            let leftProposal = ProposedViewSize(width: leftAvailable, height: nil)
+            let leftSize = subviews[0].sizeThatFits(leftProposal)
+            let leftY = bounds.midY - leftSize.height / 2
+            subviews[0].place(
+                at: CGPoint(x: bounds.minX, y: leftY),
+                anchor: .topLeading,
+                proposal: leftProposal
+            )
+
+            let trailingY = bounds.midY - trailingIdeal.height / 2
+            subviews[1].place(
+                at: CGPoint(x: bounds.maxX - trailingIdeal.width, y: trailingY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(trailingIdeal)
+            )
+        } else {
+            let fullProposal = ProposedViewSize(width: totalWidth, height: nil)
+            let leftSize = subviews[0].sizeThatFits(fullProposal)
+            subviews[0].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: fullProposal
+            )
+
+            let trailingSize = subviews[1].sizeThatFits(fullProposal)
+            let trailingX = max(bounds.minX, bounds.maxX - trailingSize.width)
+            subviews[1].place(
+                at: CGPoint(x: trailingX, y: bounds.minY + leftSize.height + verticalSpacing),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: min(totalWidth, trailingSize.width), height: trailingSize.height)
+            )
+        }
+    }
+}
+
 // MARK: - Top Summary Hero Card (matches reference screenshot)
 
 struct HeroBannerCard<Trailing: View>: View {
@@ -28,29 +104,31 @@ struct HeroBannerCard<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(iconBg)
-                    .frame(width: 52, height: 52)
-                Image(systemName: icon)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(iconColor)
-            }
+        HeroResponsiveLayout(horizontalSpacing: 16, verticalSpacing: 12, minLeftWidth: 390) {
+            HStack(alignment: .center, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(iconBg)
+                        .frame(width: 48, height: 48)
+                    Image(systemName: icon)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundColor(iconColor)
+                }
 
-            VStack(alignment: .leading, spacing: 5) {
-                titleView
-                Text(subtitle)
-                    .font(.system(size: 12.5))
-                    .foregroundColor(PulseTheme.textSecondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    titleView
+                    Text(subtitle)
+                        .font(.system(size: 12.5))
+                        .foregroundColor(PulseTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Spacer(minLength: 12)
 
             trailing()
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 15)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(PulseTheme.heroGradient)

@@ -1,24 +1,34 @@
 import AppKit
+import Darwin
 import Foundation
 
 enum PermissionService {
-    /// Checks whether the process likely has Full Disk Access by probing TCC-protected directories.
+    /// Checks whether the process truly has Full Disk Access by directly probing
+    /// TCC-protected files/directories with POSIX open/opendir (never triggers a consent popup,
+    /// and avoids false negatives on Macs that never used Apple Mail or Safari).
     static func hasFullDiskAccess() -> Bool {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let probePaths = [
+        let fileProbes = [
             "/Library/Application Support/com.apple.TCC/TCC.db",
             "\(home)/Library/Safari/Bookmarks.plist",
-            "\(home)/Library/Mail"
+            "\(home)/Library/Safari/CloudTabs.db"
         ]
-        for path in probePaths {
-            if FileManager.default.isReadableFile(atPath: path) {
-                if let handle = FileHandle(forReadingAtPath: path) {
-                    try? handle.close()
-                    return true
-                }
-                if (try? FileManager.default.contentsOfDirectory(atPath: path)) != nil {
-                    return true
-                }
+        for path in fileProbes {
+            let fd = Darwin.open(path, O_RDONLY)
+            if fd >= 0 {
+                Darwin.close(fd)
+                return true
+            }
+        }
+        let dirProbes = [
+            "\(home)/Library/Mail",
+            "\(home)/Library/Messages",
+            "\(home)/Library/Application Support/com.apple.TCC"
+        ]
+        for path in dirProbes {
+            if let dir = Darwin.opendir(path) {
+                Darwin.closedir(dir)
+                return true
             }
         }
         return false

@@ -1,19 +1,23 @@
 import CryptoKit
+import Darwin
 import Foundation
 import IOKit
-import Security
 
 /// Generates a stable, privacy-preserving unique Mac device identifier using
-/// hardware IOPlatformUUID hashed with SHA-256 (with Keychain fallback for VMs).
+/// hardware IOPlatformUUID hashed with SHA-256 (with owner-only local file fallback for VMs — zero Keychain prompts).
 struct DeviceIdentity: Sendable {
     let deviceId: String
     let deviceName: String
     let deviceModel: String
     let osVersion: String
 
+    /// Hardware-bound seed (IOPlatformUUID or persistent local fallback UUID) used for device ID and local session encryption.
+    static let hardwareSeed: String = {
+        readIOPlatformUUID() ?? loadOrCreateFallbackUUID()
+    }()
+
     static let current: DeviceIdentity = {
-        let rawUUID = readIOPlatformUUID() ?? loadOrCreateFallbackUUID()
-        let digest = SHA256.hash(data: Data("popmac-device-v1:\(rawUUID)".utf8))
+        let digest = SHA256.hash(data: Data("popmac-device-v1:\(hardwareSeed)".utf8))
         let deviceId = digest.map { String(format: "%02x", $0) }.joined()
 
         let rawName = (Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
@@ -86,37 +90,32 @@ struct DeviceIdentity: Sendable {
     }
 
     private static func loadOrCreateFallbackUUID() -> String {
-        let service = "com.popmac.device.identity"
-        let account = "fallback_uuid"
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let dir = appSupport.appendingPathComponent("PopMac", isDirectory: true)
+        let fileURL = dir.appendingPathComponent(".device_id", isDirectory: false)
 
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: AnyObject?
-        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-           let data = result as? Data,
-           let existing = String(data: data, encoding: .utf8),
-           !existing.isEmpty {
+        if let raw = try? String(contentsOf: fileURL, encoding: .utf8) {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed
+            }
+        }
+
+        let defaultsKey = "com.popmac.device.fallback_uuid"
+        if let existing = UserDefaults.standard.string(forKey: defaultsKey), !existing.isEmpty {
             return existing
         }
 
         let created = UUID().uuidString
-        if let data = created.data(using: .utf8) {
-            let deleteQuery: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account
-            ]
-            SecItemDelete(deleteQuery as CFDictionary)
-
-            var attrs = deleteQuery
-            attrs[kSecValueData as String] = data
-            attrs[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            SecItemAdd(attrs as CFDictionary, nil)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            _ = chmod(dir.path, 0o700)
+            try Data(created.utf8).write(to: fileURL, options: .atomic)
+            _ = chmod(fileURL.path, 0o600)
+        } catch {
+            UserDefaults.standard.set(created, forKey: defaultsKey)
         }
         return created
     }

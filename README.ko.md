@@ -9,7 +9,7 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · **한국어** · [Français](README.fr.md)
 
 [![공식 웹사이트](https://img.shields.io/badge/%EA%B3%B5%EC%8B%9D%20%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-popmac.app-08b873?style=flat-square)](https://popmac.app/ko/)
-[![DMG 다운로드](https://img.shields.io/badge/%EB%AC%B4%EB%A3%8C%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-PopMac%20v1.0.3%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
+[![DMG 다운로드](https://img.shields.io/badge/%EB%AC%B4%EB%A3%8C%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-PopMac%20v1.0.4%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
 [![macOS](https://img.shields.io/badge/macOS-13%20Ventura%20%E2%80%93%2015%20Sequoia-1c242e?style=flat-square&logo=apple)](https://github.com/duzhenxun/PopMac/releases)
 
 </div>
@@ -19,7 +19,7 @@
 ## 다운로드 & 한 줄 실행
 
 1. **Universal DMG 다운로드** (Apple Silicon M1–M4 & Intel 지원, 약 7 MB):
-   👉 **[PopMac v1.0.3 무료 다운로드](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [한국어 공식 사이트](https://popmac.app/ko/)
+   👉 **[PopMac v1.0.4 무료 다운로드](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [한국어 공식 사이트](https://popmac.app/ko/)
 2. DMG를 열고 **PopMac.app**을 **응용 프로그램(Applications)** 폴더로 드래그하세요.
 3. **첫 실행 한 줄 명령** (macOS 확인 경고가 뜰 경우 터미널에서 실행):
 
