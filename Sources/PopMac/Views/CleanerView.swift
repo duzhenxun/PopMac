@@ -614,6 +614,7 @@ private struct JunkCategoryCard: View {
     @State private var selectedAICategory: AIItemCategory? = nil
     @State private var pendingDeleteItem: JunkItem? = nil
     @State private var showEmptyTrashConfirm: Bool = false
+    @State private var hoveredItemPath: String? = nil
 
     private let previewLimit = 8
 
@@ -806,9 +807,12 @@ private struct JunkCategoryCard: View {
                 }
             }
 
-            // Level 2: Visually distinct indented drawer with left tree-branch rail + crisp white sub-item cards
+            // Level 2: Seamless borderless macOS tree list (no nested rectangles)
             if category.fileCount > 0 && isExpanded {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Divider()
+                        .opacity(0.65)
+
                     if hasAnyAnnotation && category.items.count > 1 {
                         AICategoryFilterBar(
                             annotations: viewModel.junkItemAIAnnotations,
@@ -817,24 +821,41 @@ private struct JunkCategoryCard: View {
                             context: .junkFile,
                             selectedCategory: $selectedAICategory
                         )
+                        .padding(.leading, 44)
+                        .padding(.trailing, 14)
+                        .padding(.top, 10)
+                        .padding(.bottom, 4)
                     }
 
-                    // Level 2 Item Sub-Cards with left vertical tree guide bar
-                    HStack(alignment: .top, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                            .fill(PulseTheme.blue.opacity(0.32))
-                            .frame(width: 3)
-                            .padding(.vertical, 6)
+                    // Flat indented rows connected by a subtle vertical tree rail + hairlines
+                    HStack(alignment: .top, spacing: 0) {
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(category.isSelected ? PulseTheme.primary.opacity(0.32) : PulseTheme.blue.opacity(0.24))
+                            .frame(width: 1.5)
+                            .padding(.leading, 33)
+                            .padding(.vertical, 10)
 
-                        LazyVStack(spacing: 6) {
-                            ForEach(displayedItems) { item in
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(displayedItems.enumerated()), id: \.element.id) { index, item in
+                                if index > 0 {
+                                    Divider()
+                                        .opacity(0.45)
+                                        .padding(.leading, 20)
+                                        .padding(.trailing, 14)
+                                }
                                 inlineJunkItemRow(item)
                             }
                         }
                     }
+                    .padding(.vertical, 4)
 
-                    // Expand All / Collapse Footer when more than previewLimit items exist
+                    // Expand All / Collapse Footer (clean hairline link strip, no extra box)
                     if filteredItems.count > previewLimit && selectedAICategory == nil {
+                        Divider()
+                            .opacity(0.45)
+                            .padding(.leading, 54)
+                            .padding(.trailing, 14)
+
                         Button {
                             withAnimation(.easeInOut(duration: 0.16)) {
                                 showAllItems.toggle()
@@ -846,34 +867,19 @@ private struct JunkCategoryCard: View {
                                         ? L10n.t("cleaner.collapseList")
                                         : L10n.fmt("cleaner.showMoreItems", filteredItems.count - previewLimit, filteredItems.count)
                                 )
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 Image(systemName: showAllItems ? "chevron.up" : "chevron.down")
-                                    .font(.system(size: 10.5, weight: .bold))
+                                    .font(.system(size: 10, weight: .bold))
                             }
                             .foregroundColor(PulseTheme.blue)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.85)))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(PulseTheme.blue.opacity(0.22), lineWidth: 1))
+                            .padding(.vertical, 8)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.leading, 13)
                     }
                 }
-                .padding(.leading, 26)
-                .padding(.trailing, 12)
-                .padding(.vertical, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(red: 0.945, green: 0.962, blue: 0.976))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(PulseTheme.cardBorder.opacity(0.85), lineWidth: 1)
-                )
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+                .background(Color(red: 0.968, green: 0.978, blue: 0.985))
             }
         }
         .background(
@@ -930,15 +936,21 @@ private struct JunkCategoryCard: View {
     @ViewBuilder
     private func inlineJunkItemRow(_ item: JunkItem) -> some View {
         let appInfo = JunkAppResolver.resolve(name: item.name, path: item.path)
+        let isHovered = hoveredItemPath == item.path
         HStack(alignment: .center, spacing: 10) {
-            // Individual Level 2 Checkbox (syncs with parent category & total selected bytes)
+            // Subtle horizontal branch twig connecting from the left vertical rail
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(item.isSelected ? PulseTheme.primary.opacity(0.32) : PulseTheme.blue.opacity(0.22))
+                .frame(width: 10, height: 1.5)
+
+            // Individual Level 2 Circular Checkbox (matches parent row, zero boxy corners)
             Button {
                 viewModel.toggleJunkItemSelection(categoryID: category.id, itemPath: item.path)
             } label: {
-                Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
+                Image(systemName: item.isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(item.isSelected ? PulseTheme.primary : PulseTheme.textMuted.opacity(0.75))
-                    .frame(width: 24, height: 24)
+                    .foregroundColor(item.isSelected ? PulseTheme.primary : PulseTheme.textMuted.opacity(0.65))
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -947,13 +959,13 @@ private struct JunkCategoryCard: View {
                 Image(nsImage: ProcessIconCache.icon(for: appInfo.appPath))
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 22, height: 22)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else {
                 Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundColor(item.isDirectory ? PulseTheme.blue : PulseTheme.textSecondary)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 22, height: 22)
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -967,16 +979,9 @@ private struct JunkCategoryCard: View {
                             Text(verbatim: item.name)
                                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                                 .foregroundColor(PulseTheme.textSecondary)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(Color.white)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .stroke(PulseTheme.cardBorder.opacity(0.7), lineWidth: 0.7)
-                                )
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(Capsule().fill(Color.white.opacity(0.85)))
                                 .lineLimit(1)
                         }
                     } else {
@@ -1037,16 +1042,13 @@ private struct JunkCategoryCard: View {
             .buttonStyle(.plain)
             .help(L10n.t("common.moveToTrash"))
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 0)
+        .padding(.trailing, 14)
         .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.white)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(item.isSelected ? PulseTheme.primaryBorder.opacity(0.75) : PulseTheme.cardBorder.opacity(0.75), lineWidth: 1)
-        )
+        .background(isHovered ? Color.white.opacity(0.82) : Color.clear)
+        .onHover { hovering in
+            hoveredItemPath = hovering ? item.path : (hoveredItemPath == item.path ? nil : hoveredItemPath)
+        }
     }
 }
 
