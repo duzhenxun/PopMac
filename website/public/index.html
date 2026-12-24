@@ -791,6 +791,50 @@
       display: none;
     }
 
+    .hero-cmd-wrap {
+      margin: 18px auto 0;
+      max-width: 680px;
+      text-align: left;
+    }
+
+    .hero-cmd-tip {
+      font-size: 12.5px;
+      color: var(--text-2);
+      margin-bottom: 7px;
+      text-align: center;
+    }
+
+    .hero-cmd-box {
+      background: #141c24;
+      color: #e6f4ee;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 26px rgba(10, 22, 18, 0.14);
+    }
+
+    .hero-cmd-box code {
+      overflow-x: auto;
+      white-space: nowrap;
+      min-width: 0;
+      scrollbar-width: none;
+    }
+
+    .hero-cmd-box code::-webkit-scrollbar { display: none; }
+
+    .hero-cmd-prompt {
+      color: #09c47b;
+      user-select: none;
+      margin-right: 6px;
+      font-weight: 700;
+    }
+
     .ai-hero-pills {
       display: flex;
       flex-wrap: wrap;
@@ -1063,6 +1107,7 @@
       .hero-sub { font-size: 15px; margin-bottom: 22px; }
       .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
       .hero-cta .btn { width: 100%; }
+      .hero-cmd-box { padding: 9px 11px; font-size: 11.5px; }
       .ai-hero-pills { gap: 7px; }
       .ai-hero-pill { font-size: 12px; padding: 5px 10px; }
       .showcase-tabs {
@@ -1159,6 +1204,13 @@
               <span>SHA-256:</span>
               <span id="shaShort"></span>
             </button>
+          </div>
+          <div class="hero-cmd-wrap">
+            <div class="hero-cmd-tip" data-i18n="hero.cmdTip">First launch blocked by macOS? Run in Terminal (or use Fix &amp; Open PopMac.command in DMG):</div>
+            <div class="hero-cmd-box">
+              <code><span class="hero-cmd-prompt">$</span>xattr -cr /Applications/PopMac.app &amp;&amp; open /Applications/PopMac.app</code>
+              <button class="copy-btn" type="button" onclick="copyLaunchCmd(this)" data-i18n="inst.copy">Copy</button>
+            </div>
           </div>
           <div class="ai-hero-pills">
             <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai1">✨ Ask “Safe? AI”</a>
@@ -1322,7 +1374,7 @@
         </div>
 
         <div class="install-card">
-          <div class="steps" style="margin-bottom:0;">
+          <div class="steps">
             <div class="step">
               <div class="step-num">1</div>
               <h4 data-i18n="inst.s1t">Download Universal DMG</h4>
@@ -1338,6 +1390,14 @@
               <h4 data-i18n="inst.s3t">Optional Full Disk Access</h4>
               <p data-i18n="inst.s3d">Follow the in-app guide to enable deep scans for Trash, IM containers, and TCC privacy audits.</p>
             </div>
+          </div>
+
+          <p style="font-size: 13px; color: var(--text-2); margin-bottom: 10px;" data-i18n="hero.cmdTip">
+            First launch blocked by macOS? Run in Terminal (or use Fix &amp; Open PopMac.command in DMG):
+          </p>
+          <div class="cmd-box">
+            <code id="xattrCmd">xattr -cr /Applications/PopMac.app &amp;&amp; open /Applications/PopMac.app</code>
+            <button class="copy-btn" id="copyCmdBtn" type="button" onclick="copyLaunchCmd(this)" data-i18n="inst.copy">Copy</button>
           </div>
         </div>
       </div>
@@ -1785,13 +1845,13 @@
       }
     }
 
-    document.getElementById("copyCmdBtn")?.addEventListener("click", () => {
-      const cmd = document.getElementById("xattrCmd")?.textContent || "";
-      const btn = document.getElementById("copyCmdBtn");
+    function copyLaunchCmd(btn) {
+      const cmd = "xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app";
       navigator.clipboard?.writeText(cmd);
+      if (!btn) return;
       btn.textContent = t("inst.copied");
       setTimeout(() => { btn.textContent = t("inst.copy"); }, 1500);
-    });
+    }
 
     document.getElementById("year").textContent = String(new Date().getFullYear());
     applyLang();

@@ -35,6 +35,45 @@ echo "==> Staging $DMG_NAME..."
 cp -R "$APP_BUNDLE" "$STAGING_DIR/$APP_NAME.app"
 ln -s /Applications "$STAGING_DIR/Applications"
 
+# Bundle a helper .command script so users can fix quarantine & launch in one step
+if [[ "${POPMAC_INCLUDE_FIX_SCRIPT:-1}" == "1" ]]; then
+  FIX_CMD="$STAGING_DIR/Fix & Open PopMac.command"
+  cat > "$FIX_CMD" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC_APP="$SCRIPT_DIR/PopMac.app"
+DEST_APP="/Applications/PopMac.app"
+
+echo "=========================================="
+echo "  PopMac Installer & Quarantine Fix"
+echo "  PopMac 安装与解除拦截助手"
+echo "=========================================="
+
+if [[ -d "$SRC_APP" ]]; then
+  echo "-> Installing PopMac.app to /Applications..."
+  pkill -x PopMac 2>/dev/null || true
+  rm -rf "$DEST_APP"
+  cp -R "$SRC_APP" "$DEST_APP"
+fi
+
+if [[ ! -d "$DEST_APP" ]]; then
+  echo "Error: /Applications/PopMac.app not found."
+  echo "Please drag PopMac.app into Applications first."
+  exit 1
+fi
+
+echo "-> Removing macOS quarantine attribute (xattr -cr)..."
+xattr -cr "$DEST_APP"
+
+echo "-> Launching PopMac..."
+open "$DEST_APP"
+echo "Done! You can now close this Terminal window."
+EOF
+  chmod +x "$FIX_CMD"
+fi
+
 rm -f "$DMG_PATH"
 echo "==> Creating compressed DMG at $DMG_PATH..."
 hdiutil create \
