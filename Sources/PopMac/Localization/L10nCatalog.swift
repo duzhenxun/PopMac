@@ -776,6 +776,12 @@ enum L10nCatalog {
             "risk.base.fwTitle": [.en: "Application Firewall", .zhHans: "macOS 应用防火墙", .zhHant: "macOS 應用防火牆", .ja: "macOS ファイアウォール", .de: "macOS Firewall", .ko: "macOS 방화벽", .fr: "Pare-feu macOS"],
             "risk.base.fwOn": [.en: "Blocking unauthorized incoming network connections.", .zhHans: "正在拦截未授权入站网络连接", .zhHant: "正在攔截未授權連入連線", .ja: "不正な着信ネットワーク接続をブロックしています", .de: "Blockiert unerwünschte eingehende Verbindungen", .ko: "승인되지 않은 인바운드 네트워크 연결을 차단 중입니다", .fr: "Bloque les connexions entrantes non autorisées"],
             "risk.base.fwOff": [.en: "Firewall is off; recommended when using public Wi-Fi.", .zhHans: "未拦截入站连接，建议在公共网络下开启", .zhHant: "未攔截連入連線，建議在公共網路下開啟", .ja: "公衆 Wi-Fi 利用時は有効化を推奨します", .de: "In öffentlichen WLANs wird die Aktivierung empfohlen", .ko: "공용 Wi-Fi 사용 시 방화벽 활성화를 권장합니다", .fr: "Recommandé sur les réseaux Wi-Fi publics"],
+            "risk.fw.enableNow": [.en: "Enable Now", .zhHans: "一键开启", .zhHant: "一鍵開啟", .ja: "今すぐオン", .de: "Aktivieren", .ko: "원클릭 켜기", .fr: "Activer"],
+            "risk.fw.enableFull": [.en: "Enable Firewall", .zhHans: "一键开启防火墙", .zhHant: "一鍵開啟防火牆", .ja: "ファイアウォールを有効化", .de: "Firewall aktivieren", .ko: "방화벽 원클릭 켜기", .fr: "Activer le pare-feu"],
+            "risk.fw.enabling": [.en: "Enabling...", .zhHans: "开启中...", .zhHant: "開啟中...", .ja: "有効化中...", .de: "Wird aktiviert...", .ko: "켜는 중...", .fr: "Activation..."],
+            "risk.fw.openSettings": [.en: "Open Settings", .zhHans: "去设置手动开", .zhHant: "前往設定開啟", .ja: "設定で手動オン", .de: "Systemeinstellungen", .ko: "설정에서 켜기", .fr: "Ouvrir Réglages"],
+            "risk.fw.enableSuccess": [.en: "macOS Firewall is now enabled.", .zhHans: "macOS 应用防火墙已成功开启。", .zhHant: "macOS 應用防火牆已成功開啟。", .ja: "macOS ファイアウォールを有効にしました。", .de: "macOS Firewall wurde aktiviert.", .ko: "macOS 방화벽이 활성화되었습니다.", .fr: "Le pare-feu macOS est maintenant activé."],
+            "risk.fw.enableFailed": [.en: "Could not enable automatically. Click \"Open Settings\" to turn it on manually.", .zhHans: "未能自动开启防火墙，可点击「去设置手动开」前往系统设置手动开启。", .zhHant: "未能自動開啟防火牆，可點擊「前往設定開啟」手動開啟。", .ja: "自動で有効化できませんでした。「設定で手動オン」から有効にしてください。", .de: "Konnte nicht automatisch aktiviert werden. Bitte in den Systemeinstellungen einschalten.", .ko: "자동으로 켤 수 없습니다. 「설정에서 켜기」로 수동 활성화하세요.", .fr: "Activation automatique impossible. Cliquez sur « Ouvrir Réglages »."],
             "risk.base.xpTitle": [.en: "XProtect Definitions", .zhHans: "XProtect 恶意软件库", .zhHant: "XProtect 惡意軟體庫", .ja: "XProtect マルウェア定義", .de: "XProtect Malware-Schutz", .ko: "XProtect 악성코드 엔진", .fr: "Définitions XProtect"],
             "risk.base.xpDetail": [.en: "Apple's built-in native malware detection engine.", .zhHans: "macOS 内置原生恶意软件特征检测引擎", .zhHant: "macOS 內建原生惡意軟體特徵檢測引擎", .ja: "macOS 標準内蔵のマルウェア検出エンジン", .de: "Apples integrierte Malware-Erkennung", .ko: "macOS 내장 기본 악성코드 탐지 엔진", .fr: "Moteur natif anti-malware d'Apple"],
 
@@ -1313,6 +1319,33 @@ enum L10nCatalog {
                 .de: "Aktualisieren",
                 .ko: "상태 새로고침",
                 .fr: "Actualiser"
+            ],
+            "cloud.autoSyncWatching": [
+                .en: "Auto-detecting payment...",
+                .zhHans: "自动感应付款状态中…",
+                .zhHant: "自動感應付款狀態中…",
+                .ja: "決済ステータスを自動検知中…",
+                .de: "Zahlungsstatus wird automatisch geprüft…",
+                .ko: "결제 상태 자동 감지 중…",
+                .fr: "Détection automatique du paiement…"
+            ],
+            "cloud.autoSynced": [
+                .en: "Membership synced automatically",
+                .zhHans: "会员状态已自动同步",
+                .zhHant: "會員狀態已自動同步",
+                .ja: "会員ステータス自動同期済み",
+                .de: "Mitgliedschaft automatisch synchronisiert",
+                .ko: "멤버십 자동 동기화됨",
+                .fr: "Abonnement synchronisé automatiquement"
+            ],
+            "cloud.memberActivatedToast": [
+                .en: "Lifetime Pro detected! All AI features are now unlocked.",
+                .zhHans: "检测到已升级终身会员！全部 AI 功能已自动解锁",
+                .zhHant: "偵測到已升級終身會員！全部 AI 功能已自動解鎖",
+                .ja: "買い切り会員へのアップグレードを検知しました！全 AI 機能が利用可能です",
+                .de: "Lifetime Pro erkannt! Alle KI-Funktionen sind freigeschaltet.",
+                .ko: "평생 회원 업그레이드가 감지되었습니다! 모든 AI 기능이 잠금 해제되었습니다.",
+                .fr: "Pro à vie détecté ! Toutes les fonctions IA sont débloquées."
             ],
             "cloud.signOut": [
                 .en: "Sign Out",

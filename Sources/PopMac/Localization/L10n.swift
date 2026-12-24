@@ -370,6 +370,9 @@ final class L10n: ObservableObject {
         "cleaner.itemsDetail": [
             .en: "%d items", .zhHans: "%d 项明细", .zhHant: "%d 項明細", .ja: "%d 件の詳細", .de: "%d Einträge", .ko: "%d개 항목", .fr: "%d éléments"
         ],
+        "cleaner.viewItemsDetail": [
+            .en: "View %d items", .zhHans: "查看 %d 项明细", .zhHant: "查看 %d 項明細", .ja: "%d 件の詳細を見る", .de: "%d Einträge ansehen", .ko: "%d개 상세 보기", .fr: "Voir %d éléments"
+        ],
         "cleaner.groupStat": [
             .en: "Total %@ · Selected %@", .zhHans: "共 %@，已选 %@", .zhHant: "共 %@，已選 %@", .ja: "合計 %@ · 選択 %@", .de: "Gesamt %@ · Gewählt %@", .ko: "전체 %@ · 선택 %@", .fr: "Total %@ · Sélection %@"
         ],

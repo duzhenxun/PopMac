@@ -691,6 +691,23 @@ actor RiskDetectorService {
         return await runCmdWithStatus("/usr/bin/osascript", ["-e", script])
     }
 
+    /// Attempts to turn on the built-in macOS Application Firewall via administrator authorization,
+    /// then re-verifies live state with `socketfilterfw --getglobalstate`.
+    func enableApplicationFirewall() async -> (succeeded: Bool, message: String) {
+        let res = await runElevatedShellScript("/usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on")
+        let verify = await runCmd("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])
+        let lower = verify.lowercased()
+        let isEnabled = lower.contains("enabled") || lower.contains("state = 1") || lower.contains("state = 2")
+        if isEnabled {
+            return (true, L10n.t("risk.fw.enableSuccess"))
+        }
+        let detail = res.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if detail.isEmpty {
+            return (false, L10n.t("risk.fw.enableFailed"))
+        }
+        return (false, "\(L10n.t("risk.fw.enableFailed")) (\(detail))")
+    }
+
     private func inspectTCCPrivacyPermissions() async -> [TCCPrivacyEntry] {
         let services: [(key: String, titleKey: String, icon: String)] = [
             ("kTCCServiceSystemPolicyAllFiles", "risk.tcc.fda", "externaldrive.badge.checkmark"),

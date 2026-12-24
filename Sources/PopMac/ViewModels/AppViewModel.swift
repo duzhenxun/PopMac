@@ -182,6 +182,9 @@ final class AppViewModel: ObservableObject {
     @Published var deepMalwareProgress: DeepMalwareScanProgress? = nil
     @Published var deepMalwareResult: DeepMalwareScanResult? = nil
     @Published var isModifyingTCC: Bool = false
+    @Published var isEnablingFirewall: Bool = false
+    @Published var firewallEnableFailed: Bool = false
+    @Published var isSyncingMembership: Bool = false
     @Published var riskWhitelist: [RiskWhitelistEntry] = RiskWhitelistEntry.load() {
         didSet { RiskWhitelistEntry.save(riskWhitelist) }
     }
@@ -215,6 +218,9 @@ final class AppViewModel: ObservableObject {
     private var duplicateScanTask: Task<Void, Never>?
     private var largeFileScanTask: Task<Void, Never>?
     private var deepMalwareScanTask: Task<Void, Never>?
+    private var appActiveObserver: NSObjectProtocol?
+    private var membershipWatchTask: Task<Void, Never>?
+    private var lastForegroundSyncAt: Date = .distantPast
 
     init() {
         if let rawList = UserDefaults.standard.stringArray(forKey: "popmac.menuBarMetrics.v1") {
@@ -251,6 +257,23 @@ final class AppViewModel: ObservableObject {
             if let url = note.object as? URL {
                 Task { @MainActor in
                     self?.handleIncomingURL(url)
+                }
+            }
+        }
+        appActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
+                guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
+                // Automatically sense membership upgrade right when user returns from checkout in browser
+                let now = Date()
+                if !self.isLifetimeMember && now.timeIntervalSince(self.lastForegroundSyncAt) >= 2.0 {
+                    self.lastForegroundSyncAt = now
+                    await self.refreshCloudAccount(notifyOnUpgrade: true)
                 }
             }
         }
@@ -667,7 +690,7 @@ final class AppViewModel: ObservableObject {
     // MARK: - Ports Actions
 
     func analyzeTopProcessesWithAI(visibleProcesses: [ProcessItem]) async {
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         guard !isAnalyzingProcessesAI else { return }
         if processes.isEmpty {
             await sampleTelemetryOnce(includeProcesses: true)
@@ -714,7 +737,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeAllPortsWithAI() async {
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         guard !isAnalyzingPortsAI else { return }
         if ports.isEmpty {
             await scanPorts()
@@ -734,7 +757,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeAllStartupItemsWithAI() async {
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         guard !isAnalyzingStartupAI else { return }
         if startupItems.isEmpty {
             await scanStartupItems()
@@ -754,7 +777,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func analyzeJunkCategoryWithAI(_ category: JunkCategory) async {
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         guard !isAnalyzingJunkDetailAI, !category.items.isEmpty else { return }
         isAnalyzingJunkDetailAI = true
         let outcome = await aiService.analyzeJunkItemsBatch(category: category, config: effectiveAIConfig)
@@ -844,7 +867,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func generateActivityLogAIReport() async {
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         guard !isGeneratingLogReport else { return }
         let entries = logStore.entries
         guard !entries.isEmpty else { return }
@@ -903,6 +926,34 @@ final class AppViewModel: ObservableObject {
             markSectionCompleted(.risk)
             showToast(L10n.fmt("risk.doneToast", report.score, report.findings.count))
         }
+    }
+
+    func enableFirewallOneClick() async {
+        guard !isEnablingFirewall else { return }
+        isEnablingFirewall = true
+        firewallEnableFailed = false
+        let res = await riskService.enableApplicationFirewall()
+        isEnablingFirewall = false
+
+        logStore.append(
+            module: "Security",
+            action: "Enable Firewall",
+            target: "macOS Application Firewall",
+            succeeded: res.succeeded,
+            note: res.message
+        )
+
+        if res.succeeded {
+            showToast(res.message)
+            await runRiskScan(forceRefresh: false, showFeedback: false)
+        } else {
+            firewallEnableFailed = true
+            showToast(res.message, isError: true)
+        }
+    }
+
+    func openFirewallSettings() {
+        PermissionService.openFirewallSettings()
     }
 
     func updateThreatDatabases() async {
@@ -1508,13 +1559,13 @@ final class AppViewModel: ObservableObject {
     // MARK: - AI Assistant & "能不能删" Actions
 
     func askAI(target: AIAskTarget) {
-        guard ensureAIAccessOrPrompt() else { return }
-        aiAskTarget = target
-        aiAskAnswer = nil
-        isAIAskLoading = true
-        let cfg = effectiveAIConfig
         Task {
-            let answer = await aiService.askAboutTarget(target, config: cfg)
+            guard await ensureAIAccessOrPromptAsync() else { return }
+            self.aiAskTarget = target
+            self.aiAskAnswer = nil
+            self.isAIAskLoading = true
+            let cfg = self.effectiveAIConfig
+            let answer = await self.aiService.askAboutTarget(target, config: cfg)
             self.aiAskAnswer = answer
             self.isAIAskLoading = false
         }
@@ -1532,7 +1583,7 @@ final class AppViewModel: ObservableObject {
     func sendAIChatMessage(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isAIChatLoading else { return }
-        guard ensureAIAccessOrPrompt() else { return }
+        guard await ensureAIAccessOrPromptAsync() else { return }
         let historySnapshot = aiMessages
         aiMessages.append(AIChatMessage(isUser: true, content: trimmed))
         isAIChatLoading = true
@@ -1578,8 +1629,31 @@ final class AppViewModel: ObservableObject {
         return acc.isLifetimeMember || acc.trialRemaining > 0
     }
 
-    /// Unified AI gate called before every AI action (single ask, batch analysis, log summary, chat).
-    /// Opens the unified AIConfigSheet directly when unauthenticated or out of free trials.
+    /// Unified async AI gate called before every AI action (single ask, batch analysis, log summary, chat).
+    /// Always checks live server membership state first when the user is signed in and not yet marked as Lifetime Member,
+    /// so upgrades completed in the browser take effect immediately without manual refresh.
+    @discardableResult
+    func ensureAIAccessOrPromptAsync() async -> Bool {
+        if cloudAccount == nil, let token = PopMacCloudKeychain.loadToken(), !token.isEmpty {
+            await refreshCloudAccount(notifyOnUpgrade: true)
+        } else if let acc = cloudAccount, !acc.isLifetimeMember {
+            await refreshCloudAccount(notifyOnUpgrade: true)
+        }
+
+        guard let acc = cloudAccount else {
+            inspectingJunkCategory = nil
+            showAIConfigSheet = true
+            return false
+        }
+        if acc.isLifetimeMember || acc.trialRemaining > 0 {
+            return true
+        }
+        inspectingJunkCategory = nil
+        showAIConfigSheet = true
+        return false
+    }
+
+    /// Synchronous fallback gate (prefers `ensureAIAccessOrPromptAsync()` for live membership sensing).
     @discardableResult
     func ensureAIAccessOrPrompt() -> Bool {
         guard let acc = cloudAccount else {
@@ -1789,7 +1863,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func refreshCloudAccount() async {
+    func refreshCloudAccount(notifyOnUpgrade: Bool = false) async {
         guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else {
             cloudAccount = nil
             return
@@ -1797,16 +1871,44 @@ final class AppViewModel: ObservableObject {
         if aiConfig.provider == .popmacCloud {
             aiConfig.apiKey = token
         }
+        let wasMember = cloudAccount?.isLifetimeMember == true
+        isSyncingMembership = true
+        defer { isSyncingMembership = false }
+
         let res = await cloudService.fetchAccount(token: token)
         switch res {
         case .success(let account):
             cloudAccount = account
             enforceMembershipProviderGuard()
+            if !wasMember && account.isLifetimeMember {
+                membershipWatchTask?.cancel()
+                membershipWatchTask = nil
+                if notifyOnUpgrade {
+                    showToast(L10n.t("cloud.memberActivatedToast"))
+                }
+            }
         case .failure(let err):
             if (err as NSError).code == 401 {
                 PopMacCloudKeychain.clearToken()
                 cloudAccount = nil
                 enforceMembershipProviderGuard()
+            }
+        }
+    }
+
+    /// Starts a lightweight background watcher (4s interval, up to 5 min) right after opening checkout
+    /// so PopMac automatically senses Lifetime Pro activation even if the user keeps working.
+    func startMembershipUpgradeWatcher() {
+        guard !isLifetimeMember, let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
+        membershipWatchTask?.cancel()
+        membershipWatchTask = Task { [weak self] in
+            for _ in 0..<75 {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { return }
+                guard let self else { return }
+                if self.isLifetimeMember || PopMacCloudKeychain.loadToken() == nil { return }
+                await self.refreshCloudAccount(notifyOnUpgrade: true)
+                if self.isLifetimeMember { return }
             }
         }
     }
@@ -1859,6 +1961,7 @@ final class AppViewModel: ObservableObject {
 
     func openCloudPricingPage() {
         _ = NSWorkspace.shared.open(PopMacCloudService.pricingURL)
+        startMembershipUpgradeWatcher()
     }
 
     func testAIConnection() async {

@@ -523,6 +523,7 @@ private struct JunkCategoryCard: View {
     let onToggle: () -> Void
     let onInspect: () -> Void
     let onAskAI: () -> Void
+    @State private var isHoveringDetail: Bool = false
 
     private var isClean: Bool { category.totalSize == 0 && !category.accessDenied }
 
@@ -540,39 +541,63 @@ private struct JunkCategoryCard: View {
                 .padding(.top, 8)
 
                 Text(category.localizedTitle)
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
                     .lineLimit(1)
 
-                if category.accessDenied {
-                    Text(L10n.t("cleaner.needsPerm"))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(PulseTheme.textMuted)
-                } else if isClean {
-                    Text(L10n.t("cleaner.clean"))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(PulseTheme.textMuted)
-                } else {
-                    Text(ByteFormatter.string(category.totalSize))
-                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                        .foregroundColor(PulseTheme.coral)
-                }
+                HStack(spacing: 6) {
+                    if category.accessDenied {
+                        Text(L10n.t("cleaner.needsPerm"))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(PulseTheme.textMuted)
+                    } else if isClean {
+                        Text(L10n.t("cleaner.clean"))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(PulseTheme.textMuted)
+                    } else {
+                        Text(ByteFormatter.string(category.totalSize))
+                            .font(.system(size: 15.5, weight: .heavy, design: .rounded))
+                            .foregroundColor(PulseTheme.coral)
+                    }
 
-                HStack(spacing: 5) {
                     BadgePill(
                         text: category.safety.localizedTitle,
                         fg: category.safety.color,
                         bg: category.safety.background
                     )
-                    if category.fileCount > 0 {
-                        Button(action: onInspect) {
-                            BadgePill(
-                                text: L10n.fmt("cleaner.itemsDetail", category.fileCount),
-                                fg: PulseTheme.textSecondary,
-                                bg: PulseTheme.canvasBg
-                            )
+                }
+
+                if category.fileCount > 0 {
+                    Button(action: onInspect) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "list.bullet.rectangle.portrait")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text(L10n.fmt("cleaner.viewItemsDetail", category.fileCount))
+                                .font(.system(size: 13, weight: .bold))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .bold))
                         }
-                        .buttonStyle(.plain)
+                        .foregroundColor(isHoveringDetail ? .white : PulseTheme.blue)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(isHoveringDetail ? PulseTheme.blue : PulseTheme.blueTint)
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(PulseTheme.blue.opacity(isHoveringDetail ? 0.9 : 0.36), lineWidth: 1.1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        isHoveringDetail = hovering
+                        if hovering {
+                            NSCursor.pointingHand.push()
+                        } else {
+                            NSCursor.pop()
+                        }
                     }
                 }
 
@@ -773,12 +798,12 @@ private struct JunkDetailSheet: View {
                         HStack(spacing: 6) {
                             if let appInfo {
                                 Text(verbatim: appInfo.displayName)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: 13.5, weight: .semibold))
                                     .foregroundColor(PulseTheme.textPrimary)
                                     .lineLimit(1)
                                 if appInfo.displayName.caseInsensitiveCompare(item.name) != .orderedSame {
                                     Text(verbatim: item.name)
-                                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                                         .foregroundColor(PulseTheme.textSecondary)
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 1)
@@ -790,13 +815,13 @@ private struct JunkDetailSheet: View {
                                 }
                             } else {
                                 Text(verbatim: item.name)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: 13.5, weight: .semibold))
                                     .foregroundColor(PulseTheme.textPrimary)
                                     .lineLimit(1)
                             }
                         }
                         Text(verbatim: item.path)
-                            .font(.system(size: 10.5, design: .monospaced))
+                            .font(.system(size: 11.5, design: .monospaced))
                             .foregroundColor(PulseTheme.textMuted)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -813,7 +838,7 @@ private struct JunkDetailSheet: View {
                     }
 
                     Text(ByteFormatter.string(item.size))
-                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 13, weight: .bold, design: .monospaced))
                         .foregroundColor(PulseTheme.coral)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)

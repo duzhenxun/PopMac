@@ -293,10 +293,61 @@ struct RiskDetectionView: View {
                                             .foregroundColor(PulseTheme.textSecondary)
                                             .lineLimit(2)
                                             .fixedSize(horizontal: false, vertical: true)
-                                        Spacer(minLength: 0)
+                                        Spacer(minLength: 4)
+                                        if item.id == "firewall" && !item.isProtected {
+                                            HStack(spacing: 6) {
+                                                Button {
+                                                    Task { await viewModel.enableFirewallOneClick() }
+                                                } label: {
+                                                    HStack(spacing: 4) {
+                                                        if viewModel.isEnablingFirewall {
+                                                            ProgressView()
+                                                                .controlSize(.mini)
+                                                                .tint(.white)
+                                                        } else {
+                                                            Image(systemName: "bolt.shield.fill")
+                                                                .font(.system(size: 10.5, weight: .bold))
+                                                        }
+                                                        Text(viewModel.isEnablingFirewall ? L10n.t("risk.fw.enabling") : L10n.t("risk.fw.enableNow"))
+                                                            .font(.system(size: 11, weight: .bold))
+                                                            .lineLimit(1)
+                                                    }
+                                                    .foregroundColor(.white)
+                                                    .padding(.horizontal, 9)
+                                                    .padding(.vertical, 5)
+                                                    .background(Capsule().fill(PulseTheme.primary))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .disabled(viewModel.isEnablingFirewall)
+
+                                                Button {
+                                                    viewModel.openFirewallSettings()
+                                                } label: {
+                                                    HStack(spacing: 3) {
+                                                        Text(L10n.t("risk.fw.openSettings"))
+                                                            .font(.system(size: 10.5, weight: .semibold))
+                                                            .lineLimit(1)
+                                                        Image(systemName: "arrow.up.right")
+                                                            .font(.system(size: 9, weight: .bold))
+                                                    }
+                                                    .foregroundColor(viewModel.firewallEnableFailed ? PulseTheme.coral : PulseTheme.textPrimary)
+                                                    .padding(.horizontal, 8)
+                                                    .padding(.vertical, 5)
+                                                    .background(Capsule().fill(Color.white.opacity(0.92)))
+                                                    .overlay(
+                                                        Capsule().stroke(
+                                                            viewModel.firewallEnableFailed ? PulseTheme.coral.opacity(0.65) : PulseTheme.cardBorder,
+                                                            lineWidth: 1
+                                                        )
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                            .padding(.top, 2)
+                                        }
                                     }
                                     .padding(14)
-                                    .frame(maxWidth: .infinity, minHeight: 112, maxHeight: 112, alignment: .topLeading)
+                                    .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                                             .fill(item.isProtected ? PulseTheme.primaryTint.opacity(0.35) : PulseTheme.coralTint.opacity(0.4))
@@ -1395,7 +1446,18 @@ struct RiskDetectionView: View {
                     }
                     .buttonStyle(.plain)
 
-                    if let path = finding.targetPath, !path.isEmpty {
+                    if finding.id == "baseline:firewall" {
+                        PrimaryGreenButton(
+                            title: viewModel.isEnablingFirewall ? L10n.t("risk.fw.enabling") : L10n.t("risk.fw.enableFull"),
+                            icon: "bolt.shield.fill",
+                            disabled: viewModel.isEnablingFirewall
+                        ) {
+                            Task { await viewModel.enableFirewallOneClick() }
+                        }
+                        SecondaryOutlineButton(title: L10n.t("risk.fw.openSettings"), icon: "gearshape") {
+                            viewModel.openFirewallSettings()
+                        }
+                    } else if let path = finding.targetPath, !path.isEmpty {
                         SecondaryOutlineButton(title: L10n.t("common.reveal"), icon: "folder") {
                             PermissionService.revealInFinder(path)
                         }

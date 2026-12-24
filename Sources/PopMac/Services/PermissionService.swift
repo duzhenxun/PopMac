@@ -42,6 +42,19 @@ enum PermissionService {
         }
     }
 
+    static func openFirewallSettings() {
+        let urls = [
+            "x-apple.systempreferences:com.apple.preference.security?Firewall",
+            "x-apple.systempreferences:com.apple.Network-Settings.extension",
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+        ]
+        for raw in urls {
+            if let url = URL(string: raw), NSWorkspace.shared.open(url) {
+                return
+            }
+        }
+    }
+
     static func currentAppBundlePath() -> String {
         let bundlePath = Bundle.main.bundlePath
         if bundlePath.hasSuffix(".app") {

@@ -804,6 +804,19 @@ struct AIConfigFormView: View {
                 .font(.system(size: 11.5))
                 .foregroundColor(PulseTheme.textMuted)
         }
+        .onAppear {
+            if viewModel.cloudAccount != nil {
+                Task { await viewModel.refreshCloudAccount(notifyOnUpgrade: true) }
+            }
+        }
+        .task(id: "\(viewModel.cloudAccount?.email ?? "none")-\(viewModel.isLifetimeMember)") {
+            guard viewModel.cloudAccount != nil, !viewModel.isLifetimeMember else { return }
+            while !Task.isCancelled && !viewModel.isLifetimeMember && viewModel.cloudAccount != nil {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled || viewModel.isLifetimeMember || viewModel.cloudAccount == nil { break }
+                await viewModel.refreshCloudAccount(notifyOnUpgrade: true)
+            }
+        }
         .onChange(of: viewModel.isLifetimeMember) { unlocked in
             if unlocked {
                 lockedPreviewPreset = nil
@@ -916,9 +929,27 @@ struct AIConfigFormView: View {
                         PrimaryGreenButton(title: L10n.t("cloud.upgradeBtn"), icon: "crown.fill") {
                             viewModel.openCloudPricingPage()
                         }
-                    }
-                    SecondaryOutlineButton(title: L10n.t("cloud.refreshStatus"), icon: "arrow.clockwise") {
-                        Task { await viewModel.refreshCloudAccount() }
+                        HStack(spacing: 5) {
+                            if viewModel.isSyncingMembership {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                Circle()
+                                    .fill(PulseTheme.primary)
+                                    .frame(width: 6, height: 6)
+                            }
+                            Text(L10n.t("cloud.autoSyncWatching"))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(PulseTheme.textSecondary)
+                        }
+                    } else {
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 11.5))
+                                .foregroundColor(PulseTheme.primary)
+                            Text(L10n.t("cloud.autoSynced"))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(PulseTheme.textSecondary)
+                        }
                     }
                     Spacer()
                     Button(L10n.t("cloud.signOut")) {
