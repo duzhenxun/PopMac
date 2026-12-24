@@ -239,7 +239,7 @@ struct MemberShareCenterView: View {
                     Text(L10n.t("share.centerTitle"))
                         .font(.system(size: 16.5, weight: .bold))
                         .foregroundColor(PulseTheme.textPrimary)
-                    Text(L10n.fmt("share.centerSub", commissionPercent))
+                    Text(highlightedCommissionSubtitle)
                         .font(.system(size: 12))
                         .foregroundColor(PulseTheme.textSecondary)
                 }
@@ -350,11 +350,35 @@ struct MemberShareCenterView: View {
         }
     }
 
+    private var highlightedCommissionSubtitle: AttributedString {
+        let full = L10n.fmt("share.centerSub", commissionPercent)
+        var attributed = AttributedString(full)
+        let pct = "\(commissionPercent)%"
+        let candidatePhrases = [
+            "升级返佣 \(pct)",
+            "升級返佣 \(pct)",
+            "earn \(pct) commission",
+            "紹介報酬 \(pct)",
+            "\(pct) Provision",
+            "업그레이드 \(pct) 수익",
+            "\(pct) de commission",
+            pct
+        ]
+        for phrase in candidatePhrases {
+            if let range = attributed.range(of: phrase) {
+                attributed[range].foregroundColor = Color(red: 0.88, green: 0.14, blue: 0.18)
+                attributed[range].font = .system(size: 13, weight: .heavy)
+                break
+            }
+        }
+        return attributed
+    }
+
     // MARK: - Left Column Cards
 
     private var accountAndCommissionBanner: some View {
         HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     if let acc = viewModel.cloudAccount {
                         Image(systemName: acc.isLifetimeMember ? "crown.fill" : "person.crop.circle.fill")
@@ -374,9 +398,31 @@ struct MemberShareCenterView: View {
                             .foregroundColor(.white)
                     }
                 }
-                Text(L10n.fmt("share.heroDesc", commissionPercent, formatUSD(minPayoutCents)))
+
+                // High-contrast red highlight badge on crisp white pill for the 50% commission offer
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(L10n.fmt("share.heroPromoPill", commissionPercent))
+                            .font(.system(size: 12.5, weight: .heavy))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(Color(red: 0.88, green: 0.12, blue: 0.16))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.white))
+                    .shadow(color: Color.black.opacity(0.10), radius: 3, y: 1)
+
+                    Text(L10n.fmt("share.heroMinWithdrawNote", formatUSD(minPayoutCents)))
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.94))
+                        .lineLimit(1)
+                }
+
+                Text(L10n.t("share.heroFreeLinkNote"))
                     .font(.system(size: 11.5))
-                    .foregroundColor(.white.opacity(0.92))
+                    .foregroundColor(.white.opacity(0.88))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
