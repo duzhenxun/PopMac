@@ -459,6 +459,7 @@
     }
 
     .feature-card {
+      display: block;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -794,23 +795,30 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 9px;
+      gap: 8px;
       margin: 22px auto 0;
-      max-width: 820px;
+      max-width: 1060px;
     }
 
     .ai-hero-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 13px;
+      gap: 5px;
+      padding: 5.5px 12px;
       border-radius: 999px;
       background: #ffffff;
       border: 1px solid var(--primary-border);
       color: var(--primary-deep);
       font-size: 12.5px;
       font-weight: 600;
+      white-space: nowrap;
       box-shadow: 0 3px 10px rgba(8, 184, 115, 0.08);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .ai-hero-pill:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
     }
 
     .guides-grid {
@@ -1089,11 +1097,11 @@
         <span>PopMac</span>
       </a>
       <nav class="nav-links">
-        <a href="#features" data-i18n="nav.features">Features</a>
-        <a href="#ai" data-i18n="nav.ai">AI Advisor</a>
+        <a href="/clean-mac-storage/" data-topic-slug="clean-mac-storage" data-i18n="nav.features">Features</a>
+        <a href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="nav.ai">AI Advisor</a>
+        <a href="/mac-monitor/" data-topic-slug="mac-monitor" data-i18n="shot.tab.resources">Live Monitor</a>
         <a href="#pricing" data-i18n="nav.pricing">Pricing & Redeem</a>
-        <a href="#guides" data-i18n="nav.guides">Guides</a>
-        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <a href="/faq/" data-topic-slug="faq" data-i18n="nav.faq">FAQ</a>
         <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="nav-actions">
@@ -1153,10 +1161,10 @@
             </button>
           </div>
           <div class="ai-hero-pills">
-            <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai1">✨ Ask “Safe? AI” on Any Item</a>
-            <a class="ai-hero-pill" href="#ai" data-i18n="hero.ai2">⚡ 1-Click Batch AI Classification</a>
-            <a class="ai-hero-pill" href="#ai" data-i18n="hero.ai3">🧠 Live-Context AI Chat & Reports</a>
-            <a class="ai-hero-pill" href="#ai" data-i18n="hero.ai4">🔌 Cloud AI + DeepSeek / OpenAI / Local Ollama</a>
+            <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai1">✨ Ask “Safe? AI”</a>
+            <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai2">⚡ 1-Click Batch AI</a>
+            <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai3">🧠 Live-Context AI Chat</a>
+            <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai4">🔌 Cloud AI + DeepSeek / Ollama</a>
           </div>
         </div>
 
@@ -1184,51 +1192,51 @@
         </div>
 
         <div class="grid-3">
-          <div class="feature-card">
+          <a class="feature-card" href="/clean-mac-storage/" data-topic-slug="clean-mac-storage">
             <div class="icon-box">🧹</div>
             <h3 data-i18n="f1.title">Deep System & Developer Cache Cleaner</h3>
             <p data-i18n="f1.desc">Clean system logs, browser caches, IM containers, plus Xcode DerivedData, Homebrew, npm/pnpm, Go, Cargo, Python, and Playwright build caches.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/clean-mac-storage/" data-topic-slug="clean-mac-storage">
             <div class="icon-box">🗂</div>
             <h3 data-i18n="f2.title">Large Files & 3-Stage Hash Deduplication</h3>
             <p data-i18n="f2.desc">Surface hidden gigabyte-sized files and detect exact duplicate copies via Size → Partial Hash → Full SHA-256 verification.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/mac-monitor/" data-topic-slug="mac-monitor">
             <div class="icon-box">📊</div>
             <h3 data-i18n="f3.title">Real-Time Telemetry & Menu Bar</h3>
             <p data-i18n="f3.desc">Monitor E/P-core CPU, Apple Silicon temperature, GPU render load, memory pressure & Swap, SSD I/O, network speed, and live processes.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/mac-app-uninstaller/" data-topic-slug="mac-app-uninstaller">
             <div class="icon-box">📦</div>
             <h3 data-i18n="f4.title">Complete App Uninstaller</h3>
             <p data-i18n="f4.desc">Automatically match app bundles with Containers, Preferences, Caches, Application Support, and LaunchAgents for spotless removal.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
             <div class="icon-box">🔌</div>
             <h3 data-i18n="f5.title">Port Inspector & Process Lineage</h3>
             <p data-i18n="f5.desc">Trace listening TCP/UDP ports to their real app, Node/Python script target, and working directory—flag exposed ports and release in one click.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
             <div class="icon-box">🚀</div>
             <h3 data-i18n="f6.title">Startup Manager & Signature Check</h3>
             <p data-i18n="f6.desc">Audit user and system LaunchAgents/LaunchDaemons using native Security.framework code signature verification and safe orphan cleanup.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
             <div class="icon-box">🛡</div>
             <h3 data-i18n="f7.title">Security Audit & YARA Malware Scanner</h3>
             <p data-i18n="f7.desc">Check SIP, Gatekeeper, Firewall, XProtect, TCC privacy grants, /etc/hosts, proxies, SSH & Crontab persistence, plus 600+ Elastic YARA rules.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/cleanmymac-alternative/" data-topic-slug="cleanmymac-alternative">
             <div class="icon-box">📋</div>
             <h3 data-i18n="f8.title">Activity Audit Log & AI Summary Report</h3>
             <p data-i18n="f8.desc">Every cleanup, uninstall, and port kill is logged with timestamps and bytes freed—exportable and summarized by AI in one click.</p>
-          </div>
-          <div class="feature-card">
+          </a>
+          <a class="feature-card" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner">
             <div class="icon-box">✨</div>
             <h3 data-i18n="f9.title">Built-in AI Advisor & Custom Models</h3>
             <p data-i18n="f9.desc">Ask 'Can I delete this?' or batch-classify items in one click. Start with 2 free trials, or unlock Lifetime Pro ($1.99) for built-in AI plus DeepSeek, OpenAI & local Ollama.</p>
-          </div>
+          </a>
         </div>
       </div>
     </section>
@@ -1421,6 +1429,7 @@
         <div class="footer-links">
           <a href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="guides.g1.badge">AI Mac Cleaner</a>
           <a href="/clean-mac-storage/" data-topic-slug="clean-mac-storage" data-i18n="guides.g2.badge">Storage Cleanup</a>
+          <a href="/mac-monitor/" data-topic-slug="mac-monitor" data-i18n="shot.tab.resources">Live Monitor</a>
           <a href="/mac-app-uninstaller/" data-topic-slug="mac-app-uninstaller" data-i18n="guides.g3.badge">App Uninstaller</a>
           <a href="/cleanmymac-alternative/" data-topic-slug="cleanmymac-alternative" data-i18n="guides.g4.badge">CleanMyMac Alternative</a>
           <a href="/mac-security-audit/" data-topic-slug="mac-security-audit" data-i18n="guides.g5.badge">Security & Ports</a>

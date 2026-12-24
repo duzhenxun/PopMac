@@ -296,6 +296,104 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/clean-mac-storage/" />
   </url>
   <url>
+    <loc>https://popmac.app/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/zh/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/zh-hant/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/ja/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/de/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/ko/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
+    <loc>https://popmac.app/fr/mac-monitor/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://popmac.app/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://popmac.app/zh/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://popmac.app/zh-hant/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://popmac.app/ja/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://popmac.app/de/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://popmac.app/ko/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://popmac.app/fr/mac-monitor/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://popmac.app/mac-monitor/" />
+  </url>
+  <url>
     <loc>https://popmac.app/mac-app-uninstaller/</loc>
     <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
