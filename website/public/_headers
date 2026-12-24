@@ -5,4 +5,7 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
 
 /index.html
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=0, must-revalidate
+
+/i18n.js
+  Cache-Control: public, max-age=0, must-revalidate
