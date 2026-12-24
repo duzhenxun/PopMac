@@ -875,6 +875,75 @@
       font-weight: 700;
     }
 
+    .trust-strip-wrap {
+      max-width: 980px;
+      margin: 26px auto 0;
+      text-align: center;
+    }
+
+    .trust-strip-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-2);
+      margin-bottom: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .trust-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      text-align: left;
+    }
+
+    .trust-card {
+      display: block;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 13px 15px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15, 33, 25, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .trust-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(15, 33, 25, 0.08);
+    }
+
+    .trust-card.green { background: #f3fdf8; border-color: #c2f0dc; }
+    .trust-card.blue { background: #f3f8ff; border-color: #cde0ff; }
+    .trust-card.purple { background: #f7f4ff; border-color: #dfd4ff; }
+    .trust-card.slate { background: #f8fafc; border-color: #dce4ee; }
+
+    .trust-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-2);
+      margin-bottom: 3px;
+    }
+
+    .trust-val {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+
+    .trust-card.green .trust-val { color: #00945c; }
+    .trust-card.blue .trust-val { color: #1d72e8; }
+    .trust-card.purple .trust-val { color: #7c4dff; }
+    .trust-card.slate .trust-val { color: #1c242e; }
+
+    .trust-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      font-weight: 500;
+    }
+
     .ai-hero-pills {
       display: flex;
       flex-wrap: wrap;
@@ -1128,6 +1197,7 @@
       .traffic-lights { display: none; }
       .mock-stats { grid-template-columns: repeat(2, 1fr); }
       .grid-3, .guides-grid, .steps, .ai-box, .pricing-grid { grid-template-columns: 1fr; }
+      .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .ai-box { padding: 28px 22px; }
     }
 
@@ -1148,6 +1218,9 @@
       .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
       .hero-cta .btn { width: 100%; }
       .hero-cmd-box { padding: 9px 11px; font-size: 11.5px; }
+      .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .trust-card { padding: 11px 12px; }
+      .trust-val { font-size: 15.5px; }
       .ai-hero-pills { gap: 7px; }
       .ai-hero-pill { font-size: 12px; padding: 5px 10px; }
       .showcase-tabs {
@@ -1257,6 +1330,35 @@
             <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai2">⚡ 1-Click Batch AI</a>
             <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai3">🧠 Live-Context AI Chat</a>
             <a class="ai-hero-pill" href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="hero.ai4">🔌 Cloud AI + DeepSeek / Ollama</a>
+          </div>
+        </div>
+
+        <div class="trust-strip-wrap">
+          <div class="trust-strip-title">
+            <span>🛡</span>
+            <span data-i18n="trust.title">100% Local Security Engines · Zero File Uploads · Open Source on GitHub</span>
+          </div>
+          <div class="trust-grid">
+            <a class="trust-card green" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
+              <div class="trust-label" data-i18n="trust.c1.label">Apple XProtect</div>
+              <div class="trust-val" data-i18n="trust.c1.val">600+ YARA</div>
+              <div class="trust-sub" data-i18n="trust.c1.sub">Local Apple Engine</div>
+            </a>
+            <a class="trust-card blue" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
+              <div class="trust-label" data-i18n="trust.c2.label">Elastic macOS YARA</div>
+              <div class="trust-val" data-i18n="trust.c2.val">93+ Rules</div>
+              <div class="trust-sub" data-i18n="trust.c2.sub">Open Threat Signatures</div>
+            </a>
+            <a class="trust-card purple" href="/mac-security-audit/" data-topic-slug="mac-security-audit">
+              <div class="trust-label" data-i18n="trust.c3.label">MalwareBazaar &amp; VT</div>
+              <div class="trust-val" data-i18n="trust.c3.val">584+ SHA-256</div>
+              <div class="trust-sub" data-i18n="trust.c3.sub">Local Hash Intel</div>
+            </a>
+            <a class="trust-card slate" href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">
+              <div class="trust-label" data-i18n="trust.c4.label">Privacy Guarantee</div>
+              <div class="trust-val" data-i18n="trust.c4.val">100% Local</div>
+              <div class="trust-sub" data-i18n="trust.c4.sub">Zero Uploads · Safe Trash</div>
+            </a>
           </div>
         </div>
 
@@ -1482,6 +1584,24 @@
             <p data-i18n="guides.g5.desc">Trace listening TCP/UDP ports to real script paths, verify LaunchAgent signatures, and run 600+ YARA rules.</p>
             <span class="guide-more" data-i18n="guides.more">Read full guide →</span>
           </a>
+          <a class="guide-link-card" href="/clear-system-data-mac/" data-topic-slug="clear-system-data-mac">
+            <span class="guide-badge" data-i18n="guides.g6.badge">System Data</span>
+            <h3 data-i18n="guides.g6.title">How to Clear Huge macOS System Data (Sequoia & Sonoma)</h3>
+            <p data-i18n="guides.g6.desc">Step-by-step manual ~/Library/Caches checklist plus 1-click safe cleanup to fix Mac Storage Full.</p>
+            <span class="guide-more" data-i18n="guides.more">Read full guide →</span>
+          </a>
+          <a class="guide-link-card" href="/clear-mac-cache/" data-topic-slug="clear-mac-cache">
+            <span class="guide-badge" data-i18n="guides.g7.badge">Clear Cache</span>
+            <h3 data-i18n="guides.g7.title">Clear Mac Cache Safely & Speed Up a Slow MacBook</h3>
+            <p data-i18n="guides.g7.desc">Purge app, browser, messaging & Xcode/Homebrew/npm caches without touching login sessions.</p>
+            <span class="guide-more" data-i18n="guides.more">Read full guide →</span>
+          </a>
+          <a class="guide-link-card" href="/mac-duplicate-finder/" data-topic-slug="mac-duplicate-finder">
+            <span class="guide-badge" data-i18n="guides.g8.badge">Duplicates</span>
+            <h3 data-i18n="guides.g8.title">Free Mac Duplicate File Finder (3-Stage SHA-256)</h3>
+            <p data-i18n="guides.g8.desc">Verify exact byte-for-byte duplicates and surface hidden GB-sized files safely to Trash.</p>
+            <span class="guide-more" data-i18n="guides.more">Read full guide →</span>
+          </a>
           <a class="guide-link-card" href="/faq/" data-topic-slug="faq">
             <span class="guide-badge" data-i18n="nav.faq">FAQ</span>
             <h3 data-i18n="faq.title">Frequently Asked Questions</h3>
@@ -1529,6 +1649,9 @@
         <div>© <span id="year"></span> PopMac · popmac.app</div>
         <div class="footer-links">
           <a href="/ai-mac-cleaner/" data-topic-slug="ai-mac-cleaner" data-i18n="guides.g1.badge">AI Mac Cleaner</a>
+          <a href="/clear-system-data-mac/" data-topic-slug="clear-system-data-mac" data-i18n="guides.g6.badge">System Data</a>
+          <a href="/clear-mac-cache/" data-topic-slug="clear-mac-cache" data-i18n="guides.g7.badge">Clear Cache</a>
+          <a href="/mac-duplicate-finder/" data-topic-slug="mac-duplicate-finder" data-i18n="guides.g8.badge">Duplicates</a>
           <a href="/clean-mac-storage/" data-topic-slug="clean-mac-storage" data-i18n="guides.g2.badge">Storage Cleanup</a>
           <a href="/mac-monitor/" data-topic-slug="mac-monitor" data-i18n="nav.monitor">Live Monitor</a>
           <a href="/mac-app-uninstaller/" data-topic-slug="mac-app-uninstaller" data-i18n="guides.g3.badge">App Uninstaller</a>
@@ -1612,7 +1735,7 @@
 
   <div class="web-toast" id="webToast"></div>
 
-  <script src="/i18n.js?v=20261224-3"></script>
+  <script src="/i18n.js?v=20261224-4"></script>
   <script>
     const LANGS = window.POPMAC_LANGS || [{ code: "en", htmlLang: "en", badge: "EN", label: "English" }];
     const I18N = window.POPMAC_I18N || { en: {} };

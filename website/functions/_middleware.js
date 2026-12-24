@@ -1,4 +1,5 @@
 import {
+  COMPARISON_MATRIX,
   FAQ_ITEMS,
   GATEKEEPER_UI,
   HOME_SEO,
@@ -12,6 +13,7 @@ import {
   buildBreadcrumbJsonLd,
   buildCanonicalUrl,
   buildFaqJsonLd,
+  buildHowToJsonLd,
   buildHreflangLinksHtml,
   buildPagePath,
   buildSoftwareJsonLd,
@@ -115,10 +117,12 @@ function renderTopicPageHtml(langCode, topicSlug) {
   const faqPath = buildPagePath(langCode, "faq");
   const ogImage = pageConfig.screenshot || "/screenshots/resources.jpg";
 
+  const howToJsonLd = buildHowToJsonLd(langCode, topicSlug);
   const jsonLdBlocks = [
     buildSoftwareJsonLd(langCode),
     buildBreadcrumbJsonLd(langCode, topicSlug, content.h1),
     buildFaqJsonLd(langCode),
+    ...(howToJsonLd ? [howToJsonLd] : []),
   ];
   const headSeo = buildHeadSeoBlock({
     langCode,
@@ -209,6 +213,35 @@ function renderTopicPageHtml(langCode, topicSlug) {
         .join("")}
     </div>
   </section>`;
+
+  const comparisonHtml =
+    topicSlug === "cleanmymac-alternative"
+      ? (() => {
+          const cmp = langCode === "zh" || langCode === "zh-Hant" ? COMPARISON_MATRIX.zh : COMPARISON_MATRIX.en;
+          return `<section class="cmp-section">
+            <div class="section-head">
+              <h2>${escapeHtml(cmp.title)}</h2>
+            </div>
+            <div class="cmp-table-wrap">
+              <table class="cmp-table">
+                <thead>
+                  <tr>${cmp.headers.map((h, i) => `<th class="${i === 1 ? "cmp-hl" : ""}">${escapeHtml(h)}</th>`).join("")}</tr>
+                </thead>
+                <tbody>
+                  ${cmp.rows
+                    .map(
+                      (row) =>
+                        `<tr>${row
+                          .map((cell, i) => `<td class="${i === 0 ? "cmp-feat" : i === 1 ? "cmp-hl" : ""}">${escapeHtml(cell)}</td>`)
+                          .join("")}</tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>`;
+        })()
+      : "";
 
   const relatedHtml = `<section class="related-section">
     <div class="section-head">
@@ -391,6 +424,15 @@ ${headSeo}
     .related-card h3 { font-size: 15.5px; line-height: 1.35; }
     .related-card p { font-size: 13px; color: var(--text-2); flex: 1; }
     .related-more { font-size: 13px; font-weight: 700; color: var(--primary-dark); }
+    .cmp-section { margin-bottom: 52px; }
+    .cmp-table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-sm); }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+    .cmp-table th, .cmp-table td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    .cmp-table thead th { font-size: 13px; font-weight: 800; color: var(--text); background: #f8fafc; }
+    .cmp-table tbody tr:last-child td { border-bottom: none; }
+    .cmp-table .cmp-feat { font-weight: 700; color: var(--text); }
+    .cmp-table .cmp-hl { background: #ebfcf5; color: #007a4b; font-weight: 700; }
+    .cmp-table thead th.cmp-hl { background: #08b873; color: #fff; }
     footer { border-top: 1px solid var(--border); padding: 30px 0 42px; font-size: 13px; color: var(--text-2); }
     .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -477,6 +519,7 @@ ${headSeo}
     </div>
 
     ${bulletsHtml}
+    ${comparisonHtml}
     ${faqHtml}
     ${relatedHtml}
   </main>

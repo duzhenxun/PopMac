@@ -21,10 +21,13 @@ export const LANG_BY_SLUG = Object.fromEntries(SEO_LANGS.filter((l) => l.slug).m
 
 export const TOPIC_SLUGS = [
   "ai-mac-cleaner",
+  "clear-system-data-mac",
+  "clear-mac-cache",
   "clean-mac-storage",
-  "mac-monitor",
+  "mac-duplicate-finder",
   "mac-app-uninstaller",
   "cleanmymac-alternative",
+  "mac-monitor",
   "mac-security-audit",
   "faq",
 ];
@@ -53,28 +56,28 @@ export function buildHreflangLinksHtml(topicSlug = "") {
  */
 export const HOME_SEO = {
   en: {
-    title: "PopMac — AI-Powered Native Mac Cleaner, System Monitor, App Uninstaller & Security Audit",
+    title: "PopMac — Free AI-Powered Mac Cleaner for macOS Sequoia & Apple Silicon (M1–M4)",
     description:
-      "AI-powered native SwiftUI Mac cleaner for Apple Silicon & Intel. Ask built-in AI before deleting any cache, port, or startup item—plus free disk cleanup, app uninstaller, CPU temp monitor & YARA audit. Optional $1.99 Lifetime AI.",
+      "Free native SwiftUI Mac cleaner & MacBook optimizer for macOS Sequoia, Sonoma & Ventura (M1–M4 & Intel). Clear System Data, caches, duplicates & leftover apps, monitor CPU temperature, audit XProtect/YARA—100% local with zero file uploads. Optional $1.99 Lifetime AI.",
     keywords:
-      "AI Mac cleaner, Mac cleaner, macOS cleaner, AI macOS assistant, Apple computer cleaning tool, free up Mac storage, clean Mac cache, Xcode cache cleaner, Mac app uninstaller, CleanMyMac alternative, Apple Silicon temperature monitor, Mac port manager",
+      "Mac cleaner, free Mac cleaner, best Mac cleaner, AI Mac cleaner, MacBook cleaner, macOS Sequoia cleaner, clear system data on mac, clean Mac cache, Apple Silicon M4 cleaner, Mac app uninstaller, Mac duplicate file finder, CleanMyMac alternative, Apple XProtect YARA scanner",
     heroTitle1: "AI-Powered Native Mac Cleaner",
     heroTitle2: "Clean, Monitor & Understand Every Item",
     heroSub:
-      "Pure SwiftUI macOS cleaner with built-in AI Advisor: ask “Can I delete this?” on any cache, process, port, or LaunchAgent, or batch-classify dozens of items in one click—plus free disk cleaning, real-time telemetry, app uninstaller & YARA security audit.",
+      "Pure SwiftUI Mac cleaner for macOS Sequoia & Apple Silicon (M1–M4): 100% local scanning with Apple XProtect & Elastic YARA, zero file uploads, free disk cleanup & telemetry—plus built-in AI to explain any cache, port, or LaunchAgent.",
     featTitle: "Nine native modules supercharged by built-in AI",
     priceTitle: "Free Core Mac Cleaner, $1.99 Lifetime AI",
   },
   zh: {
-    title: "PopMac — 接入 AI 的原生苹果电脑清理工具 | 智能诊断缓存、端口、启动项与性能监控",
+    title: "PopMac — 免费 AI 苹果电脑清理工具 | Mac 清理软件、系统数据释放与性能监控（M1–M4）",
     description:
-      "新一代接入 AI 的原生 SwiftUI 苹果电脑清理工具：任意缓存、进程、端口或开机启动项一键问「能不能删 AI」或批量智能分类；深度垃圾与开发缓存清理、软件彻底卸载、Apple Silicon 温度监控与 YARA 安全审计永久免费，$1.99 买断终身 AI。",
+      "专为 macOS Sequoia / Sonoma 与 Apple Silicon (M1–M4) 打造的免费原生苹果电脑清理工具：深度清理 Mac 系统数据、微信与 Xcode/Homebrew/npm 缓存、SHA-256 重复文件与软件卸载残留，本地运行 Apple XProtect & Elastic YARA 绝不上传文件，核心免费，$1.99 买断终身 AI。",
     keywords:
-      "AI苹果电脑清理工具, AI Mac清理软件, 苹果电脑清理工具, Mac清理软件, macOS清理工具, Mac垃圾清理, Xcode缓存清理, Mac彻底卸载软件, CleanMyMac免费替代, 苹果电脑性能监控, Mac端口占用查看, Mac安全体检",
+      "苹果电脑清理工具, Mac清理软件, 免费Mac清理软件, MacBook清理工具, AI Mac清理, Mac系统数据太大怎么清理, Mac怎么清理缓存, Mac彻底卸载软件, Mac重复文件清理, CleanMyMac免费替代, 柠檬清理替代, Apple Silicon温度监控",
     heroTitle1: "AI 驱动的原生 Mac 清理工具",
     heroTitle2: "缓存、端口与启动项一键看懂",
     heroSub:
-      "纯 SwiftUI 原生打造：深度缓存清理、实时 CPU/温度/GPU 监控、完整应用卸载、端口与安全审计永久免费；内置 AI 助手支持单条问「能不能删」与一键批量智能分类，彻底告别盲删踩坑。",
+      "专为 macOS Sequoia 与 Apple Silicon (M1–M4) 打造的纯 SwiftUI 原生清理管家：全程本地运行、零文件上传，核心垃圾清理、彻底卸载、温度监控与 XProtect/YARA 安全审计永久免费，内置 AI 告别盲删踩坑。",
     featTitle: "九大原生核心能力，全面接入 AI 智能诊断",
     priceTitle: "基础清理永久免费，$1.99 终身解锁 AI",
   },
@@ -530,6 +533,327 @@ export const TOPIC_PAGES = {
         "Classification par lot de dizaines d'éléments en une seule passe.",
         "Chat IA avec contexte système en direct et rapports de maintenance.",
         "PopMac Cloud IA inclus + DeepSeek, OpenAI et Ollama local ($1.99 à vie).",
+      ],
+    },
+  },
+
+  "clear-system-data-mac": {
+    screenshot: "/screenshots/cleaner.jpg",
+    hasHowTo: true,
+    en: {
+      title: "How to Clear System Data on Mac (macOS Sequoia & Sonoma) — Manual + Free Tool — PopMac",
+      description:
+        "Mac Storage Full because System Data grew to 50–150 GB? Learn how to check System Settings > Storage, safely clear ~/Library/Caches, prune Time Machine snapshots, or reclaim space in 1 click with PopMac.",
+      keywords:
+        "clear system data on mac, reduce system data mac, mac storage full, other storage mac, macos sequoia system data huge, free up mac storage, mac cleaner",
+      badge: "Clear Mac System Data",
+      h1: "How to Clear Huge “System Data” on Mac Safely (macOS Sequoia & Sonoma)",
+      lead: "System Data (formerly “Other”) regularly balloons to 40–120 GB from hidden app caches, logs, orphaned Application Support folders, Xcode/Homebrew artifacts, and local Time Machine snapshots. Follow the manual macOS checklist below or automate it safely with PopMac.",
+      bullets: [
+        "Step 1 · Check Storage Breakdown: Open Apple Menu → System Settings → General → Storage to confirm how many GB are occupied by System Data.",
+        "Step 2 · Inspect ~/Library/Caches & Logs: In Finder press ⌘+Shift+G, go to ~/Library/Caches, and move heavy rebuildable browser, IM, and app cache contents to Trash (never delete the Library folder itself).",
+        "Step 3 · Remove Orphaned App Support & Dev Caches: Check ~/Library/Application Support for uninstalled apps, plus Xcode DerivedData, Homebrew, npm/pnpm, Go, Cargo & local AI model caches.",
+        "Step 4 · 1-Click Safe Cleanup with PopMac: PopMac scans every rebuildable System Data source locally with zero file uploads, moves selected items to Trash, and lets built-in AI explain any unfamiliar folder before you delete.",
+      ],
+    },
+    zh: {
+      title: "Mac「系统数据」太大怎么清理？彻底释放 20–100 GB 空间（手动 + 一键免费工具）— PopMac",
+      description:
+        "苹果电脑磁盘空间不足、系统数据暴涨到几十甚至上百 GB？手把手教你先查「系统设置 → 存储空间」、安全清理 ~/Library/Caches 与开发缓存，或用免费原生工具 PopMac 一键移入废纸篓释放空间。",
+      keywords:
+        "Mac系统数据太大怎么清理, Mac其他存储空间清理, 苹果电脑磁盘空间不足, macOS Sequoia系统数据占用高, Mac清理软件, 苹果电脑清理工具",
+      badge: "Mac 系统数据清理",
+      h1: "Mac「系统数据」暴涨几十 GB 怎么清理？手动排查 + 一键安全释放",
+      lead: "macOS 的「系统数据」（旧称“其他”）动辄吃掉 40~120 GB，元凶几乎都是应用缓存、微信/浏览器容器、残留 Application Support、Xcode/Homebrew 构建产物和本地时间机器快照。以下提供透明的手动步骤和一键安全方案。",
+      bullets: [
+        "第 1 步 · 查看系统数据占比：打开左上角苹果图标 → 系统设置 → 通用 → 储存空间，确认「系统数据」实际占用了多少 GB。",
+        "第 2 步 · 手动排查 ~/Library/Caches：在访达按 ⌘+Shift+G 输入 ~/Library/Caches，只清理体积巨大的浏览器/应用缓存子内容（切勿误删整个资源库目录）。",
+        "第 3 步 · 清理卸载残留与开发构建缓存：排查 ~/Library/Application Support 里早已卸载的软件目录，以及 Xcode DerivedData、Homebrew、npm/pnpm、Go、Cargo 和本地 AI 模型缓存。",
+        "第 4 步 · 用 PopMac 一键本地安全扫描：纯本地运行零上传，精准区分可重建缓存与个人数据，默认安全移入废纸篓，拿不准的目录一键问内置 AI。",
+      ],
+    },
+    "zh-Hant": {
+      title: "Mac「系統資料」太大怎麼清理？安全釋放 20–100 GB 空間指南 — PopMac",
+      description: "解決 macOS 系統資料（其他空間）暴漲問題：手動檢查 ~/Library/Caches 與本機快照，或用 PopMac 免費原生工具一鍵安全移至垃圾桶。",
+      keywords: "Mac系統資料太大, Mac其他儲存空間清理, 蘋果電腦磁碟空間不足, Mac清理工具",
+      badge: "系統資料清理指南",
+      h1: "如何安全清理 Mac 爆滿的「系統資料」（macOS Sequoia / Sonoma）",
+      lead: "從手動排查系統設定、~/Library/Caches 到一鍵清理開發建置快取，所有刪除皆安全移入垃圾桶。",
+      bullets: [
+        "第 1 步 · 檢查儲存空間：系統設定 → 一般 → 儲存空間查看系統資料佔用。",
+        "第 2 步 · 檢查 ~/Library/Caches：透過 Finder 前往資料夾安全整理大型暫存。",
+        "第 3 步 · 清理殘留與開發快取：移除 Xcode DerivedData、Homebrew、npm、Go 與孤兒應用資料。",
+        "第 4 步 · PopMac 一鍵掃描：100% 本機運作零上傳，內建 AI 協助辨識不明目錄。",
+      ],
+    },
+    ja: {
+      title: "Mac の「システムデータ」を減らす・削除する方法（macOS Sequoia 対応）— PopMac",
+      description: "Mac のストレージがいっぱい・システムデータが 50〜100GB に膨らんだ時の安全な対処法。手動手順（~/Library/Caches）と無料ネイティブクリーナー PopMac を解説。",
+      keywords: "Mac システムデータ 減らす, Mac システムデータ 削除, Mac ストレージ いっぱい, Mac クリーナー 無料",
+      badge: "システムデータ削減",
+      h1: "肥大化した Mac の「システムデータ」を安全に減らす 4 ステップ",
+      lead: "キャッシュ、ログ、アプリの残骸、Xcode/Homebrew 開発キャッシュがシステムデータを圧迫します。手動確認からワンクリック清掃まで安全に解説します。",
+      bullets: [
+        "ステップ 1 · ストレージ内訳を確認：システム設定 → 一般 → ストレージでシステムデータ容量を確認。",
+        "ステップ 2 · ~/Library/Caches を確認：Finder で ⌘+Shift+G を押し、再生成可能な大容量キャッシュのみ整理。",
+        "ステップ 3 · アプリ残骸＆開発キャッシュ整理：Xcode DerivedData・Homebrew・npm・Go キャッシュをクリーン。",
+        "ステップ 4 · PopMac でワンクリック安全清掃：完全ローカル動作・ゴミ箱経由、迷うフォルダは内蔵 AI が即解説。",
+      ],
+    },
+    de: {
+      title: "Mac „Systemdaten“ löschen & verkleinern (macOS Sequoia & Sonoma) — PopMac",
+      description: "Mac-Speicher voll wegen riesiger Systemdaten? Manuelle Schritte (~/Library/Caches, Snapshots) plus kostenloser nativer Mac Cleaner PopMac.",
+      keywords: "Mac Systemdaten löschen, Mac Systemdaten verkleinern, Mac Speicher voll, Mac Cleaner kostenlos",
+      badge: "Systemdaten bereinigen",
+      h1: "Riesige „Systemdaten“ auf dem Mac sicher verkleinern",
+      lead: "So findest und entfernst du aufgeblähte Caches, Programmreste und Entwickler-Artefakte sicher über den Papierkorb.",
+      bullets: [
+        "Schritt 1 · Speicher prüfen: Systemeinstellungen → Allgemein → Speicher öffnen.",
+        "Schritt 2 · ~/Library/Caches prüfen: Per ⌘+Shift+G große, neu erstellbare App-Caches leeren.",
+        "Schritt 3 · Entwickler- & Restdateien entfernen: Xcode DerivedData, Homebrew, npm, Go & verwaiste App-Daten.",
+        "Schritt 4 · 1-Klick-Reinigung mit PopMac: 100 % lokal ohne Uploads, sicher über den Papierkorb plus KI-Erklärung.",
+      ],
+    },
+    ko: {
+      title: "맥 ‘시스템 데이터’ 줄이기 및 안전 삭제 가이드 (macOS Sequoia) — PopMac",
+      description: "맥 저장공간 부족의 주범인 시스템 데이터 50~100GB 해결법: ~/Library/Caches 수동 점검 방법과 무료 네이티브 맥 클리너 PopMac 원클릭 정리.",
+      keywords: "맥 시스템 데이터 줄이기, 맥 시스템 데이터 삭제, 맥 저장공간 부족, 맥 클리너 무료",
+      badge: "시스템 데이터 정리",
+      h1: "거대해진 맥 ‘시스템 데이터’ 안전하게 줄이는 4단계",
+      lead: "숨은 앱 캐시, 잔여 파일, Xcode/Homebrew 빌드 캐시로 불어난 시스템 데이터를 개인 파일 손상 없이 정리하세요.",
+      bullets: [
+        "1단계 · 저장공간 확인: 시스템 설정 → 일반 → 저장공간에서 시스템 데이터 비중 확인.",
+        "2단계 · ~/Library/Caches 점검: Finder에서 ⌘+Shift+G로 재생성 가능한 대형 캐시 확인.",
+        "3단계 · 개발 캐시 및 잔여물 정리: Xcode DerivedData, Homebrew, npm, Go 캐시 정리.",
+        "4단계 · PopMac 원클릭 로컬 정리: 100% 로컬 실행·휴지통 이동, 헷갈리는 폴더는 내장 AI 즉시 판정.",
+      ],
+    },
+    fr: {
+      title: "Comment réduire et nettoyer « Données système » sur Mac (macOS Sequoia) — PopMac",
+      description: "Stockage Mac saturé par 50 à 100 Go de Données système ? Étapes manuelles (~/Library/Caches) et nettoyage en 1 clic gratuit avec PopMac.",
+      keywords: "nettoyer Données système Mac, réduire Données système macOS, stockage Mac saturé, nettoyeur Mac gratuit",
+      badge: "Données système Mac",
+      h1: "Comment réduire en toute sécurité les « Données système » sur Mac",
+      lead: "Caches applicatifs, résidus d'apps et artefacts Xcode/Homebrew gonflent vos Données système. Voici comment les nettoyer sans risque.",
+      bullets: [
+        "Étape 1 · Vérifier le stockage : Réglages Système → Général → Stockage.",
+        "Étape 2 · Examiner ~/Library/Caches : via ⌘+Shift+G dans le Finder, ne vider que les caches reconstructibles.",
+        "Étape 3 · Purger résidus et caches dev : Xcode DerivedData, Homebrew, npm, Go et dossiers orphelins.",
+        "Étape 4 · Nettoyage local 1-clic avec PopMac : 100 % local, envoi vers la Corbeille et diagnostic IA intégré.",
+      ],
+    },
+  },
+
+  "clear-mac-cache": {
+    screenshot: "/screenshots/cleaner.jpg",
+    hasHowTo: true,
+    en: {
+      title: "How to Clear Cache on Mac Safely & Speed Up a Slow MacBook — PopMac",
+      description:
+        "Clear user app caches, Safari/Chrome browser caches, WeChat/Slack containers, and Xcode/Homebrew/npm developer caches safely on macOS Sequoia & Apple Silicon (M1–M4).",
+      keywords:
+        "how to clear cache on mac, clear cache mac, mac cache cleaner, speed up slow mac, clear browser cache mac, clean xcode cache, macbook cleaner free",
+      badge: "Clear Mac Cache",
+      h1: "How to Clear Cache on Mac Safely & Speed Up a Sluggish MacBook",
+      lead: "Stale app caches, bloated browser profiles, and gigabytes of developer build caches slow down backups and eat SSD headroom. PopMac separates safe rebuildable caches from user data automatically.",
+      bullets: [
+        "User & System App Caches: clear bloated caches in ~/Library/Caches and diagnostic logs safely to Trash.",
+        "Browser & Messaging Containers: target Chrome, Safari, Arc, Edge, Slack, and WeChat/DingTalk temporary media caches without touching login sessions.",
+        "Developer & AI Caches: clean Xcode DerivedData, Homebrew downloads, npm/pnpm/yarn, Go, Cargo, pip/uv, and Playwright browsers in seconds.",
+        "Zero Blind Deletion: click “Safe? AI” next to any cache category to confirm what regenerates automatically and what impacts your workflow.",
+      ],
+    },
+    zh: {
+      title: "苹果电脑怎么清理缓存？安全清理 Mac 应用、浏览器、微信与开发缓存 — PopMac",
+      description:
+        "Mac 变卡、空间告急？一键安全清理苹果电脑用户缓存、Safari/Chrome 浏览器缓存、微信/钉钉容器及 Xcode/Homebrew/npm/Go 开发缓存，纯本地运行零上传，移入废纸篓随时可恢复。",
+      keywords:
+        "Mac怎么清理缓存, 苹果电脑清理缓存, Mac卡顿变慢怎么清理, Mac微信缓存清理, Xcode缓存清理, Mac缓存清理软件",
+      badge: "Mac 缓存清理",
+      h1: "苹果电脑怎么安全清理缓存？释放 SSD 空间让 Mac 重回丝滑",
+      lead: "浏览器历史缓存、即时通讯容器和开发编译产物会悄悄吞噬几十 GB SSD 空间并拖慢整机读写。PopMac 只针对可重建缓存，绝不误删账号登录态与个人文档。",
+      bullets: [
+        "系统与应用日志缓存：一键安全清理 ~/Library/Caches 与系统诊断日志，默认移入废纸篓。",
+        "浏览器与聊天软件容器：覆盖 Chrome、Safari、微信、钉钉临时缓存，保留聊天记录与登录信息。",
+        "开发者与本地 AI 缓存：专项扫描 Xcode DerivedData、Homebrew、npm/pnpm、Go、Cargo、Python 与 Playwright。",
+        "删除前 AI 解释：对任何陌生缓存目录点击「能不能删 AI」，先看清楚用途和后果再点清理。",
+      ],
+    },
+    "zh-Hant": {
+      title: "Mac 怎麼清理快取？安全清理應用程式、瀏覽器與開發建置快取 — PopMac",
+      description: "安全清理 macOS 應用快取、瀏覽器暫存、通訊容器與 Xcode/Homebrew/npm 開發快取，100% 本機執行零上傳。",
+      keywords: "Mac清理快取, 蘋果電腦清理快取, Mac變慢清理, Xcode快取清理",
+      badge: "Mac 快取清理",
+      h1: "如何安全清理 Mac 快取，釋放 SSD 空間並提升流暢度",
+      lead: "自動區分可重建快取與個人資料，所有項目預設移入垃圾桶並留存完整日誌。",
+      bullets: [
+        "安全清理 ~/Library/Caches 與系統日誌。",
+        "清理瀏覽器與通訊容器暫存，保留登入狀態。",
+        "一鍵掃描 Xcode、Homebrew、npm、Go、Cargo 與 Python 建置快取。",
+        "不確定的快取項目可一鍵詢問內建 AI。",
+      ],
+    },
+    ja: {
+      title: "Mac のキャッシュを安全に削除する方法｜重くなった MacBook を高速化 — PopMac",
+      description: "アプリキャッシュ、Safari/Chrome、Xcode・Homebrew・npm の開発キャッシュを安全にゴミ箱経由で一括クリーン。",
+      keywords: "Mac キャッシュ 削除, Mac 動作 重い 改善, Mac クリーナー キャッシュ, Xcode キャッシュ 削除",
+      badge: "Mac キャッシュ削除",
+      h1: "Mac のキャッシュを安全に削除して動作を軽快にする方法",
+      lead: "再生成可能なキャッシュのみを安全に抽出し、大切なログイン情報や個人ファイルは一切触れません。",
+      bullets: [
+        "~/Library/Caches と診断ログを安全にゴミ箱へ整理。",
+        "ブラウザ・チャットアプリの一時キャッシュのみを安全クリーン。",
+        "Xcode DerivedData・Homebrew・npm・Go・Cargo 開発キャッシュに対応。",
+        "迷うキャッシュは内蔵 AI にワンクリック相談。",
+      ],
+    },
+    de: {
+      title: "Mac Cache sicher leeren & langsames MacBook beschleunigen — PopMac",
+      description: "App-Caches, Browser-Caches sowie Xcode-, Homebrew- & npm-Entwickler-Caches auf macOS sicher über den Papierkorb bereinigen.",
+      keywords: "Mac Cache leeren, MacBook schneller machen, Mac Cache Cleaner, Xcode Cache löschen",
+      badge: "Mac Cache leeren",
+      h1: "Mac-Cache sicher leeren und wertvollen SSD-Speicher zurückgewinnen",
+      lead: "PopMac trennt wiederherstellbare Caches strikt von persönlichen Daten und arbeitet 100 % lokal.",
+      bullets: [
+        "~/Library/Caches und Systemlogs sicher in den Papierkorb verschieben.",
+        "Browser- und Messenger-Caches bereinigen ohne Sitzungsdaten zu verlieren.",
+        "Entwickler-Caches: Xcode, Homebrew, npm/pnpm, Go, Cargo, Python & Playwright.",
+        "Integrierte KI erklärt unklare Cache-Ordner vor dem Löschen.",
+      ],
+    },
+    ko: {
+      title: "맥 캐시 안전하게 삭제하는 방법 & 느려진 맥북 속도 개선 — PopMac",
+      description: "앱 캐시, 브라우저 캐시, Xcode·Homebrew·npm 개발 캐시를 개인 파일 손상 없이 휴지통으로 안전하게 정리하세요.",
+      keywords: "맥 캐시 삭제, 맥북 속도 향상, 맥 캐시 정리 프로그램, Xcode 캐시 삭제",
+      badge: "맥 캐시 삭제",
+      h1: "맥 캐시를 안전하게 삭제하고 느려진 맥북을 쾌적하게",
+      lead: "재생성 가능한 캐시만 정확히 골라 100% 로컬에서 안전하게 휴지통으로 정리합니다.",
+      bullets: [
+        "~/Library/Caches 및 시스템 로그 안전 정리.",
+        "브라우저·메신저 임시 캐시만 선별 정리.",
+        "Xcode, Homebrew, npm/pnpm, Go, Cargo, Python 개발 캐시 원클릭 정리.",
+        "삭제 전 내장 AI로 안전 여부 즉시 확인.",
+      ],
+    },
+    fr: {
+      title: "Comment vider le cache sur Mac sans risque et accélérer un Mac lent — PopMac",
+      description: "Nettoyez caches applicatifs, navigateurs et caches développeur Xcode/Homebrew/npm sur macOS en toute sécurité et 100 % en local.",
+      keywords: "vider cache Mac, nettoyer cache macOS, accélérer Mac lent, nettoyer cache Xcode",
+      badge: "Vider le cache Mac",
+      h1: "Videz le cache de votre Mac en toute sécurité et gagnez en fluidité",
+      lead: "PopMac cible uniquement les caches reconstructibles, sans jamais toucher vos documents ni vos sessions.",
+      bullets: [
+        "Nettoyage sûr de ~/Library/Caches et des journaux vers la Corbeille.",
+        "Caches navigateurs et messageries purgés sans perdre vos connexions.",
+        "Caches développeur : Xcode, Homebrew, npm/pnpm, Go, Cargo et Playwright.",
+        "Vérification IA en un clic avant chaque suppression.",
+      ],
+    },
+  },
+
+  "mac-duplicate-finder": {
+    screenshot: "/screenshots/cleaner.jpg",
+    hasHowTo: true,
+    en: {
+      title: "Free Mac Duplicate File Finder & Large File Cleaner (SHA-256 Verified) — PopMac",
+      description:
+        "Find exact duplicate files and hidden gigabyte-sized files on Mac for free. PopMac uses 3-stage verification (File Size → Header Hash → Full SHA-256) so you never delete the wrong copy.",
+      keywords:
+        "mac duplicate file finder free, find duplicate files on mac, mac large file finder, remove duplicate photos mac, free mac cleaner, sha256 duplicate finder mac",
+      badge: "Duplicate & Large Files",
+      h1: "Find & Remove Exact Duplicate Files and Hidden Large Files on Mac",
+      lead: "Duplicate downloads, archive copies, video exports, and forgotten DMG installers quietly consume tens of gigabytes. PopMac verifies byte-for-byte SHA-256 equality and keeps one safe original automatically.",
+      bullets: [
+        "3-Stage Exact Hash Pipeline: filters by exact file size → fast partial head hash → full cryptographic SHA-256 so zero false positives occur.",
+        "Smart Keeper Selection: automatically preserves one original copy per duplicate group while selecting redundant copies for safe removal.",
+        "Hidden Large File Scanner: scan any folder (Home, Downloads, Movies, external drives) ranked by size to spot multi-GB space hogs in seconds.",
+        "100% Free & Reversible: moves removed copies to macOS Trash and logs every reclaimed byte locally.",
+      ],
+    },
+    zh: {
+      title: "免费 Mac 重复文件清理与大文件扫描工具（SHA-256 精确去重）— PopMac",
+      description:
+        "免费精准找出苹果电脑里的重复文件和隐藏 GB 级大文件：通过「文件大小 → 头部采样 → 完整 SHA-256」三阶段校验保证零误删，自动保留原件，安全移入废纸篓。",
+      keywords:
+        "Mac重复文件清理, 免费Mac去重软件, Mac查找大文件, 苹果电脑清理重复文件, Mac磁盘空间分析, 免费Mac清理软件",
+      badge: "重复文件与大文件",
+      h1: "三阶段 SHA-256 零误删去重，秒查 Mac 隐藏大文件",
+      lead: "重复下载的安装包、导出的视频副本和历史压缩包往往悄悄占用几十 GB 空间。PopMac 采用逐字节哈希校验，自动保留一份原件，只把多余副本安全移入废纸篓。",
+      bullets: [
+        "三阶段精确哈希去重：先按文件大小初筛 → 头部快速哈希 → 完整 SHA-256 校验，100% 确认内容完全一致才标记。",
+        "智能保留原件：每组重复文件自动锁定保留 1 份原件，绝不会把整组文件全删光。",
+        "自定义目录大文件定位：支持扫描主目录、下载文件夹或任意项目目录，按体积从大到小一目了然。",
+        "永久免费且可还原：所有清理均先进入废纸篓并在本地审计日志中记录路径与释放空间。",
+      ],
+    },
+    "zh-Hant": {
+      title: "免費 Mac 重複檔案清理與大檔案掃描工具（SHA-256 精準去重）— PopMac",
+      description: "透過三階段 SHA-256 雜湊校驗零誤刪找出重複副本與隱藏大檔案，自動保留原件，永久免費。",
+      keywords: "Mac重複檔案清理, Mac尋找大檔案, 免費Mac去重工具",
+      badge: "重複與大檔案",
+      h1: "三階段 SHA-256 精準去重，快速找出 Mac 隱藏大檔案",
+      lead: "逐位元組校驗確保零誤判，自動保留原件並將多餘副本安全移至垃圾桶。",
+      bullets: [
+        "大小 → 檔頭取樣 → 完整 SHA-256 三階段精準比對。",
+        "自動保留每組原件，避免誤刪唯一檔案。",
+        "自由選擇資料夾快速掃描 GB 級大檔案。",
+        "完全免費、本機運作、預設移入垃圾桶。",
+      ],
+    },
+    ja: {
+      title: "無料 Mac 重複ファイル削除＆大容量ファイル検索（SHA-256 照合）— PopMac",
+      description: "サイズ → 先頭ハッシュ → 完全 SHA-256 の 3 段階照合で誤検出ゼロの重複ファイル削除と大容量ファイル探索を無料で。",
+      keywords: "Mac 重複ファイル 削除 無料, Mac 大容量ファイル 検索, Mac ストレージ 掃除",
+      badge: "重複＆大容量ファイル",
+      h1: "SHA-256 完全一致照合で Mac の重複ファイル＆大容量ファイルを安全整理",
+      lead: "原本 1 つを自動で保護しながら、無駄なコピーや隠れた数 GB ファイルを安全にゴミ箱へ整理します。",
+      bullets: [
+        "サイズ → 部分ハッシュ → 完全 SHA-256 の 3 段階検証で誤判定ゼロ。",
+        "グループごとに原本を自動保護し、余分なコピーのみ選択。",
+        "任意のフォルダから大容量ファイルをサイズ順に抽出。",
+        "完全無料・完全ローカル実行・ゴミ箱経由で復元可能。",
+      ],
+    },
+    de: {
+      title: "Kostenloser Mac Duplikat-Finder & Große-Dateien-Scanner (SHA-256) — PopMac",
+      description: "Finde exakte Dateiduplikate und versteckte Gigabyte-Dateien auf dem Mac kostenlos mit 3-Stufen-SHA-256-Prüfung.",
+      keywords: "Mac Duplikate finden kostenlos, Mac große Dateien finden, Mac Speicher aufräumen",
+      badge: "Duplikate & Große Dateien",
+      h1: "Exakte Duplikate & versteckte Gigabyte-Dateien auf dem Mac sicher finden",
+      lead: "3-Stufen-SHA-256-Verifizierung schützt immer ein Original und verschiebt Kopien sicher in den Papierkorb.",
+      bullets: [
+        "Größe → Teil-Hash → vollständiger SHA-256 ohne Fehlalarme.",
+        "Intelligente Original-Erhaltung pro Duplikatgruppe.",
+        "Beliebige Ordner nach den größten Speicherfressern durchsuchen.",
+        "100 % kostenlos, lokal und über den Papierkorb rückgängig machbar.",
+      ],
+    },
+    ko: {
+      title: "무료 맥 중복 파일 제거 & 대용량 파일 찾기 (SHA-256 검증) — PopMac",
+      description: "크기 → 부분 해시 → 전체 SHA-256 3단계 검증으로 오탐 없이 맥 중복 파일과 숨은 대용량 파일을 무료로 정리하세요.",
+      keywords: "맥 중복 파일 제거 무료, 맥 대용량 파일 찾기, 맥 용량 정리",
+      badge: "중복 & 대용량 파일",
+      h1: "SHA-256 3단계 검증으로 맥 중복 파일과 대용량 파일 안전 정리",
+      lead: "각 그룹의 원본 1개는 자동 보호하고 불필요한 사본만 휴지통으로 안전하게 이동합니다.",
+      bullets: [
+        "크기 → 헤더 해시 → 전체 SHA-256 3단계 정확 일치 검증.",
+        "원본 파일 자동 보존으로 실수 삭제 방지.",
+        "원하는 폴더의 GB 단위 대용량 파일 즉시 탐색.",
+        "완전 무료·로컬 실행·휴지통 복원 지원.",
+      ],
+    },
+    fr: {
+      title: "Chercheur de doublons Mac gratuit & gros fichiers (vérifié SHA-256) — PopMac",
+      description: "Détectez les doublons exacts et les gros fichiers cachés sur Mac gratuitement grâce à la vérification SHA-256 en 3 étapes.",
+      keywords: "supprimer doublons Mac gratuit, trouver gros fichiers Mac, nettoyer espace Mac",
+      badge: "Doublons & Gros fichiers",
+      h1: "Trouvez vos doublons exacts et gros fichiers cachés sur Mac",
+      lead: "Une vérification SHA-256 en 3 étapes conserve toujours l'original et envoie les copies vers la Corbeille.",
+      bullets: [
+        "Pipeline Taille → Hash partiel → SHA-256 complet sans faux positifs.",
+        "Conservation automatique d'un original par groupe de doublons.",
+        "Analyse de n'importe quel dossier par taille décroissante.",
+        "100 % gratuit, local et réversible via la Corbeille.",
       ],
     },
   },
@@ -1431,6 +1755,37 @@ export function escapeHtml(str) {
     .replaceAll("'", "&#39;");
 }
 
+export const COMPARISON_MATRIX = {
+  en: {
+    title: "Side-by-Side Comparison: PopMac vs CleanMyMac, BuhoCleaner, Lemon & AppCleaner",
+    headers: ["Feature", "PopMac", "CleanMyMac", "BuhoCleaner", "AppCleaner"],
+    rows: [
+      ["Core Cleaner & Monitor Price", "$0 Free Forever", "$39.95+ / year", "$19.99+ license", "Free (Uninstall only)"],
+      ["Built-in AI System Advisor", "✓ $1.99 One-Time (80% Off) + Ollama", "✗ None", "✗ None", "✗ None"],
+      ["App Size & Architecture", "~7 MB Native SwiftUI (M1–M4 & Intel)", "~200+ MB", "~60 MB", "~4 MB"],
+      ["Developer Caches (Xcode/Brew/npm/Go)", "✓ Dedicated Scanners", "Partial", "Partial", "✗ None"],
+      ["Real-Time M1–M4 Temp & Menu Bar", "✓ Free Built-in", "Basic", "Basic", "✗ None"],
+      ["TCP/UDP Port Inspector & Script Trace", "✓ Built-in + 1-Click Release", "✗ None", "✗ None", "✗ None"],
+      ["Local Security Engines", "Apple XProtect + Elastic YARA + SHA-256", "Moonlock", "✗ None", "✗ None"],
+      ["Privacy & File Uploads", "100% Local · Zero File Uploads", "Cloud telemetry", "Local", "Local"],
+    ],
+  },
+  zh: {
+    title: "横向实测对比：PopMac vs CleanMyMac、BuhoCleaner、腾讯柠檬清理、AppCleaner",
+    headers: ["核心维度", "PopMac", "CleanMyMac", "BuhoCleaner", "腾讯柠檬清理"],
+    rows: [
+      ["核心清理与监控价格", "核心永久免费 ($0)", "约 ¥260+/年 订阅", "约 ¥130+ 买断", "免费"],
+      ["内置 AI 智能诊断（能不能删 AI）", "✓ $1.99 终身买断（原价 $9.99）+ Ollama", "✗ 无", "✗ 无", "✗ 无"],
+      ["安装包体积与架构", "约 7 MB 纯原生 SwiftUI（M1–M4 & Intel）", "200+ MB", "约 60 MB", "约 80 MB"],
+      ["开发缓存（Xcode/Brew/npm/Go/Cargo）", "✓ 专项深度扫描", "部分支持", "部分支持", "基础支持"],
+      ["M1–M4 芯片温度与状态栏监控", "✓ 免费内置（大小核+温度+网速）", "基础菜单", "基础菜单", "支持基础监控"],
+      ["端口占用溯源 & 启动项签名校验", "✓ 原生内置 + 一键释放", "✗ 无端口溯源", "✗ 无端口溯源", "✗ 无端口溯源"],
+      ["本地安全引擎", "Apple XProtect 600+ YARA + Elastic + SHA-256", "自研引擎", "✗ 无恶意软件库", "✗ 无 YARA 引擎"],
+      ["隐私与数据安全", "100% 本地运行 · 零文件上传 · 开源", "商业闭源", "商业闭源", "闭源"],
+    ],
+  },
+};
+
 export function buildSoftwareJsonLd(langCode) {
   const seo = HOME_SEO[langCode] || HOME_SEO.en;
   const canonical = buildCanonicalUrl(langCode);
@@ -1438,29 +1793,63 @@ export function buildSoftwareJsonLd(langCode) {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: "PopMac",
-    alternateName: "PopMac macOS Cleaner & AI Advisor",
+    alternateName: "PopMac AI Mac Cleaner & System Monitor",
     applicationCategory: "UtilitiesApplication",
-    operatingSystem: "macOS 13.0 or later (Apple Silicon & Intel)",
+    operatingSystem: "macOS 13 Ventura, macOS 14 Sonoma, macOS 15 Sequoia (Apple Silicon M1-M4 & Intel)",
+    softwareVersion: "0.0.3",
+    fileSize: "7MB",
     url: canonical,
     downloadUrl: `${SITE_ORIGIN}/releases/latest/PopMac.dmg`,
     screenshot: `${SITE_ORIGIN}/screenshots/resources.jpg`,
     inLanguage: (LANG_BY_CODE[langCode] || LANG_BY_CODE.en).hreflang,
     description: seo.description,
     keywords: seo.keywords,
+    featureList: [
+      "Deep macOS System Data, Junk & Developer Cache Cleaner (Xcode, Homebrew, npm, Go, Cargo)",
+      "3-Stage SHA-256 Duplicate File Finder & Large File Scanner",
+      "Complete Mac App Uninstaller (Containers, Preferences, Caches, LaunchAgents)",
+      "Real-Time Apple Silicon M1-M4 CPU Temperature, GPU, Memory & Menu Bar Monitor",
+      "TCP/UDP Listening Port Inspector & LaunchAgent Signature Verifier",
+      "Local Apple XProtect (600+ YARA), Elastic macOS YARA & MalwareBazaar SHA-256 Security Audit",
+      "Built-in AI System Advisor with PopMac Cloud AI, DeepSeek, OpenAI & Local Ollama",
+    ],
     offers: [
       {
         "@type": "Offer",
-        name: "Free Core Tools",
+        name: "Free Core Mac Cleaner",
         price: "0",
         priceCurrency: "USD",
       },
       {
         "@type": "Offer",
-        name: "Lifetime Pro AI",
+        name: "Lifetime Pro AI (80% Off Launch Sale, Regular $9.99)",
         price: "1.99",
         priceCurrency: "USD",
       },
     ],
+  });
+}
+
+export function buildHowToJsonLd(langCode, topicSlug) {
+  const pageConfig = TOPIC_PAGES[topicSlug];
+  if (!pageConfig || !pageConfig.hasHowTo) return null;
+  const content = pageConfig[langCode] || pageConfig.en;
+  if (!content.bullets || !content.bullets.length) return null;
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: content.h1,
+    description: content.description,
+    image: `${SITE_ORIGIN}${pageConfig.screenshot || "/screenshots/cleaner.jpg"}`,
+    step: content.bullets.map((b, idx) => {
+      const parts = b.split(/[:：]/);
+      return {
+        "@type": "HowToStep",
+        position: idx + 1,
+        name: parts.length > 1 ? parts[0].trim() : `Step ${idx + 1}`,
+        text: parts.length > 1 ? parts.slice(1).join(":").trim() : b.trim(),
+      };
+    }),
   });
 }
 
