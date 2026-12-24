@@ -269,47 +269,60 @@ ${headSeo}
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    .container { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
     header {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(16px);
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border);
     }
-    .nav { height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; }
-    .brand img { width: 32px; height: 32px; border-radius: 9px; }
-    .nav-links { display: flex; align-items: center; gap: 22px; color: var(--text-2); font-size: 14px; font-weight: 500; }
-    .nav-links a:hover { color: var(--primary-dark); }
+    .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -0.02em; flex-shrink: 0; }
+    .brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 4px 12px rgba(3, 184, 115, 0.28); }
+    .nav-links { display: flex; align-items: center; gap: 28px; color: var(--text-2); font-size: 14px; font-weight: 500; }
+    .nav-links a:hover, .nav-links a.active { color: var(--primary-dark); }
+    .nav-links a.active { font-weight: 700; }
     .nav-actions { display: flex; align-items: center; gap: 10px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      border-radius: 12px; font-weight: 700; font-size: 14.5px; padding: 11px 20px; border: none; cursor: pointer;
+      border-radius: 12px; font-weight: 600; font-size: 15px; padding: 12px 22px; border: none; cursor: pointer;
     }
-    .btn-sm { padding: 8px 15px; font-size: 13px; border-radius: 10px; }
-    .btn-primary { background: linear-gradient(135deg, #09c47b, #00995d); color: #fff; box-shadow: 0 8px 20px rgba(8, 184, 115, 0.26); }
+    .btn-sm { padding: 8px 16px; font-size: 13px; border-radius: 10px; }
+    .btn-primary { background: linear-gradient(135deg, #09c47b, #00995d); color: #fff; box-shadow: 0 8px 20px rgba(8, 184, 115, 0.28); }
     .btn-secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
     .lang-switcher { position: relative; }
     .lang-btn {
       display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border);
       background: #fff; color: var(--text); padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
     }
+    .lang-btn:hover, .lang-switcher.open .lang-btn { border-color: var(--primary); color: var(--primary-dark); background: var(--primary-tint); }
+    .lang-chevron { transition: transform 0.16s ease; }
+    .lang-switcher.open .lang-chevron { transform: rotate(180deg); }
     .lang-menu {
-      position: absolute; top: calc(100% + 10px); right: 0; width: 220px; background: #fff;
-      border: 1px solid var(--border); border-radius: 16px; padding: 8px; box-shadow: 0 18px 46px rgba(10, 42, 28, 0.16);
+      position: absolute; top: calc(100% + 10px); right: 0; width: 224px; background: #fff;
+      border: 1px solid var(--border); border-radius: 16px; padding: 10px 8px 8px; box-shadow: 0 18px 46px rgba(10, 42, 28, 0.16);
       display: none; z-index: 90;
     }
+    .lang-menu-title { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 2px 10px 8px; }
     .lang-switcher.open .lang-menu { display: block; }
     .lang-option {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 14px; font-weight: 600;
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; font-size: 14px; font-weight: 600;
     }
     .lang-option:hover { background: #f4f7fa; }
-    .lang-option.active { background: var(--primary-tint); color: var(--primary-dark); }
-    .lang-pill-code { min-width: 42px; text-align: center; font-size: 11px; font-weight: 700; padding: 3px 6px; border-radius: 6px; background: #eef2f6; color: var(--text-2); }
+    .lang-option.active { background: var(--primary-tint); color: var(--primary-dark); font-weight: 700; }
+    .lang-pill-code { min-width: 44px; text-align: center; font-size: 11.5px; font-weight: 700; padding: 3px 7px; border-radius: 7px; background: #eef2f6; color: var(--text-2); }
     .lang-option.active .lang-pill-code { background: var(--primary); color: #fff; }
     .lang-name { flex: 1; }
-    .lang-check { color: var(--primary); opacity: 0; font-weight: 800; }
+    .lang-check { color: var(--primary); opacity: 0; font-weight: 800; font-size: 15px; }
     .lang-option.active .lang-check { opacity: 1; }
+    .account-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--primary-border); background: var(--primary-tint); color: var(--primary-deep);
+      font-size: 13px; font-weight: 600; cursor: pointer; max-width: 240px;
+    }
+    #authNavText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
     .hero { padding: 56px 0 36px; background: radial-gradient(circle at 50% -10%, rgba(8, 184, 115, 0.14), transparent 62%); }
     .breadcrumb { font-size: 13px; color: var(--text-2); margin-bottom: 16px; display: flex; gap: 8px; align-items: center; }
     .breadcrumb a:hover { color: var(--primary-dark); }
@@ -382,17 +395,22 @@ ${headSeo}
     .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
     .footer-links a:hover { color: var(--primary-dark); }
-    @media (max-width: 820px) {
+    @media (max-width: 900px) {
       .nav-links { display: none; }
       .guide-grid, .related-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .container { padding: 0 16px; }
-      .nav { height: 60px; }
+      .nav { height: 60px; gap: 8px; }
+      .brand { font-size: 17px; gap: 8px; }
+      .brand img { width: 30px; height: 30px; }
+      .nav-actions { gap: 6px; min-width: 0; }
+      .lang-btn { padding: 5px 9px; font-size: 12px; }
+      .account-pill { max-width: 150px; padding: 5px 10px; font-size: 12px; }
       .hero { padding: 36px 0 26px; }
       .cta-row { flex-direction: column; align-items: stretch; }
       .cta-row .btn { width: 100%; }
-      .lang-menu { width: min(220px, calc(100vw - 24px)); }
+      .lang-menu { width: min(224px, calc(100vw - 24px)); }
       .gk-cmd { max-width: 100%; }
       .gk-cmd code { min-width: 0; overflow-x: auto; }
     }
@@ -406,19 +424,34 @@ ${headSeo}
         <span>PopMac</span>
       </a>
       <nav class="nav-links">
-        <a href="${homePath}">${escapeHtml(chrome.home)}</a>
-        <a href="${buildPagePath(langCode, "ai-mac-cleaner")}">AI</a>
-        <a href="${buildPagePath(langCode, "clean-mac-storage")}">${escapeHtml(chrome.guides)}</a>
-        <a href="${faqPath}">${escapeHtml(chrome.faq)}</a>
+        <a href="${buildPagePath(langCode, "clean-mac-storage")}" class="${topicSlug === "clean-mac-storage" || topicSlug === "mac-app-uninstaller" || topicSlug === "mac-security-audit" ? "active" : ""}">${escapeHtml(chrome.features)}</a>
+        <a href="${buildPagePath(langCode, "ai-mac-cleaner")}" class="${topicSlug === "ai-mac-cleaner" ? "active" : ""}">${escapeHtml(chrome.ai)}</a>
+        <a href="${buildPagePath(langCode, "mac-monitor")}" class="${topicSlug === "mac-monitor" ? "active" : ""}">${escapeHtml(chrome.monitor)}</a>
+        <a href="${homePath}#pricing" class="${topicSlug === "cleanmymac-alternative" ? "active" : ""}">${escapeHtml(chrome.pricing)}</a>
+        <a href="${faqPath}" class="${topicSlug === "faq" ? "active" : ""}">${escapeHtml(chrome.faq)}</a>
         <a href="https://github.com/duzhenxun/PopMac" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="nav-actions">
         <div class="lang-switcher" id="langSwitcher">
-          <button class="lang-btn" type="button" onclick="event.stopPropagation();document.getElementById('langSwitcher').classList.toggle('open')">
-            <span>🌐</span><span>${lang.badge}</span><span>▾</span>
+          <button class="lang-btn" type="button" aria-haspopup="listbox" onclick="event.stopPropagation();document.getElementById('langSwitcher').classList.toggle('open')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span>${lang.badge}</span>
+            <svg class="lang-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </button>
-          <div class="lang-menu">${langMenuLinks}</div>
+          <div class="lang-menu" role="listbox">
+            <div class="lang-menu-title">${escapeHtml(chrome.langMenuTitle)}</div>
+            ${langMenuLinks}
+          </div>
         </div>
+        <a class="account-pill" id="authNavBtn" href="${homePath}#pricing">
+          <span id="authNavText">${escapeHtml(chrome.login)}</span>
+        </a>
       </div>
     </div>
   </header>
@@ -463,6 +496,21 @@ ${headSeo}
       const sw = document.getElementById("langSwitcher");
       if (sw && !sw.contains(e.target)) sw.classList.remove("open");
     });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") document.getElementById("langSwitcher")?.classList.remove("open");
+    });
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.authenticated || !data.user) return;
+        const u = data.user;
+        const shortName = u.displayName ? u.displayName.slice(0, 14) : (u.email || "").split("@")[0];
+        const tpl = u.isLifetimeMember ? ${JSON.stringify(chrome.lifetimeNav)} : ${JSON.stringify(chrome.trialNav)};
+        const text = tpl.replaceAll("{name}", shortName).replaceAll("{n}", String(u.trialRemaining ?? 0));
+        const el = document.getElementById("authNavText");
+        if (el) el.textContent = text;
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>`;
