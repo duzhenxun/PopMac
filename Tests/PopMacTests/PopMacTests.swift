@@ -406,22 +406,22 @@ final class PopMacTests: XCTestCase {
         XCTAssertFalse(AppUpdateService.isNewerVersion("0.0.1", than: "0.0.2"))
         XCTAssertFalse(AppUpdateService.isNewerVersion("1.0.0-beta.1", than: "1.0.0"))
 
-        let r2JSON = """
+        let manifestJSON = """
         {
-          "version": "0.0.2",
-          "tag": "v0.0.2",
+          "version": "1.0.1",
+          "tag": "v1.0.1",
           "sizeBytes": 12345678,
           "sha256": "5d7c6d9fbea8f0c297aeaa1e8d66804f01bd29e9696914165a4f1f4dc9831553",
           "notarized": false,
-          "downloadUrl": "https://popmac.app/releases/v0.0.2/PopMac-0.0.2-universal.dmg",
-          "githubReleaseUrl": "https://github.com/duzhenxun/PopMac/releases/tag/v0.0.2"
+          "downloadUrl": "https://popmac.app/releases/v1.0.1/PopMac-1.0.1.dmg",
+          "githubReleaseUrl": "https://github.com/duzhenxun/PopMac/releases/tag/v1.0.1"
         }
         """.data(using: .utf8)!
-        let r2Info = AppUpdateService.parseR2Manifest(r2JSON)
-        XCTAssertNotNil(r2Info)
-        XCTAssertEqual(r2Info?.version, "0.0.2")
-        XCTAssertEqual(r2Info?.sizeBytes, 12345678)
-        XCTAssertEqual(r2Info?.downloadURL.absoluteString, "https://popmac.app/releases/v0.0.2/PopMac-0.0.2-universal.dmg")
+        let manifestInfo = AppUpdateService.parseOfficialManifest(manifestJSON)
+        XCTAssertNotNil(manifestInfo)
+        XCTAssertEqual(manifestInfo?.version, "1.0.1")
+        XCTAssertEqual(manifestInfo?.sizeBytes, 12345678)
+        XCTAssertEqual(manifestInfo?.downloadURL.absoluteString, "https://popmac.app/releases/v1.0.1/PopMac-1.0.1.dmg")
 
         let ghJSON = """
         {

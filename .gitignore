@@ -18,11 +18,14 @@ DerivedData/
 # Build outputs & bundles
 build/
 dist/
-.wrangler/
 *.app
 *.dmg
 *.pkg
 *.zip
+
+# Local-only private web/release files
+website/
+scripts/upload-r2.sh
 
 # Local env / secrets
 .env

@@ -32,7 +32,7 @@ enum AppUpdateInstallOutcome: Sendable {
 // MARK: - Native DMG Auto-Update Service
 
 actor AppUpdateService {
-    static let r2ManifestURL = URL(string: "https://popmac.app/releases/latest.json")!
+    static let officialManifestURL = URL(string: "https://popmac.app/releases/latest.json")!
     static let githubLatestAPIURL = URL(string: "https://api.github.com/repos/duzhenxun/PopMac/releases/latest")!
     static let defaultReleasePageURL = URL(string: "https://popmac.app/")!
 
@@ -76,9 +76,9 @@ actor AppUpdateService {
         return (core, pre)
     }
 
-    // MARK: - Manifest Parsers (R2 latest.json + GitHub Releases API fallback)
+    // MARK: - Manifest Parsers (official latest.json + GitHub Releases API fallback)
 
-    nonisolated static func parseR2Manifest(_ data: Data) -> AppReleaseInfo? {
+    nonisolated static func parseOfficialManifest(_ data: Data) -> AppReleaseInfo? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
@@ -155,16 +155,16 @@ actor AppUpdateService {
     func checkForUpdate(currentVersion: String) async -> Result<AppReleaseInfo?, Error> {
         var lastError: Error? = nil
 
-        // 1. Primary: Cloudflare R2 / popmac.app fast CDN manifest
+        // 1. Primary: Official popmac.app release manifest
         do {
-            var req = URLRequest(url: Self.r2ManifestURL)
+            var req = URLRequest(url: Self.officialManifestURL)
             req.timeoutInterval = 8
             req.cachePolicy = .reloadIgnoringLocalCacheData
             req.setValue("PopMac/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
             let (data, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
-               let info = Self.parseR2Manifest(data) {
+               let info = Self.parseOfficialManifest(data) {
                 return .success(Self.isNewerVersion(info.version, than: currentVersion) ? info : nil)
             }
         } catch {
