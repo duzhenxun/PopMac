@@ -1796,7 +1796,7 @@ export function buildSoftwareJsonLd(langCode) {
     alternateName: "PopMac AI Mac Cleaner & System Monitor",
     applicationCategory: "UtilitiesApplication",
     operatingSystem: "macOS 13 Ventura, macOS 14 Sonoma, macOS 15 Sequoia (Apple Silicon M1-M4 & Intel)",
-    softwareVersion: "0.0.3",
+    softwareVersion: "1.0.1",
     fileSize: "7MB",
     url: canonical,
     downloadUrl: `${SITE_ORIGIN}/releases/latest/PopMac.dmg`,
