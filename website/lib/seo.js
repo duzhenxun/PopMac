@@ -150,6 +150,11 @@ export const HOME_SEO = {
 export const FAQ_ITEMS = {
   en: [
     {
+      kind: "gatekeeper",
+      q: 'macOS says “PopMac” Not Opened (“Apple could not verify PopMac is free of malware”). How do I open it?',
+      a: 'Click “Done” (do NOT click Move to Trash), open System Settings → Privacy & Security, scroll to Security, and click “Open Anyway”. Or run xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app in Terminal.',
+    },
+    {
       q: "What makes PopMac's built-in AI different from traditional Mac cleaners?",
       a: "Traditional cleaners only show cryptic file paths or process names. PopMac integrates an AI System Advisor directly into Space Cleaner, Live Monitor, Port Manager, Startup Items, and Activity Log: click “Safe? AI” on any item to learn its exact purpose and deletion impact, run one-click Batch AI Classification on dozens of ports/daemons, or chat with full Mac telemetry context—using official PopMac Cloud AI or your own DeepSeek / OpenAI / local Ollama model.",
     },
@@ -183,6 +188,11 @@ export const FAQ_ITEMS = {
     },
   ],
   zh: [
+    {
+      kind: "gatekeeper",
+      q: "安装后提示「未打开“PopMac” / Apple 无法验证是否包含恶意软件」怎么解决？",
+      a: "弹窗先点「完成」（不要点移到废纸篓）→ 打开「系统设置 → 隐私与安全性」→ 滑到底部安全性区域点击「仍要打开」即可永久放行；也可在终端执行 xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app。",
+    },
     {
       q: "PopMac 接入的 AI 功能具体能帮我解决什么痛点？",
       a: "传统清理软件只会列出一堆看不懂的英文缓存路径、进程名和后台 LaunchAgent，用户根本不敢删。PopMac 将 AI 深度嵌入空间清理、实时监控、端口占用、开机启动项与操作日志：任意条目一键点击「能不能删 AI」立刻给出用途与影响评估；支持对几十个端口/启动项一键 AI 批量打标分类；还支持带着本机状态与 AI 对话，既可用官方内置云端 AI，也支持 DeepSeek / OpenAI / 本地 Ollama。",
@@ -218,6 +228,11 @@ export const FAQ_ITEMS = {
   ],
   "zh-Hant": [
     {
+      kind: "gatekeeper",
+      q: "安裝後出現「未打開「PopMac」/ Apple 無法驗證是否包含惡意軟體」怎麼辦？",
+      a: "先按「完成」（勿按移到垃圾桶）→ 開啟「系統設定 → 隱私權與安全性」→ 捲動至底部安全性區塊點選「強制打開」；或於終端機執行 xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app。",
+    },
+    {
       q: "PopMac 接入的內建 AI 與傳統 Mac 清理工具有何不同？",
       a: "傳統工具只會列出難懂的英文快取路徑或背景程序。PopMac 把 AI 直接整合進空間清理、即時監控、連接埠、啟動項與操作日誌：任何項目一鍵問 AI 立即了解用途與刪除影響，支援一鍵批次智慧分類，並可用官方雲端 AI 或 DeepSeek / OpenAI / 本地 Ollama。",
     },
@@ -251,6 +266,11 @@ export const FAQ_ITEMS = {
     },
   ],
   ja: [
+    {
+      kind: "gatekeeper",
+      q: "「“PopMac”は開けません（悪質なソフトウェアか確認できません）」と表示されたら？",
+      a: "ダイアログで「完了」を押し（「ゴミ箱に入れる」は押さない）、「システム設定 → プライバシーとセキュリティ」下部の「このまま開く」をクリックしてください。ターミナルで xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app でも起動できます。",
+    },
     {
       q: "PopMac の内蔵 AI は従来の Mac クリーナーと何が違いますか？",
       a: "従来のツールは難解なキャッシュパスや常駐プロセスを並べるだけでした。PopMac は清掃・監視・ポート・起動項目すべてに AI を組み込み、「消して安全か」の個別判定、数十件の一括分類、システム診断レポート生成をワンクリックで行えます。公式クラウド AI に加え DeepSeek / OpenAI / ローカル Ollama にも対応。",
@@ -286,6 +306,11 @@ export const FAQ_ITEMS = {
   ],
   de: [
     {
+      kind: "gatekeeper",
+      q: "macOS meldet „PopMac wurde nicht geöffnet / Apple konnte nicht überprüfen...“. Was tun?",
+      a: "Klicke auf „Fertig“ (NICHT in den Papierkorb), öffne Systemeinstellungen → Datenschutz & Sicherheit, scrolle nach unten und klicke auf „Dennoch öffnen“. Alternativ im Terminal: xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app.",
+    },
+    {
       q: "Was unterscheidet die integrierte KI von PopMac von klassischen Mac Cleanern?",
       a: "Klassische Cleaner zeigen nur kryptische Pfade und Prozessnamen. PopMac integriert einen KI-Berater direkt in Cleaner, Monitor, Ports, Autostarts und Aktivitätsprotokoll: Prüfe jedes Objekt per Klick auf Löschsicherheit, klassifiziere Dutzende Ports/Daemons in einem Durchgang oder nutze eigene Modelle (DeepSeek, OpenAI, lokales Ollama).",
     },
@@ -320,6 +345,11 @@ export const FAQ_ITEMS = {
   ],
   ko: [
     {
+      kind: "gatekeeper",
+      q: "‘PopMac을(를) 열 수 없음 / 악성 소프트웨어 확인 불가’ 경고가 뜰 때 해결 방법은?",
+      a: "팝업에서 ‘완료’를 누르고(‘휴지통으로 이동’ 금지), 시스템 설정 → 개인정보 보호 및 보안 하단에서 ‘확인 없이 열기’를 클릭하세요. 또는 터미널에서 xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app 실행.",
+    },
+    {
       q: "PopMac의 내장 AI는 기존 맥 클리너와 무엇이 다른가요?",
       a: "기존 클리너는 알기 어려운 캐시 경로나 프로세스 이름만 보여줍니다. PopMac은 정리·모니터·포트·시작 항목·로그 전반에 AI를 통합해 ‘지워도 안전한가요?’ 원클릭 진단, 수십 개 항목 일괄 분류, AI 유지보수 요약 리포트를 제공하며 공식 클라우드 AI와 DeepSeek / OpenAI / 로컬 Ollama를 모두 지원합니다.",
     },
@@ -353,6 +383,11 @@ export const FAQ_ITEMS = {
     },
   ],
   fr: [
+    {
+      kind: "gatekeeper",
+      q: "macOS affiche « PopMac n'a pas été ouvert / impossible de vérifier l'absence de logiciel malveillant ». Que faire ?",
+      a: "Cliquez sur « Terminé » (ne cliquez PAS sur Placer dans la corbeille), ouvrez Réglages Système → Confidentialité et sécurité, puis cliquez sur « Ouvrir quand même ». Ou dans le Terminal : xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app.",
+    },
     {
       q: "Qu'apporte l'IA intégrée de PopMac par rapport aux nettoyeurs Mac classiques ?",
       a: "Les nettoyeurs classiques affichent des chemins ou processus obscurs. PopMac intègre un conseiller IA partout (nettoyage, moniteur, ports, démarrages, journal) : vérifiez en un clic si un élément peut être supprimé, classez des dizaines de ports/démons d'un coup ou utilisez DeepSeek, OpenAI et Ollama local.",
@@ -991,6 +1026,121 @@ export const TOPIC_PAGES = {
       lead: "Tout savoir sur le conseiller IA intégré, la sécurité du nettoyage, la confidentialité et le paiement unique de $1.99.",
       bullets: [],
     },
+  },
+};
+
+export const GATEKEEPER_UI = {
+  en: {
+    alertTitle: "“PopMac” Not Opened",
+    alertBody: "Apple could not verify “PopMac” is free of malware that may harm your Mac or compromise your privacy.",
+    btnDone: "Done",
+    btnTrash: "Move to Trash",
+    clickHint: "Click “Done” (NOT Trash)",
+    method1Title: "Method 1 · Click Only (No Terminal, Recommended)",
+    method1Steps: [
+      "When this macOS alert pops up, click <strong>Done</strong> (do NOT click Move to Trash).",
+      "Open <strong>System Settings → Privacy &amp; Security</strong> and scroll to the <strong>Security</strong> section.",
+      "Next to <em>“PopMac was blocked”</em>, click <strong>Open Anyway</strong> and confirm with Touch ID / password.",
+    ],
+    method2Title: "Method 2 · One-Line Terminal Command",
+    copy: "Copy",
+    copied: "Copied",
+  },
+  zh: {
+    alertTitle: "未打开“PopMac”",
+    alertBody: "Apple 无法验证“PopMac”是否包含可能危害 Mac 安全或泄漏隐私的恶意软件。",
+    btnDone: "完成",
+    btnTrash: "移到废纸篓",
+    clickHint: "点「完成」（别点废纸篓）",
+    method1Title: "方法一 · 纯点鼠标解决（免终端，推荐）",
+    method1Steps: [
+      "看到左侧弹窗时，点击<strong>「完成」</strong>（千万不要点「移到废纸篓」）。",
+      "打开<strong>系统设置 → 隐私与安全性</strong>，向下滑动找到底部的<strong>「安全性」</strong>区域。",
+      "在「已阻止使用 PopMac」右侧点击<strong>「仍要打开」</strong>，输入密码或 Touch ID 即可永久放行。",
+    ],
+    method2Title: "方法二 · 终端一行命令放行",
+    copy: "复制命令",
+    copied: "已复制",
+  },
+  "zh-Hant": {
+    alertTitle: "未打開「PopMac」",
+    alertBody: "Apple 無法驗證「PopMac」是否包含可能危害 Mac 安全或洩漏隱私的惡意軟體。",
+    btnDone: "完成",
+    btnTrash: "移到垃圾桶",
+    clickHint: "按「完成」（勿移至垃圾桶）",
+    method1Title: "方法一 · 免終端機點選解決（推薦）",
+    method1Steps: [
+      "看到警告請按<strong>「完成」</strong>（切勿按移到垃圾桶）。",
+      "開啟<strong>系統設定 → 隱私權與安全性</strong>，捲動至底部<strong>「安全性」</strong>區塊。",
+      "點擊<strong>「強制打開」</strong>並驗證密碼或 Touch ID 即可永久放行。",
+    ],
+    method2Title: "方法二 · 終端機一行指令",
+    copy: "複製指令",
+    copied: "已複製",
+  },
+  ja: {
+    alertTitle: "“PopMac”は開けません",
+    alertBody: "Apple は、“PopMac”に Mac への危害やプライバシー侵害の恐れがある悪質なソフトウェアが含まれていないことを検証できませんでした。",
+    btnDone: "完了",
+    btnTrash: "ゴミ箱に入れる",
+    clickHint: "「完了」をクリック",
+    method1Title: "方法 1 · クリックだけで解除（ターミナル不要・推奨）",
+    method1Steps: [
+      "警告が出たら<strong>「完了」</strong>を押します（「ゴミ箱に入れる」は押さないでください）。",
+      "<strong>システム設定 → プライバシーとセキュリティ</strong>を開き、下部の<strong>「セキュリティ」</strong>までスクロールします。",
+      "「PopMac の使用はブロックされました」の横にある<strong>「このまま開く」</strong>をクリックして認証します。",
+    ],
+    method2Title: "方法 2 · ターミナル 1 行コマンド",
+    copy: "コピー",
+    copied: "コピー済み",
+  },
+  de: {
+    alertTitle: "„PopMac“ wurde nicht geöffnet",
+    alertBody: "Apple konnte nicht überprüfen, ob „PopMac“ frei von Malware ist, die deinem Mac schaden oder deine Privatsphäre gefährden könnte.",
+    btnDone: "Fertig",
+    btnTrash: "In den Papierkorb",
+    clickHint: "„Fertig“ klicken",
+    method1Title: "Methode 1 · Per Klick (ohne Terminal, empfohlen)",
+    method1Steps: [
+      "Klicke im Dialog auf <strong>Fertig</strong> (NICHT in den Papierkorb).",
+      "Öffne <strong>Systemeinstellungen → Datenschutz &amp; Sicherheit</strong> und scrolle zu <strong>Sicherheit</strong>.",
+      "Klicke neben PopMac auf <strong>Dennoch öffnen</strong> und bestätige per Touch ID / Passwort.",
+    ],
+    method2Title: "Methode 2 · Einzeiler im Terminal",
+    copy: "Kopieren",
+    copied: "Kopiert",
+  },
+  ko: {
+    alertTitle: "‘PopMac’을(를) 열 수 없음",
+    alertBody: "Apple이 ‘PopMac’에 Mac에 해를 끼치거나 개인정보를 침해할 수 있는 악성 소프트웨어가 없는지 확인할 수 없습니다.",
+    btnDone: "완료",
+    btnTrash: "휴지통으로 이동",
+    clickHint: "‘완료’ 클릭 (휴지통 금지)",
+    method1Title: "방법 1 · 클릭만으로 해결 (터미널 불필요, 권장)",
+    method1Steps: [
+      "경고 창이 뜨면 <strong>완료</strong>를 누르세요(‘휴지통으로 이동’ 금지).",
+      "<strong>시스템 설정 → 개인정보 보호 및 보안</strong>을 열고 아래 <strong>보안</strong> 영역으로 이동합니다.",
+      "PopMac 안내 옆의 <strong>확인 없이 열기</strong>를 클릭하고 Touch ID / 암호로 승인합니다.",
+    ],
+    method2Title: "방법 2 · 터미널 한 줄 명령",
+    copy: "복사",
+    copied: "복사됨",
+  },
+  fr: {
+    alertTitle: "« PopMac » n'a pas été ouvert",
+    alertBody: "Apple n'a pas pu vérifier que « PopMac » ne contient pas de logiciel malveillant susceptible de nuire à votre Mac ou à votre confidentialité.",
+    btnDone: "Terminé",
+    btnTrash: "Placer dans la corbeille",
+    clickHint: "Cliquez « Terminé »",
+    method1Title: "Méthode 1 · Sans Terminal (Recommandé)",
+    method1Steps: [
+      "Cliquez sur <strong>Terminé</strong> (ne cliquez PAS sur Placer dans la corbeille).",
+      "Ouvrez <strong>Réglages Système → Confidentialité et sécurité</strong> puis descendez vers <strong>Sécurité</strong>.",
+      "Cliquez sur <strong>Ouvrir quand même</strong> à côté de PopMac et validez avec Touch ID / mot de passe.",
+    ],
+    method2Title: "Méthode 2 · Commande Terminal en une ligne",
+    copy: "Copier",
+    copied: "Copié",
   },
 };
 

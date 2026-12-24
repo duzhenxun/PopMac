@@ -1169,8 +1169,124 @@ window.POPMAC_I18N = {
     }
   }
 
+  window.POPMAC_GATEKEEPER = {
+    en: {
+      alertTitle: "“PopMac” Not Opened",
+      alertBody: "Apple could not verify “PopMac” is free of malware that may harm your Mac or compromise your privacy.",
+      btnDone: "Done",
+      btnTrash: "Move to Trash",
+      clickHint: "Click “Done” (NOT Trash)",
+      method1Title: "Method 1 · Click Only (No Terminal, Recommended)",
+      method1Steps: [
+        "When this macOS alert pops up, click <strong>Done</strong> (do NOT click Move to Trash).",
+        "Open <strong>System Settings → Privacy &amp; Security</strong> and scroll to the <strong>Security</strong> section.",
+        "Next to <em>“PopMac was blocked”</em>, click <strong>Open Anyway</strong> and confirm with Touch ID / password.",
+      ],
+      method2Title: "Method 2 · One-Line Terminal Command",
+      copy: "Copy",
+      copied: "Copied",
+    },
+    zh: {
+      alertTitle: "未打开“PopMac”",
+      alertBody: "Apple 无法验证“PopMac”是否包含可能危害 Mac 安全或泄漏隐私的恶意软件。",
+      btnDone: "完成",
+      btnTrash: "移到废纸篓",
+      clickHint: "点「完成」（别点废纸篓）",
+      method1Title: "方法一 · 纯点鼠标解决（免终端，推荐）",
+      method1Steps: [
+        "看到左侧弹窗时，点击<strong>「完成」</strong>（千万不要点「移到废纸篓」）。",
+        "打开<strong>系统设置 → 隐私与安全性</strong>，向下滑动找到底部的<strong>「安全性」</strong>区域。",
+        "在「已阻止使用 PopMac」右侧点击<strong>「仍要打开」</strong>，输入密码或 Touch ID 即可永久放行。",
+      ],
+      method2Title: "方法二 · 终端一行命令放行",
+      copy: "复制命令",
+      copied: "已复制",
+    },
+    "zh-Hant": {
+      alertTitle: "未打開「PopMac」",
+      alertBody: "Apple 無法驗證「PopMac」是否包含可能危害 Mac 安全或洩漏隱私的惡意軟體。",
+      btnDone: "完成",
+      btnTrash: "移到垃圾桶",
+      clickHint: "按「完成」（勿移至垃圾桶）",
+      method1Title: "方法一 · 免終端機點選解決（推薦）",
+      method1Steps: [
+        "看到警告請按<strong>「完成」</strong>（切勿按移到垃圾桶）。",
+        "開啟<strong>系統設定 → 隱私權與安全性</strong>，捲動至底部<strong>「安全性」</strong>區塊。",
+        "點擊<strong>「強制打開」</strong>並驗證密碼或 Touch ID 即可永久放行。",
+      ],
+      method2Title: "方法二 · 終端機一行指令",
+      copy: "複製指令",
+      copied: "已複製",
+    },
+    ja: {
+      alertTitle: "“PopMac”は開けません",
+      alertBody: "Apple は、“PopMac”に Mac への危害やプライバシー侵害の恐れがある悪質なソフトウェアが含まれていないことを検証できませんでした。",
+      btnDone: "完了",
+      btnTrash: "ゴミ箱に入れる",
+      clickHint: "「完了」をクリック",
+      method1Title: "方法 1 · クリックだけで解除（ターミナル不要・推奨）",
+      method1Steps: [
+        "警告が出たら<strong>「完了」</strong>を押します（「ゴミ箱に入れる」は押さないでください）。",
+        "<strong>システム設定 → プライバシーとセキュリティ</strong>を開き、下部の<strong>「セキュリティ」</strong>までスクロールします。",
+        "「PopMac の使用はブロックされました」の横にある<strong>「このまま開く」</strong>をクリックして認証します。",
+      ],
+      method2Title: "方法 2 · ターミナル 1 行コマンド",
+      copy: "コピー",
+      copied: "コピー済み",
+    },
+    de: {
+      alertTitle: "„PopMac“ wurde nicht geöffnet",
+      alertBody: "Apple konnte nicht überprüfen, ob „PopMac“ frei von Malware ist, die deinem Mac schaden oder deine Privatsphäre gefährden könnte.",
+      btnDone: "Fertig",
+      btnTrash: "In den Papierkorb",
+      clickHint: "„Fertig“ klicken",
+      method1Title: "Methode 1 · Per Klick (ohne Terminal, empfohlen)",
+      method1Steps: [
+        "Klicke im Dialog auf <strong>Fertig</strong> (NICHT in den Papierkorb).",
+        "Öffne <strong>Systemeinstellungen → Datenschutz &amp; Sicherheit</strong> und scrolle zu <strong>Sicherheit</strong>.",
+        "Klicke neben PopMac auf <strong>Dennoch öffnen</strong> und bestätige per Touch ID / Passwort.",
+      ],
+      method2Title: "Methode 2 · Einzeiler im Terminal",
+      copy: "Kopieren",
+      copied: "Kopiert",
+    },
+    ko: {
+      alertTitle: "‘PopMac’을(를) 열 수 없음",
+      alertBody: "Apple이 ‘PopMac’에 Mac에 해를 끼치거나 개인정보를 침해할 수 있는 악성 소프트웨어가 없는지 확인할 수 없습니다.",
+      btnDone: "완료",
+      btnTrash: "휴지통으로 이동",
+      clickHint: "‘완료’ 클릭 (휴지통 금지)",
+      method1Title: "방법 1 · 클릭만으로 해결 (터미널 불필요, 권장)",
+      method1Steps: [
+        "경고 창이 뜨면 <strong>완료</strong>를 누르세요(‘휴지통으로 이동’ 금지).",
+        "<strong>시스템 설정 → 개인정보 보호 및 보안</strong>을 열고 아래 <strong>보안</strong> 영역으로 이동합니다.",
+        "PopMac 안내 옆의 <strong>확인 없이 열기</strong>를 클릭하고 Touch ID / 암호로 승인합니다.",
+      ],
+      method2Title: "방법 2 · 터미널 한 줄 명령",
+      copy: "복사",
+      copied: "복사됨",
+    },
+    fr: {
+      alertTitle: "« PopMac » n'a pas été ouvert",
+      alertBody: "Apple n'a pas pu vérifier que « PopMac » ne contient pas de logiciel malveillant susceptible de nuire à votre Mac ou à votre confidentialité.",
+      btnDone: "Terminé",
+      btnTrash: "Placer dans la corbeille",
+      clickHint: "Cliquez « Terminé »",
+      method1Title: "Méthode 1 · Sans Terminal (Recommandé)",
+      method1Steps: [
+        "Cliquez sur <strong>Terminé</strong> (ne cliquez PAS sur Placer dans la corbeille).",
+        "Ouvrez <strong>Réglages Système → Confidentialité et sécurité</strong> puis descendez vers <strong>Sécurité</strong>.",
+        "Cliquez sur <strong>Ouvrir quand même</strong> à côté de PopMac et validez avec Touch ID / mot de passe.",
+      ],
+      method2Title: "Méthode 2 · Commande Terminal en une ligne",
+      copy: "Copier",
+      copied: "Copié",
+    },
+  };
+
   window.POPMAC_FAQ = {
     en: [
+      { kind: "gatekeeper", q: "macOS says “PopMac” Not Opened (“Apple could not verify PopMac is free of malware”). How do I open it?", a: "" },
       { q: "What makes PopMac's built-in AI different from traditional Mac cleaners?", a: "Traditional cleaners only show cryptic paths or process names. PopMac integrates an AI System Advisor directly into Space Cleaner, Live Monitor, Port Manager, Startup Items, and Activity Log: click “Safe? AI” on any item for its purpose and deletion risk, batch-classify dozens of ports/daemons in one click, or use official PopMac Cloud AI / DeepSeek / OpenAI / local Ollama." },
       { q: "Is PopMac free? What is included in Free vs $1.99 Lifetime Pro?", a: "All core Mac cleaning, large file & duplicate deduplication, real-time CPU/temperature/GPU monitoring, complete app uninstaller, port manager, startup manager, and YARA security audit tools are 100% free forever. Sign in for 2 free AI trials, or pay $1.99 once for Lifetime Pro with zero subscription." },
       { q: "Is PopMac safe for cleaning macOS caches? Will it delete personal files?", a: "Yes. PopMac only scans rebuildable logs, browser/app caches, and developer build artifacts—never your Documents, Desktop, or Photos. Every cleanup moves items safely to macOS Trash with a full Activity Audit Log." },
@@ -1181,6 +1297,7 @@ window.POPMAC_I18N = {
       { q: "Does the built-in AI Advisor upload my personal files?", a: "Never. Only metadata (folder path, process name, listening port, or plist label) is analyzed when you explicitly click Ask AI or Batch Analyze—your file contents never leave your Mac." },
     ],
     zh: [
+      { kind: "gatekeeper", q: "安装后提示「未打开“PopMac” / Apple 无法验证是否包含恶意软件」怎么解决？", a: "" },
       { q: "PopMac 接入的 AI 功能具体能帮我解决什么痛点？", a: "传统清理软件只会列出一堆看不懂的英文缓存路径、进程名和后台 LaunchAgent，用户根本不敢删。PopMac 将 AI 深度嵌入空间清理、实时监控、端口占用、开机启动项与操作日志：任意条目一键点击「能不能删 AI」立刻给出用途与影响评估；支持一键批量打标分类；并支持官方云端 AI 或 DeepSeek / OpenAI / 本地 Ollama。" },
       { q: "PopMac 是免费的吗？免费版和 $1.99 终身会员有什么区别？", a: "所有核心苹果电脑清理工具（垃圾与开发缓存清理、大文件与重复文件去重、实时 CPU/温度/GPU 监控、软件完整卸载、端口占用、启动项和 YARA 安全审计）全部永久免费。登录可免费试用 2 次 AI；仅需 $1.99 一次性买断终身会员即可永久解锁内置 AI 与自定义模型，无包月或年费。" },
       { q: "用 PopMac 清理 Mac 缓存安全吗？会误删个人文档或聊天记录吗？", a: "非常安全。PopMac 仅扫描可重建的系统日志、浏览器与开发构建缓存，绝不触碰文稿、桌面与照片。所有清理默认安全移入 macOS 废纸篓（随时可还原），并在操作审计日志留存完整记录。" },
@@ -1191,6 +1308,7 @@ window.POPMAC_I18N = {
       { q: "内置 AI 诊断会上传我的本地文件内容吗？", a: "绝对不会。仅在你主动点击 AI 诊断或批量分类时发送目录路径、进程名、端口号等元信息，绝不读取或上传任何个人文件内容。" },
     ],
     "zh-Hant": [
+      { kind: "gatekeeper", q: "安裝後出現「未打開「PopMac」/ Apple 無法驗證是否包含惡意軟體」怎麼辦？", a: "" },
       { q: "PopMac 接入的內建 AI 與傳統 Mac 清理工具有何不同？", a: "傳統工具只會列出難懂的英文快取路徑或背景程序。PopMac 把 AI 直接整合進清理、監控、連接埠、啟動項與操作日誌：任何項目一鍵問 AI 了解用途與風險，並支援批次分類及 DeepSeek / OpenAI / 本地 Ollama。" },
       { q: "PopMac 免費嗎？免費版與 $1.99 終身會員差在哪裡？", a: "核心 Mac 清理、去重、即時監控、完整移除、連接埠與 YARA 稽核皆永久免費；登入享 2 次免費 AI 試用，$1.99 一次買斷終身解鎖完整 AI 與自訂模型。" },
       { q: "清理 Mac 快取安全嗎？", a: "安全可靠，所有清理皆移至垃圾桶並保留完整操作稽核日誌，絕不碰觸個人文件與照片。" },
@@ -1201,6 +1319,7 @@ window.POPMAC_I18N = {
       { q: "內建 AI 會上傳我的檔案內容嗎？", a: "絕不，僅傳送路徑與程序名稱中繼資料。" },
     ],
     ja: [
+      { kind: "gatekeeper", q: "「“PopMac”は開けません（悪質なソフトウェアか確認できません）」と表示されたら？", a: "" },
       { q: "PopMac の内蔵 AI は従来の Mac クリーナーと何が違いますか？", a: "清掃・監視・ポート・起動項目すべてに AI を組み込み、「消して安全か」の個別判定、一括分類、メンテナンスレポート生成をワンクリックで行えます。公式クラウド AI や DeepSeek / OpenAI / ローカル Ollama に対応。" },
       { q: "PopMac は無料ですか？$1.99 永久会員との違いは？", a: "主要クリーナー・重複検出・温度監視・完全削除・ポート管理・YARA 監査は永久無料。$1.99 の買い切りで内蔵 AI と独自モデルを永久解放できます。" },
       { q: "キャッシュ削除は安全ですか？", a: "はい。再生成可能なキャッシュのみを対象とし、すべてゴミ箱へ安全に移動され操作ログに記録されます。" },
@@ -1211,6 +1330,7 @@ window.POPMAC_I18N = {
       { q: "内蔵 AI はファイルの中身を送信しますか？", a: "いいえ。パス名やプロセス名などのメタデータのみを送信します。" },
     ],
     de: [
+      { kind: "gatekeeper", q: "macOS meldet „PopMac wurde nicht geöffnet / Apple konnte nicht überprüfen...“. Was tun?", a: "" },
       { q: "Was macht die integrierte KI von PopMac besonders?", a: "PopMac integriert KI direkt in Cleaner, Monitor, Ports, Autostarts und Log: Prüfe jedes Objekt per Klick auf Löschsicherheit, klassifiziere Dutzende Ports/Daemons auf einmal und nutze Cloud-KI oder DeepSeek / OpenAI / lokales Ollama." },
       { q: "Ist PopMac kostenlos? Was bietet $1.99 Lifetime Pro?", a: "Alle Kernwerkzeuge (Reinigung, Duplikate, Echtzeit-Monitor, Deinstaller, Ports & YARA-Audit) sind dauerhaft gratis. Einmalig $1.99 schaltet alle KI-Funktionen lebenslang frei." },
       { q: "Ist die Cache-Bereinigung sicher?", a: "Ja, alle bereinigten Dateien landen sicher im Papierkorb samt Aktivitätsprotokoll." },
@@ -1221,6 +1341,7 @@ window.POPMAC_I18N = {
       { q: "Lädt die KI meine Dateiinhalte hoch?", a: "Niemals — es werden nur Pfade und Prozessnamen analysiert." },
     ],
     ko: [
+      { kind: "gatekeeper", q: "‘PopMac을(를) 열 수 없음 / 악성 소프트웨어 확인 불가’ 경고가 뜰 때 해결 방법은?", a: "" },
       { q: "PopMac 내장 AI는 기존 맥 클리너와 무엇이 다른가요?", a: "정리·모니터·포트·시작 항목·로그 전반에 AI를 통합해 ‘안전한가요? AI’ 원클릭 진단, 일괄 분류, 유지보수 리포트를 제공하며 공식 클라우드 AI와 DeepSeek / OpenAI / 로컬 Ollama를 지원합니다." },
       { q: "PopMac은 무료인가요? $1.99 평생 회원과의 차이는?", a: "핵심 맥 정리·중복 제거·실시간 모니터링·앱 완전 삭제·포트·YARA 보안 감사는 평생 무료이며, $1.99 일회성 결제로 구독 없이 평생 AI를 잠금 해제합니다." },
       { q: "캐시 정리는 안전한가요?", a: "네. 모든 삭제 항목은 안전하게 휴지통으로 이동되며 활동 로그에 기록됩니다." },
@@ -1231,6 +1352,7 @@ window.POPMAC_I18N = {
       { q: "내장 AI가 내 파일 내용을 업로드하나요?", a: "절대 업로드하지 않습니다. 경로와 프로세스 이름 등 메타데이터만 분석합니다." },
     ],
     fr: [
+      { kind: "gatekeeper", q: "macOS affiche « PopMac n'a pas été ouvert / impossible de vérifier l'absence de logiciel malveillant ». Que faire ?", a: "" },
       { q: "Qu'apporte l'IA intégrée de PopMac par rapport aux nettoyeurs classiques ?", a: "PopMac intègre un conseiller IA dans chaque module : vérifiez en un clic si un cache, port ou LaunchAgent peut être supprimé, classez des dizaines d'éléments d'un coup et utilisez PopMac Cloud IA ou DeepSeek / OpenAI / Ollama local." },
       { q: "PopMac est-il gratuit ? Que comprend Lifetime Pro à $1.99 ?", a: "Tous les outils essentiels (nettoyage, doublons, moniteur, désinstalleur, ports, YARA) sont gratuits à vie ; $1.99 en paiement unique débloque toute l'IA sans abonnement." },
       { q: "Le nettoyage des caches est-il sûr ?", a: "Oui, chaque élément nettoyé est déplacé dans la Corbeille avec un journal d'audit complet." },

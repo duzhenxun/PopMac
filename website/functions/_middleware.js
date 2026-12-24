@@ -1,5 +1,6 @@
 import {
   FAQ_ITEMS,
+  GATEKEEPER_UI,
   HOME_SEO,
   LANG_BY_CODE,
   LANG_BY_SLUG,
@@ -157,6 +158,41 @@ function renderTopicPageHtml(langCode, topicSlug) {
         </div>`
       : "";
 
+  const gk = GATEKEEPER_UI[langCode] || GATEKEEPER_UI.en;
+  const gatekeeperVisualHtml = `<div class="gk-wrap">
+    <div class="gk-dialog" aria-label="${escapeHtml(gk.alertTitle)}">
+      <div class="gk-help">?</div>
+      <div class="gk-icon" aria-hidden="true">
+        <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+          <path d="M12 24L32 10L52 24V52C52 54.2 50.2 56 48 56H16C13.8 56 12 54.2 12 52V24Z" fill="#B8C0CC" stroke="#8C96A5" stroke-width="2"/>
+          <circle cx="32" cy="36" r="11" fill="#525B68"/>
+          <circle cx="32" cy="36" r="5" fill="#9AA4B2"/>
+          <path d="M45 31L59 54C59.8 55.3 58.9 57 57.3 57H32.7C31.1 57 30.2 55.3 31 54L45 31Z" fill="#F5BE18" stroke="#D99A00" stroke-width="2"/>
+          <rect x="43.7" y="40" width="2.6" height="8" rx="1.3" fill="#FFFFFF"/>
+          <circle cx="45" cy="51.5" r="1.6" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="gk-title">${escapeHtml(gk.alertTitle)}</div>
+      <div class="gk-body">${escapeHtml(gk.alertBody)}</div>
+      <div class="gk-btns">
+        <span class="gk-btn gk-btn-done">${escapeHtml(gk.btnDone)}</span>
+        <span class="gk-btn gk-btn-trash">${escapeHtml(gk.btnTrash)}</span>
+      </div>
+      <div class="gk-hint">↑ ${escapeHtml(gk.clickHint)}</div>
+    </div>
+    <div class="gk-steps">
+      <div class="gk-method-title">${escapeHtml(gk.method1Title)}</div>
+      <ol class="gk-ol">
+        ${gk.method1Steps.map((s) => `<li>${s}</li>`).join("")}
+      </ol>
+      <div class="gk-method-title" style="margin-top:14px;">${escapeHtml(gk.method2Title)}</div>
+      <div class="gk-cmd">
+        <code>xattr -cr /Applications/PopMac.app &amp;&amp; open /Applications/PopMac.app</code>
+        <button type="button" class="gk-copy" onclick="navigator.clipboard?.writeText('xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app');this.textContent='${escapeHtml(gk.copied)}';setTimeout(()=>this.textContent='${escapeHtml(gk.copy)}',1500);">${escapeHtml(gk.copy)}</button>
+      </div>
+    </div>
+  </div>`;
+
   const faqHtml = `<section class="faq-section" id="faq">
     <div class="section-head">
       <h2>${escapeHtml(chrome.faqSectionTitle)}</h2>
@@ -167,7 +203,7 @@ function renderTopicPageHtml(langCode, topicSlug) {
         .map(
           (item, i) => `<details class="faq-item"${i === 0 ? " open" : ""}>
             <summary>${escapeHtml(item.q)}</summary>
-            <p>${escapeHtml(item.a)}</p>
+            ${item.kind === "gatekeeper" ? gatekeeperVisualHtml : `<p>${escapeHtml(item.a)}</p>`}
           </details>`
         )
         .join("")}
@@ -300,6 +336,36 @@ ${headSeo}
     .faq-item summary::after { content: "+"; color: var(--primary-dark); font-size: 20px; font-weight: 700; flex-shrink: 0; }
     .faq-item[open] summary::after { content: "−"; }
     .faq-item p { margin-top: 12px; font-size: 14.5px; color: var(--text-2); line-height: 1.7; }
+    .gk-wrap { display: grid; grid-template-columns: 270px 1fr; gap: 20px; align-items: start; margin-top: 14px; }
+    .gk-dialog {
+      position: relative; background: #f6f7f9; border: 1px solid #dcdfe6; border-radius: 20px;
+      padding: 18px 16px 14px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    }
+    .gk-help {
+      position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%;
+      background: #e5e7eb; color: #4b5563; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .gk-icon { margin-bottom: 8px; }
+    .gk-title { font-size: 14.5px; font-weight: 800; color: #111827; margin-bottom: 6px; }
+    .gk-body { font-size: 12px; color: #374151; line-height: 1.48; margin-bottom: 14px; }
+    .gk-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .gk-btn { text-align: center; font-size: 12px; font-weight: 700; padding: 6px 8px; border-radius: 999px; }
+    .gk-btn-done { background: #ffffff; color: #007a4b; border: 2px solid #08b873; box-shadow: 0 0 0 3px rgba(8, 184, 115, 0.18); }
+    .gk-btn-trash { background: #2b7df7; color: #fff; opacity: 0.48; text-decoration: line-through; }
+    .gk-hint { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: #00945c; }
+    .gk-method-title { font-size: 13.5px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+    .gk-ol { padding-left: 18px; font-size: 13.5px; color: var(--text-2); display: flex; flex-direction: column; gap: 6px; }
+    .gk-cmd {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #141c24; color: #e6f4ee; border-radius: 10px; padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-x: auto;
+    }
+    .gk-copy {
+      background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 7px;
+      padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .gk-copy:hover { background: var(--primary); }
+    @media (max-width: 720px) { .gk-wrap { grid-template-columns: 1fr; } }
     .related-section { margin-bottom: 64px; }
     .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .related-card {
