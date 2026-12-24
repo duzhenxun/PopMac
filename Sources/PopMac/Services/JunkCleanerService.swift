@@ -2,6 +2,15 @@ import Darwin
 import Foundation
 import SwiftUI
 
+@_silgen_name("removefile_state_alloc")
+private func popmac_removefile_state_alloc() -> OpaquePointer?
+
+@_silgen_name("removefile_state_free")
+private func popmac_removefile_state_free(_ state: OpaquePointer?) -> Int32
+
+@_silgen_name("removefile")
+private func popmac_removefile(_ path: UnsafePointer<CChar>, _ state: OpaquePointer?, _ flags: UInt32) -> Int32
+
 struct JunkCleanSummary: Sendable {
     let cleanedCount: Int
     let failedCount: Int
@@ -208,16 +217,16 @@ actor JunkCleanerService {
     /// Ultra-fast native macOS recursive deletion for verified `~/.Trash/*` items via Darwin `removefile(3)`.
     /// Clears immutable flags if needed and falls back to `FileManager.removeItem` on error.
     private nonisolated static func fastRemoveTrashPath(_ normPath: String) -> String? {
-        let state = removefile_state_alloc()
-        defer { removefile_state_free(state) }
+        let state = popmac_removefile_state_alloc()
+        defer { _ = popmac_removefile_state_free(state) }
 
-        let flags = removefile_flags_t(REMOVEFILE_RECURSIVE)
+        let recursiveFlag: UInt32 = 1 // REMOVEFILE_RECURSIVE (1 << 0)
         let rc = normPath.withCString { cPath -> Int32 in
-            let res = removefile(cPath, state, flags)
+            let res = popmac_removefile(cPath, state, recursiveFlag)
             if res == 0 { return 0 }
             // Retry once after clearing user immutable flag (e.g. locked files inside Trash)
             _ = chflags(cPath, 0)
-            return removefile(cPath, state, flags)
+            return popmac_removefile(cPath, state, recursiveFlag)
         }
         if rc == 0 { return nil }
 
