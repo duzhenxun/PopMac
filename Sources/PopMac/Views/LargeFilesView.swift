@@ -77,7 +77,9 @@ struct LargeFilesView: View {
                             icon: "trash",
                             disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
                         ) {
-                            showTrashConfirm = true
+                            if viewModel.ensureSignedInOrPrompt() {
+                                showTrashConfirm = true
+                            }
                         }
                     }
                     .padding(.horizontal, 24)
@@ -151,7 +153,9 @@ struct LargeFilesView: View {
                                     icon: "trash",
                                     disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
                                 ) {
-                                    showTrashConfirm = true
+                                    if viewModel.ensureSignedInOrPrompt() {
+                                        showTrashConfirm = true
+                                    }
                                 }
                             }
                         } else {

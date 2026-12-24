@@ -974,6 +974,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func cleanSelectedJunk(group: JunkGroup? = nil) async {
+        guard ensureSignedInOrPrompt() else { return }
         guard !isCleaningJunk else { return }
         let selectedCats = junkCategories.filter { cat in
             if let group, cat.group != group { return false }
@@ -1019,6 +1020,7 @@ final class AppViewModel: ObservableObject {
 
     /// Instantly empties all items in the Trash Bin category using parallel native deletion.
     func emptyTrashBinImmediately() async {
+        guard ensureSignedInOrPrompt() else { return }
         guard !isCleaningJunk,
               let idx = junkCategories.firstIndex(where: { $0.id == "trash_bin" }),
               !junkCategories[idx].items.isEmpty else { return }
@@ -1028,6 +1030,7 @@ final class AppViewModel: ObservableObject {
 
     /// Safely trashes specific chosen items inside a JunkCategory detail sheet and updates state live.
     func cleanSpecificJunkItems(categoryID: String, itemPaths: Set<String>) async -> (cleaned: Int, failed: Int, freed: Int64) {
+        guard ensureSignedInOrPrompt() else { return (0, 0, 0) }
         guard !isCleaningJunk, !itemPaths.isEmpty,
               let idx = junkCategories.firstIndex(where: { $0.id == categoryID }) else {
             return (0, 0, 0)
@@ -1883,6 +1886,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func trashSelectedLargeFiles() async {
+        guard ensureSignedInOrPrompt() else { return }
         guard !isCleaningLargeFiles else { return }
         let selected = largeFiles.filter(\.isSelected)
         guard !selected.isEmpty else { return }
@@ -1969,6 +1973,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func uninstallSelectedAppArtifacts() async {
+        guard ensureSignedInOrPrompt() else { return }
         guard let app = selectedUninstallApp, !isUninstallingApp else { return }
         let selected = appArtifacts.filter(\.isSelected)
         guard !selected.isEmpty else { return }
@@ -2038,6 +2043,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func trashSelectedDuplicates() async {
+        guard ensureSignedInOrPrompt() else { return }
         guard !isCleaningDuplicates else { return }
         isCleaningDuplicates = true
         let result = await duplicateService.trashSelected(groups: duplicateGroups, exclusions: exclusionPaths)
@@ -2142,6 +2148,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func trashSelectedSimilarPhotos() async {
+        guard ensureSignedInOrPrompt() else { return }
         guard !isCleaningSimilarPhotos else { return }
         let selectedCount = selectedSimilarPhotosCount
         guard selectedCount > 0 else { return }
@@ -2604,7 +2611,21 @@ final class AppViewModel: ObservableObject {
         _ = NSWorkspace.shared.open(PopMacCloudService.memberCenterURL)
     }
 
+    /// Requires a signed-in PopMac account before running cleanup, uninstall, or share-poster actions.
+    /// Scanning and monitoring remain completely free without login.
+    @discardableResult
+    func ensureSignedInOrPrompt(reasonKey: String = "cloud.loginRequiredClean") -> Bool {
+        guard cloudAccount != nil else {
+            inspectingJunkCategory = nil
+            showToast(L10n.t(reasonKey), isError: false)
+            showAIConfigSheet = true
+            return false
+        }
+        return true
+    }
+
     func openShareCenter(freedBytes: Int64? = nil) {
+        guard ensureSignedInOrPrompt(reasonKey: "cloud.loginRequiredShare") else { return }
         if let freedBytes, freedBytes > 0 {
             lastFreedBytesForShare = freedBytes
         } else if lastFreedBytesForShare == 0 && logStore.totalBytesFreed > 0 {
@@ -2678,10 +2699,11 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func bindFriendReferralCode(_ rawCode: String) async {
-        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
+    @discardableResult
+    func bindFriendReferralCode(_ rawCode: String) async -> Bool {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return false }
         let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !code.isEmpty else { return }
+        guard !code.isEmpty else { return false }
         isSavingReferral = true
         let res = await cloudService.bindReferralCode(code, token: token)
         isSavingReferral = false
@@ -2691,10 +2713,14 @@ final class AppViewModel: ObservableObject {
                 cloudAccount?.trialRemaining = trialRemaining
                 cloudAccount?.creditBalance = trialRemaining
             }
+            cloudAccount?.hasBoundReferrer = true
+            cloudAccount?.canBindReferrer = false
             showToast(L10n.t("share.bindOkToast"))
             await refreshReferralSummary()
+            return true
         case .failure(let err):
             showToast(err.localizedDescription, isError: true)
+            return false
         }
     }
 

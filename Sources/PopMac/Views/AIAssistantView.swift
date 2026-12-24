@@ -686,6 +686,7 @@ struct AIConfigFormView: View {
     @State private var cloudOTPInput = ""
     @State private var otpSent = false
     @State private var redeemCodeInput = ""
+    @State private var friendRefCodeInput = ""
     @State private var lockedPreviewPreset: AIProviderPreset? = nil
 
     private var isMember: Bool { viewModel.isLifetimeMember }
@@ -914,6 +915,33 @@ struct AIConfigFormView: View {
                                 }
                             }
                         }
+                    }
+                }
+
+                // Pre-payment optional friend share code binding (for non-members who haven't bound yet)
+                if !acc.isLifetimeMember && acc.canBindReferrer {
+                    DisclosureGroup {
+                        HStack(spacing: 8) {
+                            TextField(L10n.t("share.bindCodePh"), text: $friendRefCodeInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12, design: .monospaced))
+                            SecondaryOutlineButton(
+                                title: viewModel.isSavingReferral ? "..." : L10n.t("share.bindBtn"),
+                                icon: "checkmark.seal",
+                                disabled: viewModel.isSavingReferral || friendRefCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).count < 4
+                            ) {
+                                Task {
+                                    if await viewModel.bindFriendReferralCode(friendRefCodeInput) {
+                                        friendRefCodeInput = ""
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Label(L10n.t("share.prePayBindTitle"), systemImage: "gift.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(PulseTheme.primaryDark)
                     }
                 }
 

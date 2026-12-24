@@ -262,7 +262,9 @@ struct AppUninstallerView: View {
                             tint: PulseTheme.coral,
                             disabled: viewModel.selectedUninstallCount == 0 || viewModel.isUninstallingApp
                         ) {
-                            showUninstallConfirm = true
+                            if viewModel.ensureSignedInOrPrompt() {
+                                showUninstallConfirm = true
+                            }
                         }
                     }
 

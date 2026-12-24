@@ -271,6 +271,90 @@ final class L10n: ObservableObject {
             .en: "GitHub Open Source", .zhHans: "GitHub 开源仓库", .zhHant: "GitHub 開源儲存庫",
             .ja: "GitHub ソースコード", .de: "GitHub Open Source", .ko: "GitHub 오픈소스", .fr: "Code source GitHub"
         ],
+        "menu.language": [
+            .en: "Language", .zhHans: "语言", .zhHant: "語言",
+            .ja: "言語", .de: "Sprache", .ko: "언어", .fr: "Langue"
+        ],
+        "menu.file": [
+            .en: "File", .zhHans: "文件", .zhHant: "檔案",
+            .ja: "ファイル", .de: "Ablage", .ko: "파일", .fr: "Fichier"
+        ],
+        "menu.edit": [
+            .en: "Edit", .zhHans: "编辑", .zhHant: "編輯",
+            .ja: "編集", .de: "Bearbeiten", .ko: "편집", .fr: "Édition"
+        ],
+        "menu.view": [
+            .en: "View", .zhHans: "视图", .zhHant: "顯示方式",
+            .ja: "表示", .de: "Darstellung", .ko: "보기", .fr: "Présentation"
+        ],
+        "menu.window": [
+            .en: "Window", .zhHans: "窗口", .zhHant: "視窗",
+            .ja: "ウインドウ", .de: "Fenster", .ko: "윈도우", .fr: "Fenêtre"
+        ],
+        "menu.help": [
+            .en: "Help", .zhHans: "帮助", .zhHant: "輔助說明",
+            .ja: "ヘルプ", .de: "Hilfe", .ko: "도움말", .fr: "Aide"
+        ],
+        "menu.services": [
+            .en: "Services", .zhHans: "服务", .zhHant: "服務",
+            .ja: "サービス", .de: "Dienste", .ko: "서비스", .fr: "Services"
+        ],
+        "menu.hideApp": [
+            .en: "Hide PopMac", .zhHans: "隐藏 PopMac", .zhHant: "隱藏 PopMac",
+            .ja: "PopMac を隠す", .de: "PopMac ausblenden", .ko: "PopMac 가리기", .fr: "Masquer PopMac"
+        ],
+        "menu.hideOthers": [
+            .en: "Hide Others", .zhHans: "隐藏其他", .zhHant: "隱藏其他",
+            .ja: "ほかを隠す", .de: "Andere ausblenden", .ko: "기타 가리기", .fr: "Masquer les autres"
+        ],
+        "menu.showAll": [
+            .en: "Show All", .zhHans: "全部显示", .zhHant: "全部顯示",
+            .ja: "すべてを表示", .de: "Alle einblenden", .ko: "모두 보기", .fr: "Tout afficher"
+        ],
+        "menu.quitApp": [
+            .en: "Quit PopMac", .zhHans: "退出 PopMac", .zhHant: "結束 PopMac",
+            .ja: "PopMac を終了", .de: "PopMac beenden", .ko: "PopMac 종료", .fr: "Quitter PopMac"
+        ],
+        "menu.close": [
+            .en: "Close", .zhHans: "关闭窗口", .zhHant: "關閉視窗",
+            .ja: "閉じる", .de: "Schließen", .ko: "닫기", .fr: "Fermer"
+        ],
+        "menu.cut": [
+            .en: "Cut", .zhHans: "剪切", .zhHant: "剪下",
+            .ja: "カット", .de: "Ausschneiden", .ko: "오려두기", .fr: "Couper"
+        ],
+        "menu.copy": [
+            .en: "Copy", .zhHans: "拷贝", .zhHant: "拷貝",
+            .ja: "コピー", .de: "Kopieren", .ko: "복사하기", .fr: "Copier"
+        ],
+        "menu.paste": [
+            .en: "Paste", .zhHans: "粘贴", .zhHant: "貼上",
+            .ja: "ペースト", .de: "Einsetzen", .ko: "붙여넣기", .fr: "Coller"
+        ],
+        "menu.delete": [
+            .en: "Delete", .zhHans: "删除", .zhHant: "刪除",
+            .ja: "削除", .de: "Löschen", .ko: "삭제", .fr: "Supprimer"
+        ],
+        "menu.selectAll": [
+            .en: "Select All", .zhHans: "全选", .zhHant: "全選",
+            .ja: "すべてを選択", .de: "Alle auswählen", .ko: "전체 선택", .fr: "Tout sélectionner"
+        ],
+        "menu.minimize": [
+            .en: "Minimize", .zhHans: "最小化", .zhHant: "縮到最小",
+            .ja: "しまう", .de: "Im Dock ablegen", .ko: "최소화", .fr: "Placer dans le Dock"
+        ],
+        "menu.zoom": [
+            .en: "Zoom", .zhHans: "缩放", .zhHant: "縮放",
+            .ja: "拡大/縮小", .de: "Zoomen", .ko: "확대/축소", .fr: "Réduire/agrandir"
+        ],
+        "menu.bringAllToFront": [
+            .en: "Bring All to Front", .zhHans: "前置全部窗口", .zhHant: "將此程式所有視窗移至最前",
+            .ja: "すべてを手前に移動", .de: "Alle nach vorne bringen", .ko: "모두 앞으로 가져오기", .fr: "Tout ramener au premier plan"
+        ],
+        "menu.fullScreen": [
+            .en: "Toggle Full Screen", .zhHans: "切换全屏", .zhHant: "切換全螢幕",
+            .ja: "フルスクリーン切替", .de: "Vollbild ein/aus", .ko: "전체 화면 전환", .fr: "Plein écran"
+        ],
         "about.versionFmt": [
             .en: "Version %@ (Build %@)", .zhHans: "版本 %@（Build %@）", .zhHant: "版本 %@（Build %@）",
             .ja: "バージョン %@ (Build %@)", .de: "Version %@ (Build %@)", .ko: "버전 %@ (Build %@)", .fr: "Version %@ (Build %@)"

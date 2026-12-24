@@ -31,6 +31,8 @@ struct PopMacCloudAccount: Sendable, Equatable {
     var deviceLimit: Int = 5
     var deviceWarning: Bool = false
     var deviceWarningMessage: String? = nil
+    var hasBoundReferrer: Bool = false
+    var canBindReferrer: Bool = false
 }
 
 enum PopMacPayoutMethod: String, CaseIterable, Identifiable, Sendable {
@@ -278,7 +280,9 @@ actor PopMacCloudService {
                 deviceCount: (userObj["deviceCount"] as? Int) ?? 0,
                 deviceLimit: (userObj["deviceLimit"] as? Int) ?? 5,
                 deviceWarning: (userObj["deviceWarning"] as? Bool) ?? false,
-                deviceWarningMessage: userObj["deviceWarningMessage"] as? String
+                deviceWarningMessage: userObj["deviceWarningMessage"] as? String,
+                hasBoundReferrer: (userObj["hasBoundReferrer"] as? Bool) ?? false,
+                canBindReferrer: (userObj["canBindReferrer"] as? Bool) ?? (!isMember)
             )
             return .success((token, account, bonus))
         } catch {
@@ -325,7 +329,9 @@ actor PopMacCloudService {
                 deviceCount: (userObj["deviceCount"] as? Int) ?? 0,
                 deviceLimit: (userObj["deviceLimit"] as? Int) ?? 5,
                 deviceWarning: (userObj["deviceWarning"] as? Bool) ?? false,
-                deviceWarningMessage: userObj["deviceWarningMessage"] as? String
+                deviceWarningMessage: userObj["deviceWarningMessage"] as? String,
+                hasBoundReferrer: (userObj["hasBoundReferrer"] as? Bool) ?? false,
+                canBindReferrer: (userObj["canBindReferrer"] as? Bool) ?? (!isMember)
             )
             return .success(account)
         } catch {

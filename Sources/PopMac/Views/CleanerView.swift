@@ -73,7 +73,9 @@ struct CleanerView: View {
                                 icon: "sparkles",
                                 disabled: viewModel.isCleaningJunk || viewModel.selectedJunkBytes == 0
                             ) {
-                                showCleanConfirm = true
+                                if viewModel.ensureSignedInOrPrompt() {
+                                    showCleanConfirm = true
+                                }
                             }
                         }
                     }
@@ -143,18 +145,20 @@ struct CleanerView: View {
                         ) {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 Text(L10n.t("cleaner.foundPrefix"))
-                                    .font(.system(size: 20, weight: .bold))
-                                    .foregroundColor(PulseTheme.textPrimary)
-                                Text(ByteFormatter.string(totalBytesThisGroup))
-                                    .font(.system(size: 21, weight: .heavy, design: .rounded))
-                                    .foregroundColor(PulseTheme.coral)
-                                Text(L10n.t("cleaner.reclaimableSelected"))
                                     .font(.system(size: 19, weight: .bold))
                                     .foregroundColor(PulseTheme.textPrimary)
+                                Text(ByteFormatter.string(totalBytesThisGroup))
+                                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                                    .foregroundColor(PulseTheme.coral)
+                                Text(L10n.t("cleaner.reclaimableSelected"))
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(PulseTheme.textPrimary)
                                 Text(ByteFormatter.string(selectedBytesThisGroup))
-                                    .font(.system(size: 21, weight: .heavy, design: .rounded))
+                                    .font(.system(size: 20, weight: .heavy, design: .rounded))
                                     .foregroundColor(PulseTheme.coral)
                             }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.80)
                         } trailing: {
                             HStack(spacing: 10) {
                                 if !viewModel.hasFullDiskAccess {
@@ -239,7 +243,9 @@ struct CleanerView: View {
 
                                 let cleanDisabled = viewModel.isCleaningJunk || selectedBytesThisGroup == 0
                                 Button {
-                                    showCleanConfirm = true
+                                    if viewModel.ensureSignedInOrPrompt() {
+                                        showCleanConfirm = true
+                                    }
                                 } label: {
                                     HStack(spacing: 6) {
                                         Image(systemName: "sparkles")
@@ -759,7 +765,9 @@ private struct JunkCategoryCard: View {
                 // Direct Empty Trash button on Trash Bin row for instant 1-click removal
                 if category.id == "trash_bin" && category.fileCount > 0 {
                     Button {
-                        showEmptyTrashConfirm = true
+                        if viewModel.ensureSignedInOrPrompt() {
+                            showEmptyTrashConfirm = true
+                        }
                     } label: {
                         HStack(spacing: 4) {
                             if viewModel.isCleaningJunk {
@@ -1041,7 +1049,9 @@ private struct JunkCategoryCard: View {
             .help(L10n.t("common.revealFinder"))
 
             Button {
-                pendingDeleteItem = item
+                if viewModel.ensureSignedInOrPrompt() {
+                    pendingDeleteItem = item
+                }
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 13.5))
@@ -1329,7 +1339,9 @@ private struct JunkDetailSheet: View {
                     tint: liveCategory.id == "trash_bin" ? PulseTheme.coral : PulseTheme.primary,
                     disabled: selectedItems.isEmpty || viewModel.isCleaningJunk
                 ) {
-                    pendingDeletePaths = Set(selectedItems.map(\.path))
+                    if viewModel.ensureSignedInOrPrompt() {
+                        pendingDeletePaths = Set(selectedItems.map(\.path))
+                    }
                 }
             }
             .padding(.horizontal, 16)

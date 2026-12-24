@@ -44,7 +44,9 @@ struct DuplicateFilesView: View {
                             icon: "trash",
                             disabled: selectedCopyCount == 0 || viewModel.isCleaningDuplicates
                         ) {
-                            showTrashConfirm = true
+                            if viewModel.ensureSignedInOrPrompt() {
+                                showTrashConfirm = true
+                            }
                         }
                     }
                     .padding(.horizontal, 24)
@@ -102,7 +104,9 @@ struct DuplicateFilesView: View {
                                     icon: "trash",
                                     disabled: selectedCopyCount == 0 || viewModel.isCleaningDuplicates
                                 ) {
-                                    showTrashConfirm = true
+                                    if viewModel.ensureSignedInOrPrompt() {
+                                        showTrashConfirm = true
+                                    }
                                 }
                             }
                         } else {

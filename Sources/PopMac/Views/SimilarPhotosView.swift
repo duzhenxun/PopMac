@@ -60,7 +60,9 @@ struct SimilarPhotosView: View {
                     icon: "trash",
                     disabled: selectedCount == 0 || viewModel.isCleaningSimilarPhotos
                 ) {
-                    showTrashConfirm = true
+                    if viewModel.ensureSignedInOrPrompt() {
+                        showTrashConfirm = true
+                    }
                 }
             }
         }
