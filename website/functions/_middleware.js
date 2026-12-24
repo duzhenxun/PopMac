@@ -260,6 +260,7 @@ ${headSeo}
       --shadow-lg: 0 24px 60px rgba(10, 42, 28, 0.12);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { overflow-x: clip; max-width: 100%; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", sans-serif;
       background: var(--bg);
@@ -385,6 +386,16 @@ ${headSeo}
       .nav-links { display: none; }
       .guide-grid, .related-grid { grid-template-columns: 1fr; }
     }
+    @media (max-width: 640px) {
+      .container { padding: 0 16px; }
+      .nav { height: 60px; }
+      .hero { padding: 36px 0 26px; }
+      .cta-row { flex-direction: column; align-items: stretch; }
+      .cta-row .btn { width: 100%; }
+      .lang-menu { width: min(220px, calc(100vw - 24px)); }
+      .gk-cmd { max-width: 100%; }
+      .gk-cmd code { min-width: 0; overflow-x: auto; }
+    }
   </style>
 </head>
 <body>
@@ -408,7 +419,6 @@ ${headSeo}
           </button>
           <div class="lang-menu">${langMenuLinks}</div>
         </div>
-        <a class="btn btn-primary btn-sm" href="/releases/latest/PopMac.dmg">${escapeHtml(chrome.download)}</a>
       </div>
     </div>
   </header>

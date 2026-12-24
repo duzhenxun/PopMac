@@ -31,7 +31,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
@@ -39,6 +39,8 @@
       color: var(--text);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+      max-width: 100%;
     }
 
     a { color: inherit; text-decoration: none; }
@@ -275,7 +277,7 @@
 
     .hero-inner {
       text-align: center;
-      max-width: 780px;
+      max-width: 920px;
       margin: 0 auto;
     }
 
@@ -291,6 +293,7 @@
       font-size: 13px;
       font-weight: 600;
       margin-bottom: 20px;
+      max-width: 100%;
     }
 
     .badge-dot {
@@ -299,14 +302,16 @@
       border-radius: 50%;
       background: var(--primary);
       box-shadow: 0 0 0 4px rgba(8, 184, 115, 0.22);
+      flex-shrink: 0;
     }
 
     h1 {
-      font-size: clamp(34px, 5vw, 54px);
-      line-height: 1.14;
-      letter-spacing: -0.03em;
+      font-size: clamp(26px, 3.8vw, 48px);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
       font-weight: 800;
       margin-bottom: 18px;
+      text-wrap: balance;
     }
 
     .gradient-text {
@@ -721,6 +726,14 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      max-width: 240px;
+    }
+
+    #authNavText {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: block;
     }
 
     .modal-backdrop {
@@ -1025,6 +1038,47 @@
       .grid-3, .guides-grid, .steps, .ai-box, .pricing-grid { grid-template-columns: 1fr; }
       .ai-box { padding: 28px 22px; }
     }
+
+    @media (max-width: 640px) {
+      .container { padding: 0 16px; }
+      .nav { height: 60px; gap: 8px; }
+      .brand { font-size: 17px; gap: 8px; flex-shrink: 0; }
+      .brand img { width: 30px; height: 30px; }
+      .nav-actions { gap: 6px; min-width: 0; }
+      .lang-btn { padding: 5px 9px; font-size: 12px; }
+      .lang-menu { width: min(224px, calc(100vw - 24px)); }
+      .account-pill { max-width: 150px; padding: 5px 10px; font-size: 12px; }
+      .hero { padding: 42px 0 36px; }
+      section { padding: 44px 0; }
+      .badge { font-size: 12px; padding: 5px 11px; }
+      h1 { font-size: clamp(24px, 6.8vw, 34px); line-height: 1.24; }
+      .hero-sub { font-size: 15px; margin-bottom: 22px; }
+      .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
+      .hero-cta .btn { width: 100%; }
+      .ai-hero-pills { gap: 7px; }
+      .ai-hero-pill { font-size: 12px; padding: 5px 10px; }
+      .showcase-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+        justify-content: flex-start;
+        scrollbar-width: none;
+      }
+      .showcase-tabs::-webkit-scrollbar { display: none; }
+      .showcase-tab { white-space: nowrap; flex-shrink: 0; font-size: 12.5px; padding: 7px 11px; }
+      .redeem-bar { padding: 18px 16px; }
+      .redeem-input-group { min-width: 0; width: 100%; max-width: none; flex-direction: column; }
+      .redeem-input-group .btn { width: 100%; }
+      .install-card { padding: 22px 18px; }
+      .faq-item { padding: 14px 15px; }
+      .faq-item summary { font-size: 14.5px; }
+      .gk-cmd { max-width: 100%; }
+      .gk-cmd code { min-width: 0; overflow-x: auto; }
+      .ai-box h2 { font-size: 23px; }
+      .modal-card { padding: 22px 18px; }
+    }
   </style>
 </head>
 <body>
@@ -1063,7 +1117,6 @@
         <button class="account-pill" id="authNavBtn" type="button" onclick="openAuthModal()">
           <span id="authNavText" data-i18n="nav.login">Sign In</span>
         </button>
-        <a class="btn btn-primary btn-sm" id="navDownloadBtn" href="/releases/latest/PopMac.dmg" data-i18n="nav.download">Download for Mac</a>
       </div>
     </div>
   </header>
@@ -1077,8 +1130,8 @@
             <span id="versionBadge" data-i18n="hero.badge">AI-Powered Native Mac Cleaner · macOS 13+ Universal</span>
           </div>
           <h1>
-            <span data-i18n="hero.title1">AI-Powered Native Mac Cleaner —</span><br />
-            <span class="gradient-text" data-i18n="hero.title2">Clean, Monitor & Explain Every Item with AI</span>
+            <span data-i18n="hero.title1">AI-Powered Native Mac Cleaner</span><br />
+            <span class="gradient-text" data-i18n="hero.title2">Clean, Monitor &amp; Understand Every Item</span>
           </h1>
           <p class="hero-sub" data-i18n="hero.sub">
             Pure SwiftUI macOS cleaner with built-in AI Advisor: ask “Can I delete this?” on any cache, process, port, or LaunchAgent, or batch-classify dozens of items in one click—plus free disk cleaning, real-time telemetry, app uninstaller & YARA security audit.
@@ -1702,8 +1755,10 @@
       metaText.textContent = parts.join(" · ");
 
       const dlUrl = releaseData.downloadUrl || "/releases/latest/PopMac.dmg";
-      document.getElementById("heroDownloadBtn").href = dlUrl;
-      document.getElementById("navDownloadBtn").href = dlUrl;
+      const heroDl = document.getElementById("heroDownloadBtn");
+      if (heroDl) heroDl.href = dlUrl;
+      const navDl = document.getElementById("navDownloadBtn");
+      if (navDl) navDl.href = dlUrl;
       if (releaseData.githubReleaseUrl) {
         document.getElementById("githubReleaseBtn").href = releaseData.githubReleaseUrl;
       }

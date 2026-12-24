@@ -57,8 +57,8 @@ export const HOME_SEO = {
       "AI-powered native SwiftUI Mac cleaner for Apple Silicon & Intel. Ask built-in AI before deleting any cache, port, or startup item—plus free disk cleanup, app uninstaller, CPU temp monitor & YARA audit. Optional $1.99 Lifetime AI.",
     keywords:
       "AI Mac cleaner, Mac cleaner, macOS cleaner, AI macOS assistant, Apple computer cleaning tool, free up Mac storage, clean Mac cache, Xcode cache cleaner, Mac app uninstaller, CleanMyMac alternative, Apple Silicon temperature monitor, Mac port manager",
-    heroTitle1: "AI-Powered Native Mac Cleaner —",
-    heroTitle2: "Clean, Monitor & Explain Every Item with AI",
+    heroTitle1: "AI-Powered Native Mac Cleaner",
+    heroTitle2: "Clean, Monitor & Understand Every Item",
     heroSub:
       "Pure SwiftUI macOS cleaner with built-in AI Advisor: ask “Can I delete this?” on any cache, process, port, or LaunchAgent, or batch-classify dozens of items in one click—plus free disk cleaning, real-time telemetry, app uninstaller & YARA security audit.",
     featTitle: "Nine native modules supercharged by built-in AI",
@@ -70,8 +70,8 @@ export const HOME_SEO = {
       "新一代接入 AI 的原生 SwiftUI 苹果电脑清理工具：任意缓存、进程、端口或开机启动项一键问「能不能删 AI」或批量智能分类；深度垃圾与开发缓存清理、软件彻底卸载、Apple Silicon 温度监控与 YARA 安全审计永久免费，$1.99 买断终身 AI。",
     keywords:
       "AI苹果电脑清理工具, AI Mac清理软件, 苹果电脑清理工具, Mac清理软件, macOS清理工具, Mac垃圾清理, Xcode缓存清理, Mac彻底卸载软件, CleanMyMac免费替代, 苹果电脑性能监控, Mac端口占用查看, Mac安全体检",
-    heroTitle1: "接入 AI 的原生苹果电脑清理工具，",
-    heroTitle2: "缓存、端口与启动项一键由 AI 看懂",
+    heroTitle1: "AI 驱动的原生 Mac 清理工具",
+    heroTitle2: "缓存、端口与启动项一键看懂",
     heroSub:
       "纯 SwiftUI 原生打造：深度缓存清理、实时 CPU/温度/GPU 监控、完整应用卸载、端口与安全审计永久免费；内置 AI 助手支持单条问「能不能删」与一键批量智能分类，彻底告别盲删踩坑。",
     featTitle: "九大原生核心能力，全面接入 AI 智能诊断",
@@ -83,8 +83,8 @@ export const HOME_SEO = {
       "接入內建 AI 的原生 SwiftUI 蘋果電腦清理工具：任意快取、程序、連接埠或啟動項一鍵問 AI 或批次分類；深度清理、徹底解除安裝、即時監控與安全稽核永久免費，$1.99 一次買斷終身 AI。",
     keywords:
       "AI蘋果電腦清理工具, AI Mac清理軟體, 蘋果電腦清理工具, Mac清理軟體, macOS系統清理, Mac空間釋放, Mac徹底解除安裝, CleanMyMac替代方案",
-    heroTitle1: "接入 AI 的原生蘋果電腦清理工具，",
-    heroTitle2: "快取、連接埠與啟動項一鍵由 AI 看懂",
+    heroTitle1: "AI 驅動的原生 Mac 清理工具",
+    heroTitle2: "快取、連接埠與啟動項一鍵看懂",
     heroSub:
       "純 SwiftUI 原生打造：深度快取清理、即時監控、完整解除安裝與安全稽核永久免費；內建 AI 助手支援單筆諮詢與一鍵批次分類，告別盲刪風險。",
     featTitle: "九大原生核心能力，全面接入 AI 智慧診斷",
@@ -96,8 +96,8 @@ export const HOME_SEO = {
       "AI アドバイザー内蔵の純粋 SwiftUI 製 Mac クリーナー。「これ消して大丈夫？」をキャッシュ・ポート・起動項目ごとに AI が即答＆一括分類。容量解放・完全削除・温度監視・YARA 監査は永久無料、AI は $1.99 買い切り。",
     keywords:
       "AI Mac クリーナー, Mac クリーナー, Mac 掃除 アプリ, macOS 容量 解放, Mac キャッシュ 削除, Mac アプリ 完全削除, CleanMyMac 代替 無料, Apple Silicon 温度 監視, Mac ポート 確認",
-    heroTitle1: "AI 搭載ネイティブ Mac クリーナー。",
-    heroTitle2: "キャッシュもポートも AI が一瞬で判定",
+    heroTitle1: "AI 搭載ネイティブ Mac クリーナー",
+    heroTitle2: "キャッシュもポートも一瞬で判定",
     heroSub:
       "純粋 SwiftUI で作られた Mac クリーナー＆システム管理。容量解放・完全削除・温度監視は永久無料、内蔵 AI が「消して安全か」を個別診断＆一括分類します。",
     featTitle: "内蔵 AI で進化した 9 つのネイティブ機能",
@@ -109,8 +109,8 @@ export const HOME_SEO = {
       "Nativer SwiftUI Mac Cleaner mit integrierter KI: Frag „Kann ich das löschen?“ für jeden Cache, Port oder LaunchAgent oder klassifiziere alles per Klick. Kerntools gratis, $1.99 Lifetime KI ohne Abo.",
     keywords:
       "KI Mac Cleaner, Mac Cleaner, Mac aufräumen, macOS Speicher freigeben, Mac Cache leeren, Mac Apps restlos deinstallieren, CleanMyMac Alternative kostenlos, Apple Silicon Temperatur Monitor",
-    heroTitle1: "KI-gestützter nativer Mac Cleaner —",
-    heroTitle2: "Jeden Cache, Port & Prozess per KI verstehen",
+    heroTitle1: "KI-gestützter nativer Mac Cleaner",
+    heroTitle2: "Jeden Cache & Port sofort verstehen",
     heroSub:
       "Reines SwiftUI: Systemreinigung, Echtzeit-Monitor, App-Deinstaller & Sicherheits-Audit dauerhaft gratis — plus integrierter KI-Berater für Einzelprüfung & 1-Klick-Stapelanalyse.",
     featTitle: "Neun native Module verstärkt durch integrierte KI",
@@ -122,8 +122,8 @@ export const HOME_SEO = {
       "내장 AI 어드바이저가 결합된 순수 SwiftUI 맥 클리너. 캐시·프로세스·포트·시작 항목을 ‘지워도 되나요?’ 원클릭 AI 진단 및 일괄 분류. 핵심 정리·완전 삭제·모니터링 무료, $1.99 평생 AI 잠금 해제.",
     keywords:
       "AI 맥 클리너, 맥 클리너, 맥북 정리 프로그램, macOS 저장공간 정리, 맥 캐시 삭제, 맥 앱 완전 삭제, CleanMyMac 대안 무료, 애플 실리콘 온도 모니터링",
-    heroTitle1: "AI를 품은 네이티브 맥 클리너,",
-    heroTitle2: "캐시·포트·시작 항목을 AI가 한눈에 판정",
+    heroTitle1: "AI 탑재 네이티브 맥 클리너",
+    heroTitle2: "캐시·포트·시작 항목 한눈에 판정",
     heroSub:
       "순수 SwiftUI 네이티브 앱: 핵심 정리·앱 완전 삭제·실시간 모니터링·보안 감사는 평생 무료, 내장 AI가 삭제 안전성과 역할을 즉시 설명해 줍니다.",
     featTitle: "내장 AI로 더 강력해진 9가지 네이티브 핵심 기능",
@@ -135,8 +135,8 @@ export const HOME_SEO = {
       "Nettoyeur Mac SwiftUI natif propulsé par l'IA : demandez « Puis-je supprimer ceci ? » sur tout cache, port ou LaunchAgent, ou classez tout en un clic. Outils essentiels gratuits, $1.99 IA à vie.",
     keywords:
       "nettoyeur Mac IA, nettoyeur Mac, nettoyer son Mac, libérer espace disque Mac, vider cache Mac, désinstaller app Mac complètement, alternative CleanMyMac gratuite",
-    heroTitle1: "Nettoyeur Mac natif propulsé par l'IA —",
-    heroTitle2: "Nettoyez, surveillez et comprenez tout en un clic",
+    heroTitle1: "Nettoyeur Mac natif avec IA",
+    heroTitle2: "Nettoyez et comprenez en un clic",
     heroSub:
       "100 % SwiftUI natif : nettoyage, désinstalleur, télémétrie et audit YARA gratuits à vie, enrichis d'un conseiller IA intégré pour diagnostiquer caches, ports et processus sans erreur.",
     featTitle: "Neuf modules natifs augmentés par l'IA intégrée",
