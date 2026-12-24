@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuBarMonitorView: View {
     @ObservedObject var viewModel: AppViewModel
+    @Environment(\.openWindow) private var openWindow
     @State private var hoveredAction: String? = nil
 
     var body: some View {
@@ -164,31 +165,42 @@ struct MenuBarMonitorView: View {
         .frame(width: 326)
         .background(PulseTheme.canvasBg)
         .preferredColorScheme(.light)
+        .onAppear {
+            PopMacWindowRouter.openMainWindowCallback = { [openWindow] in
+                NSApp.setActivationPolicy(.regular)
+                openWindow(id: PopMacWindowRouter.mainWindowID)
+                DispatchQueue.main.async {
+                    PopMacWindowRouter.bringMainWindowToFront()
+                }
+            }
+        }
     }
 
     private func actionPill(id: String, title: String, isPrimary: Bool, action: @escaping () -> Void) -> some View {
         let hovered = hoveredAction == id
-        return Text(title)
-            .font(.system(size: 11.5, weight: isPrimary ? .semibold : .medium))
-            .foregroundColor(isPrimary ? .white : PulseTheme.textPrimary)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5.5)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(
-                        isPrimary
-                            ? (hovered ? PulseTheme.primaryDark : PulseTheme.primary)
-                            : (hovered ? PulseTheme.primaryTint : Color.white)
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(isPrimary ? Color.clear : (hovered ? PulseTheme.primaryBorder : PulseTheme.cardBorder), lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .onHover { hoveredAction = $0 ? id : (hoveredAction == id ? nil : hoveredAction) }
-            .onTapGesture(perform: action)
+        return Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: isPrimary ? .semibold : .medium))
+                .foregroundColor(isPrimary ? .white : PulseTheme.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            isPrimary
+                                ? (hovered ? PulseTheme.primaryDark : PulseTheme.primary)
+                                : (hovered ? PulseTheme.primaryTint : Color.white)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(isPrimary ? Color.clear : (hovered ? PulseTheme.primaryBorder : PulseTheme.cardBorder), lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hoveredAction = $0 ? id : (hoveredAction == id ? nil : hoveredAction) }
     }
 
     private func miniTile(title: String, value: String, sub: String, color: Color) -> some View {
@@ -216,7 +228,20 @@ struct MenuBarMonitorView: View {
         if let section {
             viewModel.selectedSection = section
         }
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first(where: { !($0 is NSPanel) })?.makeKeyAndOrderFront(nil)
+        let popoverWin = NSApp.keyWindow
+        NSApp.setActivationPolicy(.regular)
+        openWindow(id: PopMacWindowRouter.mainWindowID)
+
+        DispatchQueue.main.async {
+            PopMacWindowRouter.bringMainWindowToFront()
+            if let popoverWin,
+               !popoverWin.canBecomeMain,
+               NSStringFromClass(type(of: popoverWin)).contains("MenuBarExtra") {
+                popoverWin.orderOut(nil)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            PopMacWindowRouter.bringMainWindowToFront()
+        }
     }
 }

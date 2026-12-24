@@ -99,6 +99,9 @@ struct RiskDetectionView: View {
                 VStack(spacing: 16) {
                     if mode == .privacyOnly {
                         if let tcc = report?.tccEntries, !tcc.isEmpty {
+                            if !viewModel.hasFullDiskAccess {
+                                privacyFDACompactBanner
+                            }
                             tccAuditCard(tcc)
                         } else if viewModel.isScanningRisk {
                             VStack(spacing: 12) {
@@ -111,6 +114,8 @@ struct RiskDetectionView: View {
                             .padding(.vertical, 48)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+                        } else if !viewModel.hasFullDiskAccess {
+                            privacyFDAGuideCard
                         } else {
                             EmptyStateCard(
                                 icon: "hand.raised.fill",
@@ -349,6 +354,114 @@ struct RiskDetectionView: View {
                 onCancel: { editingWhitelistEntry = nil }
             )
         }
+        .onChange(of: viewModel.hasFullDiskAccess) { granted in
+            if granted && mode == .privacyOnly && !viewModel.isScanningRisk {
+                Task { await viewModel.runRiskScan() }
+            }
+        }
+    }
+
+    // MARK: - Privacy Full Disk Access Guide Cards
+
+    private var privacyFDAGuideCard: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(PulseTheme.amberTint)
+                    .frame(width: 56, height: 56)
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundColor(PulseTheme.amber)
+            }
+
+            Text(L10n.t("security.privacy.fdaTitle"))
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(PulseTheme.textPrimary)
+
+            Text(L10n.t("security.privacy.fdaSub"))
+                .font(.system(size: 13))
+                .foregroundColor(PulseTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+
+            Button {
+                viewModel.openFullDiskAccessGuide()
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "hand.draw.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(L10n.t("perm.grantFDA"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(PulseTheme.primary)
+                )
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 42)
+        .padding(.horizontal, 24)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(PulseTheme.amber.opacity(0.35), lineWidth: 1)
+        )
+    }
+
+    private var privacyFDACompactBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(PulseTheme.amber)
+
+            Text(L10n.t("security.privacy.fdaBannerSub"))
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundColor(PulseTheme.textPrimary)
+
+            Spacer()
+
+            Button {
+                viewModel.openFullDiskAccessGuide()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "hand.draw.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text(L10n.t("perm.grantFDA"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                }
+                .foregroundColor(PulseTheme.amber)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(PulseTheme.amberTint)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(PulseTheme.amber.opacity(0.4), lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PulseTheme.amber.opacity(0.35), lineWidth: 1)
+        )
     }
 
     // MARK: - Deep Malware Scan Live Progress & Result Cards

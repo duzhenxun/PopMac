@@ -157,28 +157,6 @@ struct StorageCleanerHubView: View {
         switch viewModel.activeCleanupTab {
         case .junk:
             HStack(spacing: 8) {
-                // Permission status pill (uses onTapGesture to avoid macOS focus ring)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(viewModel.hasFullDiskAccess ? PulseTheme.primary : PulseTheme.amber)
-                        .frame(width: 6, height: 6)
-                    Text(viewModel.hasFullDiskAccess ? L10n.t("perm.fdaGranted") : L10n.t("perm.standard"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(viewModel.hasFullDiskAccess ? PulseTheme.primaryDark : PulseTheme.amber)
-                        .lineLimit(1)
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(viewModel.hasFullDiskAccess ? PulseTheme.primaryTint : PulseTheme.amberTint)
-                )
-                .contentShape(Capsule())
-                .onTapGesture {
-                    viewModel.openFullDiskAccessGuide()
-                }
-
                 if viewModel.isScanningJunk {
                     SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
                         viewModel.stopJunkScan()
