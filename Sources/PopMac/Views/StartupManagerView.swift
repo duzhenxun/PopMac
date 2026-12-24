@@ -199,6 +199,7 @@ struct StartupManagerView: View {
                     inspectingItem = nil
                 }
             )
+            .disableMacFocusRing()
         }
     }
 

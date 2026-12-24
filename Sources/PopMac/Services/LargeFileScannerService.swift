@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct LargeFileProgress: Sendable {
@@ -7,7 +8,23 @@ struct LargeFileProgress: Sendable {
 }
 
 actor LargeFileScannerService {
-    func scan(
+    nonisolated func scan(
+        folder: URL,
+        minSizeBytes: Int64,
+        exclusions: [String],
+        progress: @escaping @Sendable (LargeFileProgress) async -> Void
+    ) async -> [LargeFileItem] {
+        let worker = Task.detached(priority: .utility) {
+            await Self.performScan(folder: folder, minSizeBytes: minSizeBytes, exclusions: exclusions, progress: progress)
+        }
+        return await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+    }
+
+    private nonisolated static func performScan(
         folder: URL,
         minSizeBytes: Int64,
         exclusions: [String],
@@ -69,7 +86,11 @@ actor LargeFileScannerService {
                 continue
             }
 
-            // Skip iCloud cloud-only files that aren't taking local disk space
+            // Skip iCloud / FileProvider dataless cloud-only placeholders (SF_DATALESS = 0x40000000)
+            var st = stat()
+            if lstat(path, &st) == 0 && (st.st_flags & 0x4000_0000) != 0 {
+                continue
+            }
             if vals.isUbiquitousItem == true,
                let status = try? fileURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus,
                status == .notDownloaded {
@@ -94,12 +115,13 @@ actor LargeFileScannerService {
                 foundBytes += size
             }
 
-            if scanned % 400 == 0 {
+            if scanned % 300 == 0 {
                 await progress(LargeFileProgress(
                     scannedCount: scanned,
                     foundCount: results.count,
                     foundBytes: foundBytes
                 ))
+                await Task.yield()
             }
         }
 

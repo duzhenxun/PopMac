@@ -2,71 +2,14 @@ import SwiftUI
 
 struct ResourceMonitorView: View {
     @ObservedObject var viewModel: AppViewModel
-    enum ProcessSortMode: String, CaseIterable, Identifiable {
-        case cpu
-        case memory
-        case pid
-        var id: String { rawValue }
-    }
-
-    @State private var searchText = ""
-    @State private var sortMode: ProcessSortMode = .cpu
-    @State private var selectedAICategory: AIItemCategory? = nil
-    @State private var pendingKill: ProcessItem? = nil
-    @State private var inspectingProcess: ProcessItem? = nil
-    @State private var hoveredProcessID: Int32? = nil
-
-    private var baseFilteredProcesses: [ProcessItem] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let list = viewModel.processes.filter { proc in
-            if q.isEmpty { return true }
-            let aiSummary = viewModel.processAIAnnotations[proc.aiAnnotationKey]?.summary ?? ""
-            return proc.name.localizedCaseInsensitiveContains(q)
-                || String(proc.pid).contains(q)
-                || proc.executablePath.localizedCaseInsensitiveContains(q)
-                || aiSummary.localizedCaseInsensitiveContains(q)
-        }
-        return list.sorted { a, b in
-            switch sortMode {
-            case .cpu:
-                if abs(a.cpuPercent - b.cpuPercent) > 0.05 { return a.cpuPercent > b.cpuPercent }
-                if a.memoryBytes != b.memoryBytes { return a.memoryBytes > b.memoryBytes }
-                return a.pid > b.pid
-            case .memory:
-                if a.memoryBytes != b.memoryBytes { return a.memoryBytes > b.memoryBytes }
-                if abs(a.cpuPercent - b.cpuPercent) > 0.05 { return a.cpuPercent > b.cpuPercent }
-                return a.pid > b.pid
-            case .pid:
-                // Descending PID puts newest processes at top and keeps row order rock-steady
-                return a.pid > b.pid
-            }
-        }
-    }
-
-    private var filteredProcesses: [ProcessItem] {
-        guard let cat = selectedAICategory else { return baseFilteredProcesses }
-        return baseFilteredProcesses.filter { viewModel.processAIAnnotations[$0.aiAnnotationKey]?.category == cat }
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top bar
+            // Clean Top Bar (Title + CPU Temperature Pill)
             HStack(spacing: 10) {
                 Text(L10n.t("res.title"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
-
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(PulseTheme.primary)
-                        .frame(width: 7, height: 7)
-                    Text(String(format: "%.1fs", viewModel.refreshInterval))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(PulseTheme.primaryDark)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(PulseTheme.primaryTint))
 
                 Spacer()
 
@@ -100,43 +43,15 @@ struct ResourceMonitorView: View {
                         }
                     }
 
-                    // 2x2 Real-Time Hardware Waveform Cards (CPU / GPU / Memory / Disk & Network)
+                    // 2x2 Real-Time Hardware Waveform Cards (CPU + Memory / Disk I/O + Network)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                         cpuCard
-                        gpuCard
                         memoryCard
-                        diskNetworkCard
+                        diskCard
+                        networkCard
                     }
-
-                    // Live Process Table
-                    processSection
                 }
                 .padding(22)
-            }
-        }
-        .alert(L10n.t("res.killTitle"), isPresented: Binding(
-            get: { pendingKill != nil },
-            set: { if !$0 { pendingKill = nil } }
-        )) {
-            Button(L10n.t("common.cancel"), role: .cancel) { pendingKill = nil }
-            if let proc = pendingKill {
-                Button(L10n.t("res.killNormal"), role: .destructive) {
-                    Task { await viewModel.terminateProcess(proc, force: false) }
-                    pendingKill = nil
-                }
-                Button(L10n.t("res.killForce"), role: .destructive) {
-                    Task { await viewModel.terminateProcess(proc, force: true) }
-                    pendingKill = nil
-                }
-            }
-        } message: {
-            if let proc = pendingKill {
-                Text(L10n.fmt("res.killMsg", proc.name, proc.pid))
-            }
-        }
-        .sheet(item: $inspectingProcess) { proc in
-            ProcessInspectorSheet(viewModel: viewModel, initialProcess: proc) {
-                inspectingProcess = nil
             }
         }
     }
@@ -249,78 +164,7 @@ struct ResourceMonitorView: View {
         .help(L10n.t("res.cpuDetailHint"))
     }
 
-    // MARK: - 2. GPU Live Card (IOAccelerator Real-time)
-
-    private var gpuCard: some View {
-        let t = viewModel.telemetry
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Label(L10n.t("res.gpu"), systemImage: "display")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(PulseTheme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-
-                Spacer(minLength: 4)
-                Text(String(format: "%.0f%%", t.gpuDevicePercent))
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundColor(t.gpuDevicePercent > 80 ? PulseTheme.coral : PulseTheme.purple)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-
-            HStack(spacing: 6) {
-                Text(t.gpuModel)
-                    .fontWeight(.semibold)
-                    .foregroundColor(PulseTheme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if t.gpuCoreCount > 0 {
-                    BadgePill(
-                        text: L10n.fmt("res.gpuCores", t.gpuCoreCount),
-                        fg: PulseTheme.purple,
-                        bg: PulseTheme.purpleTint
-                    )
-                }
-                Text(L10n.fmt("res.gpuRenderTiler", t.gpuRendererPercent, t.gpuTilerPercent))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 11.5))
-            .foregroundColor(PulseTheme.textSecondary)
-
-            LiveWaveformChart(
-                values: viewModel.telemetryHistory.map(\.gpuPercent),
-                maxValue: 100,
-                strokeColor: PulseTheme.purple,
-                height: 100
-            )
-
-            Spacer(minLength: 0)
-
-            HStack {
-                Text(L10n.fmt("res.gpuMem", ByteFormatter.memoryString(t.gpuInUseMemoryBytes), ByteFormatter.memoryString(t.gpuAllocMemoryBytes)))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 11.5))
-            .foregroundColor(PulseTheme.textSecondary)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .frame(height: 240)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .onTapGesture(count: 2) {
-            HardwareDetailWindowController.shared.show(.gpu, viewModel: viewModel)
-        }
-        .help(L10n.t("res.cardDetailHint"))
-    }
-
-    // MARK: - 3. Memory Live Card
+    // MARK: - 2. Memory Live Card
 
     private var memoryCard: some View {
         let t = viewModel.telemetry
@@ -466,122 +310,82 @@ struct ResourceMonitorView: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(PulseTheme.canvasBg))
     }
 
-    // MARK: - 4. Disk I/O & Network Live Card (Dual Stacked Live Waveforms)
+    // MARK: - 3. Dedicated Disk I/O Live Card (Double-click for per-app Disk Read/Write detail)
 
-    private var diskNetworkCard: some View {
+    private var diskCard: some View {
         let t = viewModel.telemetry
-        let maxNet = max(
-            1024 * 128,
-            viewModel.telemetryHistory.map { max($0.netDownBps, $0.netUpBps) }.max() ?? 1024 * 128
-        )
-        let maxDisk = max(
-            10.0,
-            viewModel.telemetryHistory.map { max($0.diskReadMBps, $0.diskWriteMBps) }.max() ?? 10.0
-        )
+        let readSeries = viewModel.telemetryHistory.map(\.diskReadMBps)
+        let writeSeries = viewModel.telemetryHistory.map(\.diskWriteMBps)
+        let peakRead = readSeries.max() ?? t.diskReadMBps
+        let peakWrite = writeSeries.max() ?? t.diskWriteMBps
+        let maxDisk = max(10.0, max(peakRead, peakWrite))
 
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Label(L10n.t("res.netDisk"), systemImage: "arrow.up.arrow.down.circle.fill")
+                Label(L10n.t("res.diskCardTitle"), systemImage: "internaldrive.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-
-                Spacer(minLength: 6)
-
-                BadgePill(text: t.activeInterface, fg: PulseTheme.teal, bg: PulseTheme.tealTint)
-                    .fixedSize(horizontal: true, vertical: false)
-
-                Text("\(viewModel.telemetryHistory.count)/60s")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundColor(PulseTheme.textMuted)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            .frame(minHeight: 22)
-
-            // Upper Half: Real-Time Network Throughput (Solid Down / Dashed Up)
-            HStack(spacing: 10) {
-                HStack(spacing: 4) {
-                    Capsule()
-                        .fill(PulseTheme.primary)
-                        .frame(width: 10, height: 2)
-                    Text("↓ \(ByteFormatter.speedString(t.netDownBps))")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(PulseTheme.primary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-
-                HStack(spacing: 4) {
-                    HStack(spacing: 2) {
-                        Capsule().fill(PulseTheme.blue).frame(width: 4, height: 2)
-                        Capsule().fill(PulseTheme.blue).frame(width: 4, height: 2)
-                    }
-                    Text("↑ \(ByteFormatter.speedString(t.netUpBps))")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(PulseTheme.blue)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
+                    .minimumScaleFactor(0.85)
 
                 Spacer(minLength: 4)
+
+                BadgePill(
+                    text: "SSD \(String(format: "%.1f%%", t.diskPercent))",
+                    fg: t.diskPercent > 88 ? PulseTheme.coral : PulseTheme.amber,
+                    bg: t.diskPercent > 88 ? PulseTheme.coralTint : PulseTheme.amberTint
+                )
+                .fixedSize(horizontal: true, vertical: false)
             }
 
-            LiveWaveformChart(
-                values: viewModel.telemetryHistory.map(\.netDownBps),
-                maxValue: maxNet,
-                strokeColor: PulseTheme.primary,
-                secondaryValues: viewModel.telemetryHistory.map(\.netUpBps),
-                secondaryColor: PulseTheme.blue,
-                height: 54
-            )
-
-            Divider()
-                .opacity(0.65)
-
-            // Lower Half: Real-Time Disk Read / Write Throughput (Solid Read / Dashed Write)
-            HStack(spacing: 10) {
-                HStack(spacing: 4) {
-                    Capsule()
-                        .fill(PulseTheme.amber)
-                        .frame(width: 10, height: 2)
+            HStack(spacing: 14) {
+                HStack(spacing: 5) {
+                    Capsule().fill(PulseTheme.amber).frame(width: 10, height: 2.5)
                     Text(verbatim: "\(L10n.t("res.diskRead")) \(String(format: "%.1f MB/s", t.diskReadMBps))")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
                         .foregroundColor(PulseTheme.amber)
+                        .monospacedDigit()
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
                 }
 
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     HStack(spacing: 2) {
-                        Capsule().fill(PulseTheme.purple).frame(width: 4, height: 2)
-                        Capsule().fill(PulseTheme.purple).frame(width: 4, height: 2)
+                        Capsule().fill(PulseTheme.purple).frame(width: 4, height: 2.5)
+                        Capsule().fill(PulseTheme.purple).frame(width: 4, height: 2.5)
                     }
                     Text(verbatim: "\(L10n.t("res.diskWrite")) \(String(format: "%.1f MB/s", t.diskWriteMBps))")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
                         .foregroundColor(PulseTheme.purple)
+                        .monospacedDigit()
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
                 }
 
-                Spacer(minLength: 4)
-
-                Label("SSD \(String(format: "%.1f%%", t.diskPercent))", systemImage: "internaldrive")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(PulseTheme.textMuted)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
             }
 
             LiveWaveformChart(
-                values: viewModel.telemetryHistory.map(\.diskReadMBps),
+                values: readSeries,
                 maxValue: maxDisk,
                 strokeColor: PulseTheme.amber,
-                secondaryValues: viewModel.telemetryHistory.map(\.diskWriteMBps),
+                secondaryValues: writeSeries,
                 secondaryColor: PulseTheme.purple,
-                height: 54
+                height: 102
             )
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 10) {
+                Text(verbatim: "\(L10n.t("res.diskRead")) \(L10n.t("res.detailPeak")) \(String(format: "%.1f MB/s", peakRead))")
+                    .foregroundColor(PulseTheme.textSecondary)
+                Text(verbatim: "\(L10n.t("res.diskWrite")) \(L10n.t("res.detailPeak")) \(String(format: "%.1f MB/s", peakWrite))")
+                    .foregroundColor(PulseTheme.textSecondary)
+                Spacer(minLength: 4)
+                Text(L10n.t("res.diskCardDoubleClickHint"))
+                    .foregroundColor(PulseTheme.primaryDark)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .font(.system(size: 11))
         }
         .padding(16)
         .frame(maxWidth: .infinity)
@@ -590,208 +394,93 @@ struct ResourceMonitorView: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onTapGesture(count: 2) {
-            HardwareDetailWindowController.shared.show(.netDisk, viewModel: viewModel)
+            HardwareDetailWindowController.shared.show(.disk, viewModel: viewModel)
         }
-        .help(L10n.t("res.cardDetailHint"))
+        .help(L10n.t("res.diskCardDoubleClickHint"))
     }
 
-    // MARK: - Process Ranking Section
+    // MARK: - 4. Dedicated Network Traffic Live Card (Double-click for per-app Upload/Download detail)
 
-    private var processSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Row 1: Section title + Pause/Resume pill + prominent 1-click AI Batch Analysis button
-            HStack(spacing: 10) {
-                Text("\(L10n.t("res.processes")) (\(filteredProcesses.count))")
-                    .font(.system(size: 15, weight: .bold))
+    private var networkCard: some View {
+        let t = viewModel.telemetry
+        let downSeries = viewModel.telemetryHistory.map(\.netDownBps)
+        let upSeries = viewModel.telemetryHistory.map(\.netUpBps)
+        let peakDown = downSeries.max() ?? t.netDownBps
+        let peakUp = upSeries.max() ?? t.netUpBps
+        let maxNet = max(1024 * 128, max(peakDown, peakUp))
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Label(L10n.t("res.netCardTitle"), systemImage: "network")
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
 
-                // Lightweight Pause / Resume toggle pill for freezing the process table while reading or clicking
+                Spacer(minLength: 4)
+
+                BadgePill(text: t.activeInterface, fg: PulseTheme.teal, bg: PulseTheme.tealTint)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+
+            HStack(spacing: 14) {
                 HStack(spacing: 5) {
-                    Image(systemName: viewModel.isProcessListPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 10, weight: .bold))
-                    Text(viewModel.isProcessListPaused ? L10n.t("res.resumeList") : L10n.t("res.pauseList"))
-                        .font(.system(size: 11.5, weight: .semibold))
+                    Capsule().fill(PulseTheme.primary).frame(width: 10, height: 2.5)
+                    Text("↓ \(ByteFormatter.speedString(t.netDownBps))")
+                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
+                        .foregroundColor(PulseTheme.primary)
+                        .monospacedDigit()
                         .lineLimit(1)
                 }
-                .fixedSize(horizontal: true, vertical: false)
-                .foregroundColor(viewModel.isProcessListPaused ? PulseTheme.amber : PulseTheme.textSecondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule().fill(viewModel.isProcessListPaused ? PulseTheme.amberTint : PulseTheme.canvasBg)
-                )
-                .overlay(
-                    Capsule().stroke(viewModel.isProcessListPaused ? PulseTheme.amber.opacity(0.45) : PulseTheme.cardBorder, lineWidth: 1)
-                )
-                .contentShape(Capsule())
-                .onTapGesture {
-                    viewModel.isProcessListPaused.toggle()
+
+                HStack(spacing: 5) {
+                    HStack(spacing: 2) {
+                        Capsule().fill(PulseTheme.blue).frame(width: 4, height: 2.5)
+                        Capsule().fill(PulseTheme.blue).frame(width: 4, height: 2.5)
+                    }
+                    Text("↑ \(ByteFormatter.speedString(t.netUpBps))")
+                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
+                        .foregroundColor(PulseTheme.blue)
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
 
-                Spacer(minLength: 8)
-
-                AIBatchAnalyzeButton(
-                    isAnalyzing: viewModel.isAnalyzingProcessesAI,
-                    hasResult: !viewModel.processAIAnnotations.isEmpty,
-                    disabled: viewModel.processes.isEmpty
-                ) {
-                    let visible = Array(baseFilteredProcesses.prefix(50))
-                    Task { await viewModel.analyzeTopProcessesWithAI(visibleProcesses: visible) }
-                }
+                Spacer(minLength: 0)
             }
 
-            // Row 2: Unified Sort Pill Control (CPU / RAM / PID) + Aligned Search Bar
-            HStack(spacing: 10) {
-                PopSegmentedControl(
-                    options: [
-                        PopSegmentedOption(value: ProcessSortMode.cpu, label: L10n.t("res.sortCPU")),
-                        PopSegmentedOption(value: ProcessSortMode.memory, label: L10n.t("res.sortMem")),
-                        PopSegmentedOption(value: ProcessSortMode.pid, label: L10n.t("res.sortPID")),
-                    ],
-                    selection: $sortMode
-                )
-
-                PopSearchField(placeholder: L10n.t("res.searchProc"), text: $searchText)
-                    .frame(maxWidth: .infinity)
-            }
-
-            // Row 3: AI Smart Category Filter Bar (auto-appears once analyzed)
-            AICategoryFilterBar(
-                annotations: viewModel.processAIAnnotations,
-                itemIDs: Array(baseFilteredProcesses.prefix(80)).map(\.aiAnnotationKey),
-                usedLLM: viewModel.processAIUsedLLM,
-                selectedCategory: $selectedAICategory
+            LiveWaveformChart(
+                values: downSeries,
+                maxValue: maxNet,
+                strokeColor: PulseTheme.primary,
+                secondaryValues: upSeries,
+                secondaryColor: PulseTheme.blue,
+                height: 102
             )
 
-            // Table header
-            HStack(spacing: 8) {
-                Text(L10n.t("res.colProcess")).frame(maxWidth: .infinity, alignment: .leading)
-                Text("PID").frame(width: 62, alignment: .trailing)
-                Text("CPU").frame(width: 68, alignment: .trailing)
-                Text(L10n.t("res.colMemory")).frame(width: 84, alignment: .trailing)
-                Text(L10n.t("res.colAction")).frame(width: 126, alignment: .trailing)
+            Spacer(minLength: 0)
+
+            HStack(spacing: 10) {
+                Text("↓ \(L10n.t("res.detailPeak")) \(ByteFormatter.speedString(peakDown))")
+                    .foregroundColor(PulseTheme.textSecondary)
+                Text("↑ \(L10n.t("res.detailPeak")) \(ByteFormatter.speedString(peakUp))")
+                    .foregroundColor(PulseTheme.textSecondary)
+                Spacer(minLength: 4)
+                Text(L10n.t("res.netCardDoubleClickHint"))
+                    .foregroundColor(PulseTheme.primaryDark)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
-            .font(.system(size: 11.5, weight: .semibold))
-            .foregroundColor(PulseTheme.textMuted)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(PulseTheme.canvasBg))
-
-            LazyVStack(spacing: 4) {
-                ForEach(filteredProcesses.prefix(50)) { proc in
-                    HStack(alignment: .center, spacing: 8) {
-                        HStack(alignment: .center, spacing: 9) {
-                            ProcessIconView(executablePath: proc.executablePath, processName: proc.name, size: 28)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(verbatim: proc.name)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(PulseTheme.textPrimary)
-                                        .lineLimit(1)
-                                    if proc.isSystemProtected {
-                                        BadgePill(text: L10n.t("common.protected"), fg: PulseTheme.textMuted, bg: PulseTheme.canvasBg)
-                                    }
-                                }
-                                if !proc.executablePath.isEmpty {
-                                    Text(verbatim: proc.executablePath)
-                                        .font(.system(size: 10.5))
-                                        .foregroundColor(PulseTheme.textMuted)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                        .help(proc.executablePath)
-                                }
-                                if let ann = viewModel.processAIAnnotations[proc.aiAnnotationKey] {
-                                    AIInlineAnnotationBadge(annotation: ann)
-                                        .padding(.top, 2)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                        Text(verbatim: "\(proc.pid)")
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundColor(PulseTheme.textSecondary)
-                            .frame(width: 62, alignment: .trailing)
-
-                        Text(String(format: "%.1f%%", proc.cpuPercent))
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(proc.cpuPercent > 50 ? PulseTheme.coral : PulseTheme.primaryDark)
-                            .frame(width: 68, alignment: .trailing)
-
-                        Text(ByteFormatter.memoryString(proc.memoryBytes))
-                            .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                            .foregroundColor(PulseTheme.textPrimary)
-                            .frame(width: 84, alignment: .trailing)
-
-                        HStack(spacing: 6) {
-                            AskAIPillButton(title: "", tooltip: L10n.t("ai.canDisable")) {
-                                viewModel.askAI(target: AIAskTarget(
-                                    title: "\(proc.name) (PID \(proc.pid))",
-                                    path: proc.executablePath.isEmpty ? nil : proc.executablePath,
-                                    sizeBytes: proc.memoryBytes,
-                                    category: proc.isSystemProtected ? "Protected Process" : "Active Process",
-                                    extraContext: "PID=\(proc.pid), CPU=\(String(format: "%.1f%%", proc.cpuPercent)), RAM=\(ByteFormatter.memoryString(proc.memoryBytes))" + (proc.appBundlePath.map { ", App=\($0)" } ?? ""),
-                                    kind: .stopProcessOrPort
-                                ))
-                            }
-
-                            Group {
-                                if !proc.executablePath.isEmpty {
-                                    Image(systemName: "folder")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(PulseTheme.textSecondary)
-                                        .frame(width: 22, height: 22)
-                                        .contentShape(Rectangle())
-                                        .onTapGesture {
-                                            PermissionService.revealInFinder(proc.executablePath)
-                                        }
-                                        .help(L10n.t("common.revealFinder"))
-                                } else {
-                                    Color.clear.frame(width: 22, height: 22)
-                                }
-                            }
-
-                            Text(proc.isSystemProtected ? L10n.t("common.protected") : L10n.t("common.kill"))
-                                .font(.system(size: 11.5, weight: .medium))
-                                .lineLimit(1)
-                                .foregroundColor(proc.isSystemProtected ? PulseTheme.textMuted : PulseTheme.coral)
-                                .frame(width: 58, height: 25)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(proc.isSystemProtected ? PulseTheme.canvasBg : PulseTheme.coralTint)
-                                )
-                                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                .onTapGesture {
-                                    if !proc.isSystemProtected {
-                                        pendingKill = proc
-                                    }
-                                }
-                        }
-                        .frame(width: 126, alignment: .trailing)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(hoveredProcessID == proc.id ? PulseTheme.canvasBg : Color.white)
-                    )
-                    .overlay(Divider().opacity(0.5), alignment: .bottom)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .onHover { hovering in
-                        hoveredProcessID = hovering ? proc.id : (hoveredProcessID == proc.id ? nil : hoveredProcessID)
-                    }
-                    .onTapGesture(count: 2) {
-                        inspectingProcess = proc
-                    }
-                    .help(L10n.t("proc.insp.doubleClickHint"))
-                }
-            }
+            .font(.system(size: 11))
         }
-        .padding(18)
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .frame(height: 240)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .onTapGesture(count: 2) {
+            HardwareDetailWindowController.shared.show(.network, viewModel: viewModel)
+        }
+        .help(L10n.t("res.netCardDoubleClickHint"))
     }
 }

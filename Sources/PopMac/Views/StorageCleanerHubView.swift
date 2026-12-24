@@ -5,7 +5,8 @@ import SwiftUI
 /// under one top 3-tab bar with live size badges and a shared disk capacity strip.
 struct StorageCleanerHubView: View {
     @ObservedObject var viewModel: AppViewModel
-    @State private var showJunkCleanConfirm = false
+    @State private var showSystemCleanConfirm = false
+    @State private var showAppCleanConfirm = false
     @State private var showLargeTrashConfirm = false
     @State private var showDupTrashConfirm = false
 
@@ -25,34 +26,33 @@ struct StorageCleanerHubView: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
-                // 3 Sub-Tabs with live inline size badge / non-blocking spinning arc
-                HStack(spacing: 4) {
-                    ForEach(StorageCleanupTab.allCases) { tab in
-                        PopHubTabPill(
-                            icon: tab.systemImage,
-                            title: tab.title,
-                            isSelected: viewModel.activeCleanupTab == tab,
-                            isBusy: isTabBusy(tab),
-                            badgeText: tabBadgeText(tab)
-                        ) {
-                            viewModel.activeCleanupTab = tab
+                // 6 Sub-Tabs with live inline size badge / non-blocking spinning arc (scrollable on narrow windows)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(StorageCleanupTab.allCases) { tab in
+                            PopHubTabPill(
+                                icon: tab.systemImage,
+                                title: tab.title,
+                                isSelected: viewModel.activeCleanupTab == tab,
+                                isBusy: isTabBusy(tab),
+                                badgeText: tabBadgeText(tab)
+                            ) {
+                                viewModel.activeCleanupTab = tab
+                            }
                         }
                     }
+                    .padding(3.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color(red: 0.94, green: 0.96, blue: 0.97))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .stroke(PulseTheme.cardBorder, lineWidth: 1)
+                    )
                 }
-                .padding(3.5)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color(red: 0.94, green: 0.96, blue: 0.97))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .stroke(PulseTheme.cardBorder, lineWidth: 1)
-                )
 
-                Spacer(minLength: 8)
-
-                // Context-aware right action buttons per active tab
-                rightActionsForCurrentTab
+                Spacer(minLength: 4)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 13)
@@ -70,24 +70,37 @@ struct StorageCleanerHubView: View {
 
                     switch viewModel.activeCleanupTab {
                     case .junk:
-                        CleanerView(viewModel: viewModel, embedded: true)
+                        CleanerView(viewModel: viewModel, group: .system, embedded: true)
+                    case .appJunk:
+                        CleanerView(viewModel: viewModel, group: .software, embedded: true)
                     case .largeFiles:
                         LargeFilesView(viewModel: viewModel, embedded: true)
                     case .duplicates:
                         DuplicateFilesView(viewModel: viewModel, embedded: true)
+                    case .similarPhotos:
+                        SimilarPhotosView(viewModel: viewModel, embedded: true)
                     }
                 }
                 .padding(22)
             }
         }
-        // Confirm alert: Junk Cleaner
-        .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showJunkCleanConfirm) {
+        // Confirm alert: System Junk
+        .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showSystemCleanConfirm) {
             Button(L10n.t("common.cancel"), role: .cancel) {}
-            Button(L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(viewModel.selectedJunkBytes)), role: .destructive) {
-                Task { await viewModel.cleanSelectedJunk() }
+            Button(L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(viewModel.selectedJunkBytes(for: .system))), role: .destructive) {
+                Task { await viewModel.cleanSelectedJunk(group: .system) }
             }
         } message: {
-            Text(L10n.fmt("cleaner.confirmMsg", viewModel.selectedJunkFileCount, ByteFormatter.string(viewModel.selectedJunkBytes)))
+            Text(L10n.fmt("cleaner.confirmMsg", viewModel.selectedJunkFileCount(for: .system), ByteFormatter.string(viewModel.selectedJunkBytes(for: .system))))
+        }
+        // Confirm alert: App Junk
+        .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showAppCleanConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button(L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(viewModel.selectedJunkBytes(for: .software))), role: .destructive) {
+                Task { await viewModel.cleanSelectedJunk(group: .software) }
+            }
+        } message: {
+            Text(L10n.fmt("cleaner.confirmMsg", viewModel.selectedJunkFileCount(for: .software), ByteFormatter.string(viewModel.selectedJunkBytes(for: .software))))
         }
         // Confirm alert: Large Files
         .alert(L10n.t("lf.confirmTitle"), isPresented: $showLargeTrashConfirm) {
@@ -113,16 +126,21 @@ struct StorageCleanerHubView: View {
 
     private func isTabBusy(_ tab: StorageCleanupTab) -> Bool {
         switch tab {
-        case .junk: return viewModel.isScanningJunk || viewModel.isCleaningJunk
+        case .junk: return viewModel.isScanningSystemJunk || viewModel.isCleaningJunk
+        case .appJunk: return viewModel.isScanningAppJunk || viewModel.isCleaningJunk
         case .largeFiles: return viewModel.isScanningLargeFiles || viewModel.isCleaningLargeFiles
         case .duplicates: return viewModel.isScanningDuplicates || viewModel.isCleaningDuplicates
+        case .similarPhotos: return viewModel.isScanningSimilarPhotos || viewModel.isCleaningSimilarPhotos
         }
     }
 
     private func tabBadgeText(_ tab: StorageCleanupTab) -> String? {
         switch tab {
         case .junk:
-            let bytes = viewModel.selectedJunkBytes > 0 ? viewModel.selectedJunkBytes : viewModel.totalJunkFoundBytes
+            let bytes = viewModel.selectedJunkBytes(for: .system) > 0 ? viewModel.selectedJunkBytes(for: .system) : viewModel.totalJunkBytes(for: .system)
+            return bytes > 0 ? compactSize(bytes) : nil
+        case .appJunk:
+            let bytes = viewModel.selectedJunkBytes(for: .software) > 0 ? viewModel.selectedJunkBytes(for: .software) : viewModel.totalJunkBytes(for: .software)
             return bytes > 0 ? compactSize(bytes) : nil
         case .largeFiles:
             let bytes = viewModel.selectedLargeFilesBytes > 0 ? viewModel.selectedLargeFilesBytes : viewModel.totalLargeFilesBytes
@@ -132,6 +150,11 @@ struct StorageCleanerHubView: View {
                 return compactSize(viewModel.totalDuplicateReclaimBytes)
             }
             return viewModel.duplicateGroups.isEmpty ? nil : "\(viewModel.duplicateGroups.count)"
+        case .similarPhotos:
+            if viewModel.totalSimilarPhotoReclaimBytes > 0 {
+                return compactSize(viewModel.totalSimilarPhotoReclaimBytes)
+            }
+            return viewModel.similarPhotoGroups.isEmpty ? nil : "\(viewModel.similarPhotoGroups.count)"
         }
     }
 
@@ -150,90 +173,11 @@ struct StorageCleanerHubView: View {
         return "\(bytes)B"
     }
 
-    // MARK: - Context-Aware Right Toolbar Actions
+    // MARK: - Context-Aware Right Toolbar Actions (kept clean inside each tab's Hero Banner)
 
     @ViewBuilder
     private var rightActionsForCurrentTab: some View {
-        switch viewModel.activeCleanupTab {
-        case .junk:
-            HStack(spacing: 8) {
-                if viewModel.isScanningJunk {
-                    SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
-                        viewModel.stopJunkScan()
-                    }
-                } else if viewModel.lastJunkScanAt != nil {
-                    SecondaryOutlineButton(title: L10n.t("common.rescan"), icon: "arrow.clockwise") {
-                        viewModel.startJunkScan()
-                    }
-                }
-
-                if viewModel.lastJunkScanAt != nil {
-                    PrimaryGreenButton(
-                        title: viewModel.isCleaningJunk ? L10n.t("common.cleaning") : L10n.t("common.cleanNow"),
-                        icon: "sparkles",
-                        disabled: viewModel.isCleaningJunk || viewModel.selectedJunkBytes == 0
-                    ) {
-                        showJunkCleanConfirm = true
-                    }
-                }
-            }
-
-        case .largeFiles:
-            HStack(spacing: 8) {
-                SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningLargeFiles) {
-                    pickFolder(initial: viewModel.largeFileFolder) { url in
-                        viewModel.largeFileFolder = url
-                        viewModel.startLargeFileScan(folder: url)
-                    }
-                }
-
-                if viewModel.isScanningLargeFiles {
-                    SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
-                        viewModel.stopLargeFileScan()
-                    }
-                } else {
-                    SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
-                        viewModel.startLargeFileScan()
-                    }
-                }
-
-                PrimaryGreenButton(
-                    title: viewModel.isCleaningLargeFiles ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
-                    icon: "trash",
-                    disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
-                ) {
-                    showLargeTrashConfirm = true
-                }
-            }
-
-        case .duplicates:
-            HStack(spacing: 8) {
-                SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningDuplicates) {
-                    pickFolder(initial: viewModel.duplicateFolder) { url in
-                        viewModel.duplicateFolder = url
-                        viewModel.startDuplicateScan(folder: url)
-                    }
-                }
-
-                if viewModel.isScanningDuplicates {
-                    SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
-                        viewModel.stopDuplicateScan()
-                    }
-                } else {
-                    SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
-                        viewModel.startDuplicateScan()
-                    }
-                }
-
-                PrimaryGreenButton(
-                    title: viewModel.isCleaningDuplicates ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
-                    icon: "trash",
-                    disabled: selectedDuplicateCopyCount == 0 || viewModel.isCleaningDuplicates
-                ) {
-                    showDupTrashConfirm = true
-                }
-            }
-        }
+        EmptyView()
     }
 
     private func pickFolder(initial: URL, onSelect: (URL) -> Void) {

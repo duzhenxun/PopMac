@@ -23,9 +23,26 @@ actor DuplicateScannerService {
         let inode: UInt64
     }
 
-    func scan(
+    /// Runs completely off the actor on a low-priority utility task so cancelling & switching folders
+    /// never queues behind a previous scan, and never starves the Swift Concurrency cooperative pool.
+    nonisolated func scan(
         folder: URL,
         minSizeBytes: Int64 = 1024,
+        progress: @escaping @Sendable (DuplicateProgressInfo) async -> Void
+    ) async -> [DuplicateGroupModel] {
+        let worker = Task.detached(priority: .utility) {
+            await Self.performScan(folder: folder, minSizeBytes: minSizeBytes, progress: progress)
+        }
+        return await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+    }
+
+    private nonisolated static func performScan(
+        folder: URL,
+        minSizeBytes: Int64,
         progress: @escaping @Sendable (DuplicateProgressInfo) async -> Void
     ) async -> [DuplicateGroupModel] {
         let fm = FileManager.default
@@ -80,6 +97,8 @@ actor DuplicateScannerService {
 
             var st = stat()
             guard lstat(fileURL.path, &st) == 0 else { continue }
+            // Skip macOS dataless cloud placeholders (SF_DATALESS = 0x40000000) so reading never blocks on iCloud/OneDrive downloads
+            if (st.st_flags & 0x4000_0000) != 0 { continue }
             let phys = PhysicalKey(dev: UInt64(st.st_dev), inode: UInt64(st.st_ino))
             if seenPhysical.contains(phys) {
                 // Hard link pointing to same physical data; do not treat as duplicate
@@ -88,13 +107,14 @@ actor DuplicateScannerService {
             seenPhysical.insert(phys)
 
             scannedCount += 1
-            if scannedCount % 300 == 0 {
+            if scannedCount % 250 == 0 {
                 await progress(DuplicateProgressInfo(
                     phase: L10n.t("dup.phaseSize"),
                     scannedFiles: scannedCount,
                     candidateFiles: 0,
                     hashedFiles: 0
                 ))
+                await Task.yield()
             }
 
             sizeBuckets[size, default: []].append(FileCandidate(
@@ -128,6 +148,7 @@ actor DuplicateScannerService {
                         candidateFiles: totalCandidates,
                         hashedFiles: processed
                     ))
+                    await Task.yield()
                 }
             }
         }
@@ -145,13 +166,14 @@ actor DuplicateScannerService {
                     fullBuckets["\(cand.size):\(digest)", default: []].append(cand)
                 }
                 fullHashed += 1
-                if fullHashed % 20 == 0 || fullHashed == finalTotal {
+                if fullHashed % 15 == 0 || fullHashed == finalTotal {
                     await progress(DuplicateProgressInfo(
                         phase: L10n.t("dup.phaseFull"),
                         scannedFiles: scannedCount,
                         candidateFiles: finalTotal,
                         hashedFiles: fullHashed
                     ))
+                    await Task.yield()
                 }
             }
         }
@@ -233,14 +255,26 @@ actor DuplicateScannerService {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    static func fullSHA256(url: URL) -> String? {
+    nonisolated static func fullSHA256(url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
+        var cancelled = false
         while true {
-            guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else { break }
-            hasher.update(data: chunk)
+            if Task.isCancelled {
+                cancelled = true
+                break
+            }
+            let finished: Bool = autoreleasepool {
+                guard let chunk = try? handle.read(upToCount: 1_048_576), !chunk.isEmpty else {
+                    return true
+                }
+                hasher.update(data: chunk)
+                return false
+            }
+            if finished { break }
         }
+        guard !cancelled else { return nil }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

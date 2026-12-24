@@ -2,12 +2,17 @@ import SwiftUI
 
 struct CleanerView: View {
     @ObservedObject var viewModel: AppViewModel
+    var group: JunkGroup = .system
     var embedded: Bool = false
     @State private var showCleanConfirm = false
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 155, maximum: 210), spacing: 12)
-    ]
+    private var groupCategories: [JunkCategory] { viewModel.junkCategories(for: group) }
+    private var isScanningThisGroup: Bool { viewModel.isScanningJunk(for: group) }
+    private var lastScanThisGroup: Date? { viewModel.lastJunkScanAt(for: group) }
+    private var progressThisGroup: JunkScanProgress? { viewModel.junkScanProgress(for: group) }
+    private var totalBytesThisGroup: Int64 { viewModel.totalJunkBytes(for: group) }
+    private var selectedBytesThisGroup: Int64 { viewModel.selectedJunkBytes(for: group) }
+    private var selectedFileCountThisGroup: Int { viewModel.selectedJunkFileCount(for: group) }
 
     var body: some View {
         Group {
@@ -57,8 +62,8 @@ struct CleanerView: View {
                                 viewModel.stopJunkScan()
                             }
                         } else if viewModel.lastJunkScanAt != nil {
-                            SecondaryOutlineButton(title: L10n.t("common.rescan"), icon: "arrow.clockwise") {
-                                viewModel.startJunkScan()
+                            SecondaryOutlineButton(title: L10n.t("disk.smartScanJunk"), icon: "sparkles") {
+                                viewModel.startSmartJunkScan()
                             }
                         }
 
@@ -89,15 +94,15 @@ struct CleanerView: View {
                         .padding(22)
                     }
                 }
-                .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showCleanConfirm) {
-                    Button(L10n.t("common.cancel"), role: .cancel) {}
-                    Button(L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(viewModel.selectedJunkBytes)), role: .destructive) {
-                        Task { await viewModel.cleanSelectedJunk() }
-                    }
-                } message: {
-                    Text(L10n.fmt("cleaner.confirmMsg", viewModel.selectedJunkFileCount, ByteFormatter.string(viewModel.selectedJunkBytes)))
-                }
             }
+        }
+        .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showCleanConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button(L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(selectedBytesThisGroup)), role: .destructive) {
+                Task { await viewModel.cleanSelectedJunk(group: group) }
+            }
+        } message: {
+            Text(L10n.fmt("cleaner.confirmMsg", selectedFileCountThisGroup, ByteFormatter.string(selectedBytesThisGroup)))
         }
         .sheet(item: $viewModel.inspectingJunkCategory) { cat in
             JunkDetailSheet(viewModel: viewModel, category: cat) { item in
@@ -110,93 +115,188 @@ struct CleanerView: View {
                     extraContext: cat.localizedSubtitle
                 ))
             }
+            .disableMacFocusRing()
         }
     }
 
     @ViewBuilder
     private var cleanerSectionsContent: some View {
-                    if viewModel.lastJunkScanAt == nil && !viewModel.isScanningJunk {
+                    if lastScanThisGroup == nil && !isScanningThisGroup {
                         // Prominent Centered Scan Landing Card (does not auto-scan on open)
                         idleScanLandingCard
-                    } else if viewModel.isScanningJunk && viewModel.junkCategories.isEmpty {
+                    } else if isScanningThisGroup && groupCategories.isEmpty {
                         // Centered Live Scanning Card with Horizontal Flowing Progress Bar
                         scanningProgressCard
                     } else {
                         // Compact Live Re-scan Progress Banner when refreshing existing results
-                        if viewModel.isScanningJunk {
+                        if isScanningThisGroup {
                             compactRescanProgressBanner
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
 
-                        // Hero Summary Banner
+                        // Hero Summary Banner (scoped to this tab's group)
                         HeroBannerCard(
-                            icon: "internaldrive.fill",
-                            iconColor: PulseTheme.purple,
-                            iconBg: PulseTheme.purpleTint,
-                            subtitle: L10n.t("cleaner.heroSub")
+                            icon: group == .system ? "internaldrive.fill" : "square.grid.2x2.fill",
+                            iconColor: group == .system ? PulseTheme.purple : PulseTheme.blue,
+                            iconBg: group == .system ? PulseTheme.purpleTint : PulseTheme.blueTint,
+                            subtitle: group == .system ? L10n.t("cleaner.heroSub") : L10n.t("cleaner.app.idleSub")
                         ) {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 Text(L10n.t("cleaner.foundPrefix"))
                                     .font(.system(size: 20, weight: .bold))
                                     .foregroundColor(PulseTheme.textPrimary)
-                                Text(ByteFormatter.string(viewModel.totalJunkFoundBytes))
+                                Text(ByteFormatter.string(totalBytesThisGroup))
                                     .font(.system(size: 21, weight: .heavy, design: .rounded))
                                     .foregroundColor(PulseTheme.coral)
                                 Text(L10n.t("cleaner.reclaimableSelected"))
                                     .font(.system(size: 19, weight: .bold))
                                     .foregroundColor(PulseTheme.textPrimary)
-                                Text(ByteFormatter.string(viewModel.selectedJunkBytes))
+                                Text(ByteFormatter.string(selectedBytesThisGroup))
                                     .font(.system(size: 21, weight: .heavy, design: .rounded))
                                     .foregroundColor(PulseTheme.coral)
                             }
                         } trailing: {
-                            if !viewModel.hasFullDiskAccess {
-                                VStack(alignment: .trailing, spacing: 4) {
+                            HStack(spacing: 10) {
+                                if !viewModel.hasFullDiskAccess {
                                     Button {
                                         viewModel.openFullDiskAccessGuide()
                                     } label: {
                                         Text(L10n.t("perm.grantFDA"))
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .lineLimit(1)
                                             .foregroundColor(PulseTheme.amber)
                                             .padding(.horizontal, 14)
-                                            .padding(.vertical, 7)
+                                            .frame(height: 40)
                                             .background(
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                                     .fill(PulseTheme.amberTint)
                                             )
                                             .overlay(
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .stroke(PulseTheme.amber.opacity(0.4), lineWidth: 1)
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .stroke(PulseTheme.amber.opacity(0.45), lineWidth: 1)
                                             )
                                     }
                                     .buttonStyle(.plain)
-
-                                    Text(L10n.t("perm.fdaHint"))
-                                        .font(.system(size: 10.5))
-                                        .foregroundColor(PulseTheme.textMuted)
                                 }
-                            } else {
-                                BadgePill(text: L10n.t("perm.fdaGranted"), fg: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
+
+                                if isScanningThisGroup {
+                                    Button {
+                                        viewModel.stopJunkScan()
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "stop.fill")
+                                                .font(.system(size: 12.5, weight: .bold))
+                                            Text(L10n.t("common.stopScan"))
+                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundColor(PulseTheme.textPrimary)
+                                        .padding(.horizontal, 15)
+                                        .frame(height: 40)
+                                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    Button {
+                                        viewModel.startSmartJunkScan()
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "sparkles")
+                                                .font(.system(size: 13, weight: .semibold))
+                                            Text(L10n.t("disk.smartScanJunk"))
+                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundColor(PulseTheme.textPrimary)
+                                        .padding(.horizontal, 15)
+                                        .frame(height: 40)
+                                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                if viewModel.lastFreedBytesForShare > 0 {
+                                    Button {
+                                        viewModel.openShareCenter(freedBytes: viewModel.lastFreedBytesForShare)
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "square.and.arrow.up")
+                                                .font(.system(size: 13, weight: .semibold))
+                                            Text(L10n.t("share.postCleanBtn"))
+                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundColor(PulseTheme.primaryDark)
+                                        .padding(.horizontal, 15)
+                                        .frame(height: 40)
+                                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(PulseTheme.primaryTint))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.primaryBorder, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                let cleanDisabled = viewModel.isCleaningJunk || selectedBytesThisGroup == 0
+                                Button {
+                                    showCleanConfirm = true
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "sparkles")
+                                            .font(.system(size: 13.5, weight: .bold))
+                                        Text(viewModel.isCleaningJunk ? L10n.t("common.cleaning") : L10n.t("common.cleanNow"))
+                                            .font(.system(size: 14, weight: .bold))
+                                            .lineLimit(1)
+                                    }
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 18)
+                                    .frame(height: 40)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(
+                                                cleanDisabled
+                                                    ? LinearGradient(colors: [PulseTheme.primary.opacity(0.42), PulseTheme.primary.opacity(0.42)], startPoint: .leading, endPoint: .trailing)
+                                                    : LinearGradient(colors: [PulseTheme.sidebarTop, PulseTheme.primary], startPoint: .leading, endPoint: .trailing)
+                                            )
+                                            .shadow(color: cleanDisabled ? .clear : PulseTheme.primary.opacity(0.32), radius: 8, y: 3)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(cleanDisabled)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                         }
 
-                        // Category Sections
-                        ForEach(JunkGroup.allCases) { group in
-                            let cats = viewModel.junkCategories.filter { $0.group == group }
-                            let groupTotal = cats.reduce(0) { $0 + $1.totalSize }
-                            let groupSelected = cats.filter(\.isSelected).reduce(0) { $0 + $1.totalSize }
+                        // Scoped Cleanable Categories List for this Tab (empty "Clean" categories hidden)
+                        let visibleCats = groupCategories.filter { $0.totalSize > 0 || $0.accessDenied }
+                        let hiddenCleanCount = groupCategories.count - visibleCats.count
+                        let groupItems = visibleCats.flatMap(\.items)
+                        let anyAnnotation = groupItems.contains { viewModel.junkItemAIAnnotations[$0.path] != nil }
 
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(group.localizedTitle)
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundColor(PulseTheme.textPrimary)
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .center, spacing: 10) {
+                                Text(group.localizedTitle)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundColor(PulseTheme.textPrimary)
 
-                                    Text(L10n.fmt("cleaner.groupStat", ByteFormatter.string(groupTotal), ByteFormatter.string(groupSelected)))
-                                        .font(.system(size: 12.5))
-                                        .foregroundColor(PulseTheme.textSecondary)
+                                Text(L10n.fmt(
+                                    "cleaner.groupStat",
+                                    ByteFormatter.string(totalBytesThisGroup),
+                                    ByteFormatter.string(selectedBytesThisGroup)
+                                ))
+                                .font(.system(size: 12.5))
+                                .foregroundColor(PulseTheme.textSecondary)
 
-                                    Spacer()
+                                Spacer()
+
+                                if !groupItems.isEmpty {
+                                    AIBatchAnalyzeButton(
+                                        isAnalyzing: viewModel.analyzingJunkGroup == group,
+                                        hasResult: anyAnnotation,
+                                        disabled: viewModel.isAnalyzingJunkDetailAI
+                                    ) {
+                                        Task { await viewModel.analyzeJunkGroupWithAI(group) }
+                                    }
 
                                     Button(L10n.t("common.selectAll")) {
                                         viewModel.setGroupSelection(group: group, selected: true)
@@ -211,39 +311,57 @@ struct CleanerView: View {
                                     .buttonStyle(.plain)
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundColor(PulseTheme.textSecondary)
-                                    .padding(.leading, 8)
                                 }
+                            }
 
-                                LazyVGrid(columns: columns, spacing: 12) {
-                                    ForEach(cats) { category in
+                            if visibleCats.isEmpty {
+                                EmptyStateCard(
+                                    icon: "checkmark.seal.fill",
+                                    title: L10n.t("cleaner.allCleanTitle"),
+                                    subtitle: L10n.t("cleaner.allCleanSub")
+                                )
+                            } else {
+                                VStack(spacing: 10) {
+                                    ForEach(visibleCats) { category in
                                         JunkCategoryCard(
+                                            viewModel: viewModel,
                                             category: category,
                                             onToggle: { viewModel.toggleJunkCategory(id: category.id) },
-                                            onInspect: { viewModel.inspectingJunkCategory = category },
-                                            onAskAI: {
-                                                let topSamples = category.items.prefix(5).map { "\($0.name) (\($0.path))" }.joined(separator: "; ")
+                                            onAskAIItem: { item in
                                                 viewModel.askAI(target: AIAskTarget(
-                                                    title: category.localizedTitle,
-                                                    path: category.items.first?.path,
-                                                    sizeBytes: category.totalSize,
-                                                    category: category.group.localizedTitle,
-                                                    extraContext: "\(category.localizedSubtitle). \(category.fileCount) items. Samples: \(topSamples)"
+                                                    title: item.name,
+                                                    path: item.path,
+                                                    sizeBytes: item.size,
+                                                    category: category.localizedTitle,
+                                                    extraContext: category.localizedSubtitle
                                                 ))
                                             }
                                         )
                                     }
                                 }
                             }
-                            .padding(18)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color.white)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(PulseTheme.cardBorder, lineWidth: 1)
-                            )
+
+                            if hiddenCleanCount > 0 && !visibleCats.isEmpty {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(PulseTheme.primary.opacity(0.75))
+                                    Text(L10n.fmt("cleaner.hiddenCleanNote", hiddenCleanCount))
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(PulseTheme.textMuted)
+                                }
+                                .padding(.top, 2)
+                            }
                         }
+                        .padding(18)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.white)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(PulseTheme.cardBorder, lineWidth: 1)
+                        )
                     }
     }
 
@@ -269,25 +387,26 @@ struct CleanerView: View {
                     .font(.system(size: 13))
                     .foregroundColor(PulseTheme.textSecondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 540)
+                    .frame(maxWidth: 560)
             }
 
             HStack(spacing: 8) {
                 BadgePill(text: L10n.t("cat.user_caches"), fg: PulseTheme.blue, bg: PulseTheme.blueTint)
-                BadgePill(text: L10n.t("cat.xcode_junk"), fg: PulseTheme.purple, bg: PulseTheme.purpleTint)
-                BadgePill(text: L10n.t("cat.brew_node_caches"), fg: PulseTheme.amber, bg: PulseTheme.amberTint)
-                BadgePill(text: L10n.t("safety.safe"), fg: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
+                BadgePill(text: L10n.t("cat.browser_caches"), fg: PulseTheme.teal, bg: PulseTheme.tealTint)
+                BadgePill(text: L10n.t("cat.desktop_app_caches"), fg: PulseTheme.purple, bg: PulseTheme.purpleTint)
+                BadgePill(text: L10n.t("cat.wechat_im_caches"), fg: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
+                BadgePill(text: L10n.t("cat.xcode_junk"), fg: PulseTheme.amber, bg: PulseTheme.amberTint)
             }
 
-            // Large Prominent Centered Scan Button
+            // Large Prominent Centered Smart Scan Button (scans both System & App Junk in one pass)
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
+                Image(systemName: "sparkles")
                     .font(.system(size: 15, weight: .bold))
-                Text(L10n.t("cleaner.scanNowBtn"))
+                Text(L10n.t("disk.smartScanJunk"))
                     .font(.system(size: 15.5, weight: .bold))
             }
             .foregroundColor(.white)
-            .padding(.horizontal, 36)
+            .padding(.horizontal, 38)
             .padding(.vertical, 13)
             .background(
                 Capsule()
@@ -302,7 +421,7 @@ struct CleanerView: View {
             )
             .contentShape(Capsule())
             .onTapGesture {
-                viewModel.startJunkScan()
+                viewModel.startSmartJunkScan()
             }
             .padding(.top, 4)
 
@@ -331,7 +450,7 @@ struct CleanerView: View {
     }
 
     private var scanningProgressCard: some View {
-        let prog = viewModel.junkScanProgress
+        let prog = progressThisGroup
         let fraction = max(0.04, min(1.0, prog?.fraction ?? 0.08))
         let pct = Int(fraction * 100)
 
@@ -425,7 +544,7 @@ struct CleanerView: View {
     }
 
     private var compactRescanProgressBanner: some View {
-        let prog = viewModel.junkScanProgress
+        let prog = progressThisGroup
         let fraction = max(0.05, min(1.0, prog?.fraction ?? 0.1))
         let pct = Int(fraction * 100)
 
@@ -519,33 +638,107 @@ struct FlowingHorizontalProgressBar: View {
 }
 
 private struct JunkCategoryCard: View {
+    @ObservedObject var viewModel: AppViewModel
     let category: JunkCategory
     let onToggle: () -> Void
-    let onInspect: () -> Void
-    let onAskAI: () -> Void
-    @State private var isHoveringDetail: Bool = false
+    let onAskAIItem: (JunkItem) -> Void
+
+    @State private var isExpanded: Bool = false
+    @State private var showAllItems: Bool = false
+    @State private var selectedAICategory: AIItemCategory? = nil
+    @State private var pendingDeleteItem: JunkItem? = nil
+    @State private var showEmptyTrashConfirm: Bool = false
+
+    private let previewLimit = 8
 
     private var isClean: Bool { category.totalSize == 0 && !category.accessDenied }
 
+    private var hasAnyAnnotation: Bool {
+        category.items.contains { viewModel.junkItemAIAnnotations[$0.path] != nil }
+    }
+
+    private var filteredItems: [JunkItem] {
+        guard let cat = selectedAICategory else { return category.items }
+        return category.items.filter { viewModel.junkItemAIAnnotations[$0.path]?.category == cat }
+    }
+
+    private var displayedItems: [JunkItem] {
+        if showAllItems || selectedAICategory != nil || filteredItems.count <= previewLimit {
+            return filteredItems
+        }
+        return Array(filteredItems.prefix(previewLimit))
+    }
+
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            VStack(spacing: 9) {
+        VStack(spacing: 0) {
+            // Level 1: Category Header Row
+            HStack(spacing: 12) {
+                // Selection Checkbox (supports full / partial / unchecked states)
+                Button(action: onToggle) {
+                    ZStack {
+                        if category.isAllSelected {
+                            Circle()
+                                .fill(PulseTheme.primary)
+                                .frame(width: 21, height: 21)
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(.white)
+                        } else if category.isPartiallySelected {
+                            Circle()
+                                .fill(PulseTheme.primaryTint)
+                                .frame(width: 21, height: 21)
+                            Circle()
+                                .stroke(PulseTheme.primary, lineWidth: 1.5)
+                                .frame(width: 21, height: 21)
+                            Image(systemName: "minus")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(PulseTheme.primaryDark)
+                        } else {
+                            Circle()
+                                .stroke(PulseTheme.cardBorder, lineWidth: 1.5)
+                                .frame(width: 21, height: 21)
+                        }
+                    }
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                // Category Icon
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(category.iconBg)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 40, height: 40)
                     Image(systemName: category.icon)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundColor(category.iconColor)
                 }
-                .padding(.top, 8)
 
-                Text(category.localizedTitle)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(PulseTheme.textPrimary)
-                    .lineLimit(1)
+                // Title + Safety pill + Description
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 7) {
+                        Text(category.localizedTitle)
+                            .font(.system(size: 14.5, weight: .bold))
+                            .foregroundColor(PulseTheme.textPrimary)
+                            .lineLimit(1)
 
-                HStack(spacing: 6) {
+                        BadgePill(
+                            text: category.safety.localizedTitle,
+                            fg: category.safety.color,
+                            bg: category.safety.background
+                        )
+                    }
+
+                    Text(category.localizedSubtitle)
+                        .font(.system(size: 12))
+                        .foregroundColor(PulseTheme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Size or Clean / Permission status
+                Group {
                     if category.accessDenied {
                         Text(L10n.t("cleaner.needsPerm"))
                             .font(.system(size: 13, weight: .medium))
@@ -559,86 +752,314 @@ private struct JunkCategoryCard: View {
                             .font(.system(size: 15.5, weight: .heavy, design: .rounded))
                             .foregroundColor(PulseTheme.coral)
                     }
-
-                    BadgePill(
-                        text: category.safety.localizedTitle,
-                        fg: category.safety.color,
-                        bg: category.safety.background
-                    )
                 }
+                .lineLimit(1)
+                .frame(minWidth: 82, alignment: .trailing)
 
-                if category.fileCount > 0 {
-                    Button(action: onInspect) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "list.bullet.rectangle.portrait")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text(L10n.fmt("cleaner.viewItemsDetail", category.fileCount))
-                                .font(.system(size: 13, weight: .bold))
+                // Direct Empty Trash button on Trash Bin row for instant 1-click removal
+                if category.id == "trash_bin" && category.fileCount > 0 {
+                    Button {
+                        showEmptyTrashConfirm = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            if viewModel.isCleaningJunk {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "trash.fill")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            Text(L10n.t("cleaner.emptyTrashNow"))
+                                .font(.system(size: 12, weight: .bold))
                                 .lineLimit(1)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 10.5, weight: .bold))
                         }
-                        .foregroundColor(isHoveringDetail ? .white : PulseTheme.blue)
-                        .padding(.horizontal, 12)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 11)
                         .padding(.vertical, 6)
-                        .background(
-                            Capsule()
-                                .fill(isHoveringDetail ? PulseTheme.blue : PulseTheme.blueTint)
-                        )
-                        .overlay(
-                            Capsule()
-                                .stroke(PulseTheme.blue.opacity(isHoveringDetail ? 0.9 : 0.36), lineWidth: 1.1)
-                        )
+                        .background(Capsule().fill(PulseTheme.coral))
                     }
                     .buttonStyle(.plain)
-                    .onHover { hovering in
-                        isHoveringDetail = hovering
-                        if hovering {
-                            NSCursor.pointingHand.push()
-                        } else {
-                            NSCursor.pop()
+                    .disabled(viewModel.isCleaningJunk)
+                }
+
+                // Inline Expand / Collapse Toggle Pill
+                if category.fileCount > 0 {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            isExpanded.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(L10n.fmt("cleaner.itemsDetail", category.fileCount))
+                                .font(.system(size: 12.5, weight: .bold))
+                                .lineLimit(1)
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundColor(PulseTheme.blue)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(PulseTheme.blueTint))
+                        .overlay(Capsule().stroke(PulseTheme.blue.opacity(0.32), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if category.fileCount > 0 {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        isExpanded.toggle()
+                    }
+                } else {
+                    onToggle()
+                }
+            }
+
+            // Level 2: Visually distinct indented drawer with left tree-branch rail + crisp white sub-item cards
+            if category.fileCount > 0 && isExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    if hasAnyAnnotation && category.items.count > 1 {
+                        AICategoryFilterBar(
+                            annotations: viewModel.junkItemAIAnnotations,
+                            itemIDs: category.items.map(\.path),
+                            usedLLM: viewModel.junkDetailAIUsedLLM,
+                            context: .junkFile,
+                            selectedCategory: $selectedAICategory
+                        )
+                    }
+
+                    // Level 2 Item Sub-Cards with left vertical tree guide bar
+                    HStack(alignment: .top, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(PulseTheme.blue.opacity(0.32))
+                            .frame(width: 3)
+                            .padding(.vertical, 6)
+
+                        LazyVStack(spacing: 6) {
+                            ForEach(displayedItems) { item in
+                                inlineJunkItemRow(item)
+                            }
                         }
                     }
-                }
 
-                AskAIPillButton(title: L10n.t("ai.canDelete"), action: onAskAI)
-                    .padding(.top, 2)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 14)
-
-            // Top-right selection circle (matching screenshot)
-            ZStack {
-                if category.isSelected {
-                    Circle()
-                        .fill(PulseTheme.primary)
-                        .frame(width: 20, height: 20)
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white)
-                } else {
-                    Circle()
-                        .stroke(PulseTheme.cardBorder, lineWidth: 1.5)
-                        .frame(width: 20, height: 20)
+                    // Expand All / Collapse Footer when more than previewLimit items exist
+                    if filteredItems.count > previewLimit && selectedAICategory == nil {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                showAllItems.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(
+                                    showAllItems
+                                        ? L10n.t("cleaner.collapseList")
+                                        : L10n.fmt("cleaner.showMoreItems", filteredItems.count - previewLimit, filteredItems.count)
+                                )
+                                .font(.system(size: 12.5, weight: .semibold))
+                                Image(systemName: showAllItems ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            .foregroundColor(PulseTheme.blue)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.85)))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(PulseTheme.blue.opacity(0.22), lineWidth: 1))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 13)
+                    }
                 }
+                .padding(.leading, 26)
+                .padding(.trailing, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color(red: 0.945, green: 0.962, blue: 0.976))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(PulseTheme.cardBorder.opacity(0.85), lineWidth: 1)
+                )
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
             }
-            .padding(10)
         }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(category.isSelected ? PulseTheme.primaryTint.opacity(0.65) : Color.white)
+                .fill(category.isSelected ? PulseTheme.primaryTint.opacity(0.42) : Color.white)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(category.isSelected ? PulseTheme.primaryBorder : PulseTheme.cardBorder, lineWidth: category.isSelected ? 1.5 : 1)
+                .stroke(
+                    category.isSelected
+                        ? PulseTheme.primaryBorder
+                        : (isExpanded && category.fileCount > 0 ? PulseTheme.blue.opacity(0.45) : PulseTheme.cardBorder),
+                    lineWidth: (category.isSelected || (isExpanded && category.fileCount > 0)) ? 1.5 : 1
+                )
         )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .opacity(category.accessDenied ? 0.72 : 1)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onToggle()
+        .alert(L10n.t("cleaner.confirmTitle"), isPresented: Binding(
+            get: { pendingDeleteItem != nil },
+            set: { if !$0 { pendingDeleteItem = nil } }
+        )) {
+            Button(L10n.t("common.cancel"), role: .cancel) { pendingDeleteItem = nil }
+            if let item = pendingDeleteItem {
+                Button(
+                    L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(item.size)),
+                    role: .destructive
+                ) {
+                    pendingDeleteItem = nil
+                    Task {
+                        let res = await viewModel.cleanSpecificJunkItems(categoryID: category.id, itemPaths: [item.path])
+                        if res.cleaned > 0 {
+                            viewModel.showToast(L10n.fmt("cleaner.detailCleanedBanner", res.cleaned, ByteFormatter.string(res.freed)))
+                        }
+                    }
+                }
+            }
+        } message: {
+            if let item = pendingDeleteItem {
+                Text(L10n.fmt("cleaner.confirmMsg", 1, ByteFormatter.string(item.size)) + "\n\n\(item.path)")
+            }
         }
-        .help(category.localizedSubtitle)
+        .alert(L10n.t("cleaner.confirmTitle"), isPresented: $showEmptyTrashConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button(
+                L10n.fmt("cleaner.confirmBtn", ByteFormatter.string(category.totalSize)),
+                role: .destructive
+            ) {
+                Task { await viewModel.emptyTrashBinImmediately() }
+            }
+        } message: {
+            Text(L10n.fmt("cleaner.confirmMsg", category.fileCount, ByteFormatter.string(category.totalSize)))
+        }
+    }
+
+    @ViewBuilder
+    private func inlineJunkItemRow(_ item: JunkItem) -> some View {
+        let appInfo = JunkAppResolver.resolve(name: item.name, path: item.path)
+        HStack(alignment: .center, spacing: 10) {
+            // Individual Level 2 Checkbox (syncs with parent category & total selected bytes)
+            Button {
+                viewModel.toggleJunkItemSelection(categoryID: category.id, itemPath: item.path)
+            } label: {
+                Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(item.isSelected ? PulseTheme.primary : PulseTheme.textMuted.opacity(0.75))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if let appInfo {
+                Image(nsImage: ProcessIconCache.icon(for: appInfo.appPath))
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 24, height: 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            } else {
+                Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
+                    .font(.system(size: 15))
+                    .foregroundColor(item.isDirectory ? PulseTheme.blue : PulseTheme.textSecondary)
+                    .frame(width: 24, height: 24)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    if let appInfo {
+                        Text(verbatim: appInfo.displayName)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(item.isSelected ? PulseTheme.textPrimary : PulseTheme.textSecondary)
+                            .lineLimit(1)
+                        if appInfo.displayName.caseInsensitiveCompare(item.name) != .orderedSame {
+                            Text(verbatim: item.name)
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundColor(PulseTheme.textSecondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .fill(Color.white)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .stroke(PulseTheme.cardBorder.opacity(0.7), lineWidth: 0.7)
+                                )
+                                .lineLimit(1)
+                        }
+                    } else {
+                        Text(verbatim: item.name)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(item.isSelected ? PulseTheme.textPrimary : PulseTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Text(verbatim: item.path)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(PulseTheme.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(item.path)
+
+                if let ann = viewModel.junkItemAIAnnotations[item.path] {
+                    AIInlineAnnotationBadge(annotation: ann, context: .junkFile)
+                        .padding(.top, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                viewModel.toggleJunkItemSelection(categoryID: category.id, itemPath: item.path)
+            }
+
+            Text(ByteFormatter.string(item.size))
+                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .foregroundColor(item.isSelected ? PulseTheme.coral : PulseTheme.textMuted)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+            AskAIPillButton(title: "", tooltip: L10n.t("ai.canDelete")) {
+                onAskAIItem(item)
+            }
+
+            Button {
+                PermissionService.revealInFinder(item.path)
+            } label: {
+                Image(systemName: "magnifyingglass.circle")
+                    .font(.system(size: 15))
+                    .foregroundColor(PulseTheme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("common.revealFinder"))
+
+            Button {
+                pendingDeleteItem = item
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 13.5))
+                    .foregroundColor(PulseTheme.coral.opacity(0.85))
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("common.moveToTrash"))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(item.isSelected ? PulseTheme.primaryBorder.opacity(0.75) : PulseTheme.cardBorder.opacity(0.75), lineWidth: 1)
+        )
     }
 }
 

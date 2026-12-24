@@ -13,59 +13,61 @@ struct DuplicateFilesView: View {
     }
 
     var body: some View {
-        if embedded {
-            duplicatesSectionsContent
-        } else {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Text(L10n.t("dup.title"))
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(PulseTheme.textPrimary)
+        Group {
+            if embedded {
+                duplicatesSectionsContent
+            } else {
+                VStack(spacing: 0) {
+                    HStack(spacing: 10) {
+                        Text(L10n.t("dup.title"))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(PulseTheme.textPrimary)
 
-                    Spacer()
+                        Spacer()
 
-                    SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningDuplicates) {
-                        pickFolder()
-                    }
-
-                    if viewModel.isScanningDuplicates {
-                        SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
-                            viewModel.stopDuplicateScan()
+                        SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningDuplicates) {
+                            pickFolder()
                         }
-                    } else {
-                        SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
-                            viewModel.startDuplicateScan()
+
+                        if viewModel.isScanningDuplicates {
+                            SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
+                                viewModel.stopDuplicateScan()
+                            }
+                        } else {
+                            SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
+                                viewModel.startDuplicateScan()
+                            }
+                        }
+
+                        PrimaryGreenButton(
+                            title: viewModel.isCleaningDuplicates ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
+                            icon: "trash",
+                            disabled: selectedCopyCount == 0 || viewModel.isCleaningDuplicates
+                        ) {
+                            showTrashConfirm = true
                         }
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 14)
+                    .background(Color.white)
+                    .overlay(Divider(), alignment: .bottom)
 
-                    PrimaryGreenButton(
-                        title: viewModel.isCleaningDuplicates ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
-                        icon: "trash",
-                        disabled: selectedCopyCount == 0 || viewModel.isCleaningDuplicates
-                    ) {
-                        showTrashConfirm = true
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            duplicatesSectionsContent
+                        }
+                        .padding(22)
                     }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(Color.white)
-                .overlay(Divider(), alignment: .bottom)
-
-                ScrollView {
-                    VStack(spacing: 16) {
-                        duplicatesSectionsContent
-                    }
-                    .padding(22)
                 }
             }
-            .alert(L10n.t("dup.confirmTitle"), isPresented: $showTrashConfirm) {
-                Button(L10n.t("common.cancel"), role: .cancel) {}
-                Button("\(L10n.t("common.moveToTrash")) (\(selectedCopyCount))", role: .destructive) {
-                    Task { await viewModel.trashSelectedDuplicates() }
-                }
-            } message: {
-                Text(L10n.fmt("dup.confirmMsg", selectedCopyCount, ByteFormatter.string(viewModel.totalDuplicateReclaimBytes)))
+        }
+        .alert(L10n.t("dup.confirmTitle"), isPresented: $showTrashConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button("\(L10n.t("common.moveToTrash")) (\(selectedCopyCount))", role: .destructive) {
+                Task { await viewModel.trashSelectedDuplicates() }
             }
+        } message: {
+            Text(L10n.fmt("dup.confirmMsg", selectedCopyCount, ByteFormatter.string(viewModel.totalDuplicateReclaimBytes)))
         }
     }
 
@@ -81,14 +83,38 @@ struct DuplicateFilesView: View {
                             .font(.system(size: 19, weight: .bold))
                             .foregroundColor(PulseTheme.textPrimary)
                     } trailing: {
-                        HStack(spacing: 6) {
-                            quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
-                            quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
-                            quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                        if embedded {
+                            HStack(spacing: 8) {
+                                SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningDuplicates) {
+                                    pickFolder()
+                                }
+                                if viewModel.isScanningDuplicates {
+                                    SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
+                                        viewModel.stopDuplicateScan()
+                                    }
+                                } else {
+                                    SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
+                                        viewModel.startDuplicateScan()
+                                    }
+                                }
+                                PrimaryGreenButton(
+                                    title: viewModel.isCleaningDuplicates ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
+                                    icon: "trash",
+                                    disabled: selectedCopyCount == 0 || viewModel.isCleaningDuplicates
+                                ) {
+                                    showTrashConfirm = true
+                                }
+                            }
+                        } else {
+                            HStack(spacing: 6) {
+                                quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
+                                quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
+                                quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                            }
                         }
                     }
 
-                    // Active target path & scan progress
+                    // Active target path, quick folder pills & scan progress
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Label(L10n.fmt("dup.folderLabel", viewModel.duplicateFolder.path), systemImage: "folder.fill")
@@ -97,6 +123,13 @@ struct DuplicateFilesView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
+                            if embedded {
+                                HStack(spacing: 6) {
+                                    quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
+                                    quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
+                                    quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                                }
+                            }
                             if let prog = viewModel.duplicateProgress {
                                 Text("\(prog.phase) · \(prog.scannedFiles)" + (prog.candidateFiles > 0 ? " (\(prog.hashedFiles)/\(prog.candidateFiles))" : ""))
                                     .font(.system(size: 12))

@@ -406,7 +406,7 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
                 self?.close()
             }
         )
-        let hosting = NSHostingView(rootView: rootView)
+        let hosting = NSHostingView(rootView: rootView.disableMacFocusRing())
         hosting.frame = NSRect(origin: .zero, size: size)
 
         let p = NSPanel(

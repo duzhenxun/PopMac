@@ -33,8 +33,10 @@ enum NavSection: String, CaseIterable, Identifiable {
 
 enum StorageCleanupTab: String, CaseIterable, Identifiable {
     case junk
+    case appJunk
     case largeFiles
     case duplicates
+    case similarPhotos
 
     var id: String { rawValue }
 
@@ -45,8 +47,10 @@ enum StorageCleanupTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .junk: return "sparkles"
+        case .appJunk: return "square.grid.2x2.fill"
         case .largeFiles: return "tray.full.fill"
         case .duplicates: return "doc.on.doc.fill"
+        case .similarPhotos: return "photo.stack.fill"
         }
     }
 }
@@ -118,6 +122,7 @@ struct JunkItem: Identifiable, Hashable, Sendable {
     let name: String
     let size: Int64
     let isDirectory: Bool
+    var isSelected: Bool = true
 }
 
 struct JunkCategory: Identifiable, Sendable {
@@ -136,6 +141,11 @@ struct JunkCategory: Identifiable, Sendable {
     var accessDenied: Bool
 
     var fileCount: Int { items.count }
+    var selectedItems: [JunkItem] { items.filter(\.isSelected) }
+    var selectedSize: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
+    var selectedFileCount: Int { selectedItems.count }
+    var isAllSelected: Bool { !items.isEmpty && selectedFileCount == items.count }
+    var isPartiallySelected: Bool { !items.isEmpty && selectedFileCount > 0 && selectedFileCount < items.count }
     var localizedTitle: String {
         let key = "cat.\(id)"
         let val = L10n.t(key)
@@ -233,6 +243,62 @@ struct ProcessItem: Identifiable, Hashable, Sendable {
     var aiAnnotationKey: String { "\(name)|\(executablePath)" }
 }
 
+struct ProcessDiskIOItem: Identifiable, Hashable, Sendable {
+    let pid: Int32
+    let name: String
+    let executablePath: String
+    let appBundlePath: String?
+    let readBps: Double
+    let writeBps: Double
+    let totalReadBytes: Int64
+    let totalWriteBytes: Int64
+    let isSystemProtected: Bool
+
+    var id: Int32 { pid }
+    var totalBps: Double { readBps + writeBps }
+    var totalBytes: Int64 { totalReadBytes + totalWriteBytes }
+
+    func asProcessItem() -> ProcessItem {
+        ProcessItem(
+            pid: pid,
+            name: name,
+            executablePath: executablePath,
+            appBundlePath: appBundlePath,
+            cpuPercent: 0,
+            memoryBytes: 0,
+            isSystemProtected: isSystemProtected
+        )
+    }
+}
+
+struct ProcessNetworkIOItem: Identifiable, Hashable, Sendable {
+    let pid: Int32
+    let name: String
+    let executablePath: String
+    let appBundlePath: String?
+    let downBps: Double
+    let upBps: Double
+    let totalInBytes: Int64
+    let totalOutBytes: Int64
+    let isSystemProtected: Bool
+
+    var id: Int32 { pid }
+    var totalBps: Double { downBps + upBps }
+    var totalBytes: Int64 { totalInBytes + totalOutBytes }
+
+    func asProcessItem() -> ProcessItem {
+        ProcessItem(
+            pid: pid,
+            name: name,
+            executablePath: executablePath,
+            appBundlePath: appBundlePath,
+            cpuPercent: 0,
+            memoryBytes: 0,
+            isSystemProtected: isSystemProtected
+        )
+    }
+}
+
 struct ProcessSocketInfo: Identifiable, Hashable, Sendable {
     let id: String
     let proto: String
@@ -270,7 +336,7 @@ struct PortEntry: Identifiable, Hashable, Sendable {
     let remoteAddress: String
     let pid: Int32
     let processName: String
-    let user: String
+    var user: String
     let executablePath: String
     let isExposedAllInterfaces: Bool
     let devTag: String?

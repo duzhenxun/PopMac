@@ -268,7 +268,7 @@ struct AIAssistantView: View {
     private var quickPrompts: [String] {
         [
             L10n.t("cleaner.heroSub"),
-            "\(L10n.t("res.cpu")) / \(L10n.t("res.gpu")) / \(L10n.t("res.memory"))?",
+            "\(L10n.t("res.cpu")) / \(L10n.t("res.memory")) / \(L10n.t("res.diskCardTitle"))?",
             L10n.t("risk.heroSub"),
             "~/Library/Caches & Xcode DerivedData — \(L10n.t("ai.sheet.deleteTitle"))"
         ]
@@ -286,11 +286,19 @@ struct AIAssistantView: View {
                     Button {
                         viewModel.showAIConfigSheet = true
                     } label: {
-                        BadgePill(
-                            text: "PopMac Cloud · \(acc.creditBalance) Credits",
-                            fg: acc.creditBalance > 0 ? PulseTheme.primaryDark : PulseTheme.coral,
-                            bg: acc.creditBalance > 0 ? PulseTheme.primaryTint : PulseTheme.coralTint
-                        )
+                        if acc.isLifetimeMember {
+                            BadgePill(
+                                text: "PopMac Cloud · \(L10n.t("cloud.memberBadge"))",
+                                fg: PulseTheme.primaryDark,
+                                bg: PulseTheme.primaryTint
+                            )
+                        } else {
+                            BadgePill(
+                                text: "PopMac Cloud · \(acc.trialRemaining)",
+                                fg: acc.trialRemaining > 0 ? PulseTheme.primaryDark : PulseTheme.coral,
+                                bg: acc.trialRemaining > 0 ? PulseTheme.primaryTint : PulseTheme.coralTint
+                            )
+                        }
                     }
                     .buttonStyle(.plain)
                 } else if viewModel.aiConfig.isReadyForRemoteCall {
@@ -314,7 +322,10 @@ struct AIAssistantView: View {
 
                 Spacer()
 
-                SecondaryOutlineButton(title: L10n.t("ai.configModel"), icon: "slider.horizontal.3") {
+                SecondaryOutlineButton(
+                    title: L10n.t("ai.configModel"),
+                    icon: "slider.horizontal.3"
+                ) {
                     viewModel.showAIConfigSheet = true
                 }
 
@@ -439,24 +450,6 @@ struct AIAssistantView: View {
                     .foregroundColor(PulseTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 520)
-            }
-
-            if !viewModel.aiConfig.isReadyForRemoteCall {
-                HStack(spacing: 10) {
-                    Image(systemName: "key.fill")
-                        .foregroundColor(PulseTheme.amber)
-                    Text(L10n.t("ai.setupBanner"))
-                        .font(.system(size: 12.5))
-                        .foregroundColor(PulseTheme.textPrimary)
-                    Spacer()
-                    PrimaryGreenButton(title: L10n.t("ai.setupNow"), icon: "slider.horizontal.3") {
-                        viewModel.showAIConfigSheet = true
-                    }
-                }
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 12).fill(PulseTheme.amberTint))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(PulseTheme.amber.opacity(0.35), lineWidth: 1))
-                .frame(maxWidth: 680)
             }
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {

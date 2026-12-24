@@ -171,13 +171,13 @@ final class L10n: ObservableObject {
     private static let table: [String: [AppLanguage: String]] = [
         // Brand & Sidebar
         "brand.subtitle": [
-            .en: "Safe Cleaner & Monitor",
-            .zhHans: "安全清理 · 实时监控",
-            .zhHant: "安全清理 · 即時監控",
-            .ja: "安全クリーナー & 監視",
-            .de: "Sicherer Cleaner & Monitor",
-            .ko: "안전 클리너 & 모니터",
-            .fr: "Nettoyeur & Moniteur sûr"
+            .en: "No Uploads · Open Source",
+            .zhHans: "文件不上传 · 开源可查",
+            .zhHant: "檔案不傳送 · 開源可查",
+            .ja: "送信なし · ソース公開",
+            .de: "Kein Upload · Open Source",
+            .ko: "업로드 없음 · 오픈소스",
+            .fr: "Aucun envoi · Open source"
         ],
         "sidebar.localOnly": [
             .en: "v\(appVersion) · Runs Locally",
@@ -189,13 +189,107 @@ final class L10n: ObservableObject {
             .fr: "v\(appVersion) · 100% Local"
         ],
         "sidebar.noUpload": [
-            .en: "Zero file uploads or telemetry",
-            .zhHans: "不联网上传任何文件",
-            .zhHant: "不聯網上載任何檔案",
-            .ja: "ファイル送信・追跡なし",
-            .de: "Kein Datei-Upload / Tracking",
-            .ko: "파일 업로드 · 추적 없음",
-            .fr: "Aucun envoi de fichier"
+            .en: "No Uploads · Open Source",
+            .zhHans: "文件不上传 · 开源可查",
+            .zhHant: "檔案不傳送 · 開源可查",
+            .ja: "送信なし · ソース公開",
+            .de: "Kein Upload · Open Source",
+            .ko: "업로드 없음 · 오픈소스",
+            .fr: "Aucun envoi · Open source"
+        ],
+        "sidebar.openSourceHelp": [
+            .en: "Never uploads any files. Click to view source code on GitHub.",
+            .zhHans: "不联网上传任何文件，点击查看 GitHub 完整源码",
+            .zhHant: "不聯網上載任何檔案，點擊查看 GitHub 完整原始碼",
+            .ja: "ファイルを一切送信しません。クリックで GitHub のソースを表示",
+            .de: "Lädt keinerlei Dateien hoch. Klicken für Quellcode auf GitHub.",
+            .ko: "파일을 외부로 업로드하지 않습니다. 클릭하여 GitHub 소스 확인",
+            .fr: "N'envoie aucun fichier. Cliquez pour voir le code sur GitHub."
+        ],
+        "update.justUpdatedBanner": [
+            .en: "Updated to the latest version v%@",
+            .zhHans: "已更新至新版本 v%@",
+            .zhHant: "已更新至新版本 v%@",
+            .ja: "最新バージョン v%@ に更新しました",
+            .de: "Auf die neueste Version v%@ aktualisiert",
+            .ko: "최신 버전 v%@ 로 업데이트되었습니다",
+            .fr: "Mis à jour vers la dernière version v%@"
+        ],
+        "menu.about": [
+            .en: "About PopMac", .zhHans: "关于 PopMac", .zhHant: "關於 PopMac",
+            .ja: "PopMac について", .de: "Über PopMac", .ko: "PopMac 정보", .fr: "À propos de PopMac"
+        ],
+        "menu.checkUpdates": [
+            .en: "Check for Updates…", .zhHans: "检查更新…", .zhHant: "檢查更新…",
+            .ja: "アップデートを確認…", .de: "Nach Updates suchen…", .ko: "업데이트 확인…", .fr: "Rechercher des mises à jour…"
+        ],
+        "menu.settings": [
+            .en: "Settings…", .zhHans: "偏好设置…", .zhHant: "偏好設定…",
+            .ja: "設定…", .de: "Einstellungen…", .ko: "설정…", .fr: "Réglages…"
+        ],
+        "menu.memberCenter": [
+            .en: "Membership & Share", .zhHans: "会员与邀请中心", .zhHant: "會員與邀請中心",
+            .ja: "メンバーシップ・招待", .de: "Mitgliedschaft & Teilen", .ko: "멤버십 및 초대", .fr: "Abonnement & Partage"
+        ],
+        "menu.features": [
+            .en: "Features", .zhHans: "功能", .zhHant: "功能",
+            .ja: "機能", .de: "Funktionen", .ko: "기능", .fr: "Fonctions"
+        ],
+        "menu.monitors": [
+            .en: "Monitors", .zhHans: "监控", .zhHant: "監控",
+            .ja: "モニター", .de: "Monitore", .ko: "모니터", .fr: "Moniteurs"
+        ],
+        "menu.refreshMonitor": [
+            .en: "Refresh Live Monitor", .zhHans: "刷新资源监控", .zhHant: "重新整理資源監控",
+            .ja: "モニターを更新", .de: "Monitor aktualisieren", .ko: "모니터 새로고침", .fr: "Actualiser le moniteur"
+        ],
+        "menu.scanJunk": [
+            .en: "Quick Scan Junk", .zhHans: "一键扫描垃圾", .zhHant: "一鍵掃描垃圾",
+            .ja: "不要ファイルをスキャン", .de: "Datenmüll scannen", .ko: "정크 파일 스캔", .fr: "Analyser les fichiers inutiles"
+        ],
+        "menu.cpuWindow": [
+            .en: "CPU Detail Window", .zhHans: "CPU 核心监控大窗", .zhHant: "CPU 核心監控大窗",
+            .ja: "CPU 詳細ウィンドウ", .de: "CPU-Detailfenster", .ko: "CPU 상세 창", .fr: "Fenêtre CPU"
+        ],
+        "menu.memoryWindow": [
+            .en: "Memory Detail Window", .zhHans: "内存监控大窗", .zhHant: "記憶體監控大窗",
+            .ja: "メモリ詳細ウィンドウ", .de: "Speicher-Detailfenster", .ko: "메모리 상세 창", .fr: "Fenêtre mémoire"
+        ],
+        "menu.diskWindow": [
+            .en: "Disk Detail Window", .zhHans: "磁盘监控大窗", .zhHant: "磁碟監控大窗",
+            .ja: "ディスク詳細ウィンドウ", .de: "Festplatten-Detailfenster", .ko: "디스크 상세 창", .fr: "Fenêtre disque"
+        ],
+        "menu.networkWindow": [
+            .en: "Network Detail Window", .zhHans: "网络监控大窗", .zhHant: "網路監控大窗",
+            .ja: "ネットワーク詳細ウィンドウ", .de: "Netzwerk-Detailfenster", .ko: "네트워크 상세 창", .fr: "Fenêtre réseau"
+        ],
+        "menu.website": [
+            .en: "PopMac Website", .zhHans: "PopMac 官网", .zhHant: "PopMac 官網",
+            .ja: "PopMac 公式サイト", .de: "PopMac-Website", .ko: "PopMac 웹사이트", .fr: "Site officiel PopMac"
+        ],
+        "menu.github": [
+            .en: "GitHub Open Source", .zhHans: "GitHub 开源仓库", .zhHant: "GitHub 開源儲存庫",
+            .ja: "GitHub ソースコード", .de: "GitHub Open Source", .ko: "GitHub 오픈소스", .fr: "Code source GitHub"
+        ],
+        "about.versionFmt": [
+            .en: "Version %@ (Build %@)", .zhHans: "版本 %@（Build %@）", .zhHant: "版本 %@（Build %@）",
+            .ja: "バージョン %@ (Build %@)", .de: "Version %@ (Build %@)", .ko: "버전 %@ (Build %@)", .fr: "Version %@ (Build %@)"
+        ],
+        "about.sourceBtn": [
+            .en: "GitHub Source", .zhHans: "GitHub 源码", .zhHant: "GitHub 原始碼",
+            .ja: "GitHub ソース", .de: "GitHub-Code", .ko: "GitHub 소스", .fr: "Code GitHub"
+        ],
+        "about.websiteBtn": [
+            .en: "Website", .zhHans: "官方网站", .zhHant: "官方網站",
+            .ja: "公式サイト", .de: "Website", .ko: "공식 사이트", .fr: "Site web"
+        ],
+        "about.upToDate": [
+            .en: "You're up to date", .zhHans: "当前已是最新版本", .zhHant: "目前已經是最新版本",
+            .ja: "最新バージョンです", .de: "Auf dem neuesten Stand", .ko: "최신 버전입니다", .fr: "Déjà à jour"
+        ],
+        "about.updating": [
+            .en: "Auto-updating in background…", .zhHans: "正在后台自动升级…", .zhHant: "正在背景自動升級…",
+            .ja: "バックグラウンドで自動更新中…", .de: "Automatisches Update läuft…", .ko: "백그라운드 자동 업데이트 중…", .fr: "Mise à jour automatique en cours…"
         ],
         "sidebar.mem": [
             .en: "RAM", .zhHans: "内存", .zhHant: "記憶體", .ja: "メモリ", .de: "RAM", .ko: "메모리", .fr: "RAM"
@@ -373,6 +467,27 @@ final class L10n: ObservableObject {
         "cleaner.viewItemsDetail": [
             .en: "View %d items", .zhHans: "查看 %d 项明细", .zhHant: "查看 %d 項明細", .ja: "%d 件の詳細を見る", .de: "%d Einträge ansehen", .ko: "%d개 상세 보기", .fr: "Voir %d éléments"
         ],
+        "cleaner.showMoreItems": [
+            .en: "Show %d more items (%d total)", .zhHans: "展开其余 %d 项（共 %d 项）", .zhHant: "展開其餘 %d 項（共 %d 項）", .ja: "残り %d 件を表示（全 %d 件）", .de: "%d weitere anzeigen (%d gesamt)", .ko: "나머지 %d개 더 보기 (총 %d개)", .fr: "Afficher %d de plus (%d au total)"
+        ],
+        "cleaner.collapseList": [
+            .en: "Show Less", .zhHans: "收起列表", .zhHant: "收合列表", .ja: "折りたたむ", .de: "Weniger anzeigen", .ko: "접기", .fr: "Réduire"
+        ],
+        "cleaner.listTitle": [
+            .en: "Cleanable Items", .zhHans: "可清理项目", .zhHant: "可清理項目", .ja: "クリーンアップ項目", .de: "Bereinigbare Elemente", .ko: "정리 가능한 항목", .fr: "Éléments nettoyables"
+        ],
+        "cleaner.hiddenCleanNote": [
+            .en: "%d other clean categories hidden", .zhHans: "其余 %d 项很干净，已自动隐藏", .zhHant: "其餘 %d 項很乾淨，已自動隱藏", .ja: "その他 %d 件はクリーンなため非表示", .de: "%d weitere saubere Kategorien ausgeblendet", .ko: "나머지 %d개 깨끗한 항목 자동 숨김", .fr: "%d autres catégories propres masquées"
+        ],
+        "cleaner.emptyTrashNow": [
+            .en: "Empty Now", .zhHans: "直接清空", .zhHant: "直接清空", .ja: "今すぐ空にする", .de: "Sofort leeren", .ko: "바로 비우기", .fr: "Vider"
+        ],
+        "cleaner.allCleanTitle": [
+            .en: "Your Mac is Sparkling Clean!", .zhHans: "你的 Mac 非常干净！", .zhHant: "你的 Mac 非常乾淨！", .ja: "Mac はとてもクリーンです！", .de: "Dein Mac ist blitzsauber!", .ko: "Mac이 매우 깨끗합니다!", .fr: "Votre Mac est impeccable !"
+        ],
+        "cleaner.allCleanSub": [
+            .en: "No reclaimable caches, logs, or Trash items found right now.", .zhHans: "当前未发现需要清理的缓存、日志或废纸篓文件。", .zhHant: "目前未發現需要清理的快取、日誌或垃圾桶檔案。", .ja: "削除可能なキャッシュ・ログ・ゴミ箱項目は見つかりませんでした。", .de: "Derzeit keine löschbaren Caches, Logs oder Papierkorb-Dateien gefunden.", .ko: "현재 정리할 캐시, 로그 또는 휴지통 항목이 없습니다.", .fr: "Aucun cache, journal ou fichier de Corbeille à nettoyer."
+        ],
         "cleaner.groupStat": [
             .en: "Total %@ · Selected %@", .zhHans: "共 %@，已选 %@", .zhHant: "共 %@，已選 %@", .ja: "合計 %@ · 選択 %@", .de: "Gesamt %@ · Gewählt %@", .ko: "전체 %@ · 선택 %@", .fr: "Total %@ · Sélection %@"
         ],
@@ -402,8 +517,20 @@ final class L10n: ObservableObject {
         "cat.dmg_installers": [
             .en: "Downloaded Installers", .zhHans: "下载目录安装包", .zhHant: "下載目錄安裝包", .ja: "インストーラ (.dmg/.pkg)", .de: "Installer (.dmg/.pkg)", .ko: "설치 파일 (.dmg/.pkg)", .fr: "Installeurs (.dmg)"
         ],
+        "cat.mail_attachments": [
+            .en: "Mail Downloads", .zhHans: "邮件附件缓存", .zhHant: "郵件附件快取", .ja: "メール添付ファイル", .de: "Mail-Anhänge", .ko: "메일 첨부파일 캐시", .fr: "Pièces jointes Mail"
+        ],
+        "cat.ios_backups": [
+            .en: "iOS Backups & Updates", .zhHans: "iOS 设备备份与固件", .zhHant: "iOS 裝置備份與韌體", .ja: "iOS バックアップ・更新", .de: "iOS-Backups & Updates", .ko: "iOS 백업 및 업데이트", .fr: "Sauvegardes iOS"
+        ],
         "cat.browser_caches": [
             .en: "Browser Caches", .zhHans: "浏览器缓存", .zhHant: "瀏覽器快取", .ja: "ブラウザキャッシュ", .de: "Browser-Caches", .ko: "브라우저 캐시", .fr: "Caches navigateurs"
+        ],
+        "cat.desktop_app_caches": [
+            .en: "Third-Party App Caches", .zhHans: "第三方软件缓存", .zhHant: "第三方軟體快取", .ja: "アプリ内部キャッシュ", .de: "App-Caches (Drittanbieter)", .ko: "서드파티 앱 캐시", .fr: "Caches d'apps tierces"
+        ],
+        "cat.creative_media_caches": [
+            .en: "Video & Creative Caches", .zhHans: "剪映 / 创作与媒体缓存", .zhHant: "剪映 / 創作與媒體快取", .ja: "動画・クリエイティブキャッシュ", .de: "Video- & Kreativ-Caches", .ko: "영상 및 크리에이티브 캐시", .fr: "Caches vidéo & création"
         ],
         "cat.wechat_im_caches": [
             .en: "WeChat / IM Caches", .zhHans: "微信 / IM 缓存", .zhHant: "微信 / IM 快取", .ja: "チャットアプリキャッシュ", .de: "Messenger-Caches", .ko: "메신저 / 위챗 캐시", .fr: "Caches messageries"

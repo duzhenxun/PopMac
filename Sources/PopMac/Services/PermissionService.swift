@@ -154,6 +154,37 @@ enum PathSafetyGuard {
         ]
         if forbiddenExact.contains(path) { return false }
 
+        // Hard denylist for iCloud / FileProvider sync databases & critical macOS system caches
+        // (inspired by PureMac ProviderPaths & Tencent Lemon system filters — never safe to delete)
+        let resolvedPath = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let protectedUserSubtrees: [String] = [
+            "\(home)/Library/Mobile Documents",
+            "\(home)/Library/CloudStorage",
+            "\(home)/Library/Application Support/FileProvider",
+            "\(home)/Library/Application Support/CloudDocs",
+            "\(home)/Library/Daemon Containers",
+            "\(home)/Library/Caches/CloudKit",
+            "\(home)/Library/Caches/com.apple.bird",
+            "\(home)/Library/Caches/com.apple.cloudkit",
+            "\(home)/Library/Caches/com.apple.cloudd",
+            "\(home)/Library/Caches/com.apple.FileProvider",
+            "\(home)/Library/Caches/Metadata",
+            "\(home)/Library/Caches/com.apple.dock",
+            "\(home)/Library/Caches/com.apple.dock.iconcache",
+            "\(home)/Library/Caches/com.apple.FontRegistry",
+            "\(home)/Library/Caches/com.apple.IconServices",
+            "\(home)/Library/Caches/com.apple.Spotlight",
+            "\(home)/Library/Caches/com.apple.Safari.SafeBrowsing"
+        ]
+        for candidate in [path, resolvedPath] {
+            if candidate.contains("com~apple~") { return false }
+            for blocked in protectedUserSubtrees {
+                if candidate == blocked || candidate.hasPrefix(blocked + "/") {
+                    return false
+                }
+            }
+        }
+
         for prefix in protectedSystemPrefixes {
             if path == prefix || path.hasPrefix(prefix + "/") {
                 return false

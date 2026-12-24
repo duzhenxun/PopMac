@@ -378,6 +378,7 @@ struct RiskDetectionView: View {
         }
         .sheet(item: $viewModel.hashLookupFinding) { finding in
             HashIntelLookupSheet(viewModel: viewModel, finding: finding)
+                .disableMacFocusRing()
         }
         .sheet(item: $pendingWhitelistFinding) { finding in
             RiskWhitelistNoteSheet(
@@ -391,6 +392,7 @@ struct RiskDetectionView: View {
                 },
                 onCancel: { pendingWhitelistFinding = nil }
             )
+            .disableMacFocusRing()
         }
         .sheet(item: $editingWhitelistEntry) { entry in
             RiskWhitelistNoteSheet(
@@ -404,6 +406,7 @@ struct RiskDetectionView: View {
                 },
                 onCancel: { editingWhitelistEntry = nil }
             )
+            .disableMacFocusRing()
         }
         .onChange(of: viewModel.hasFullDiskAccess) { granted in
             if granted && mode == .privacyOnly && !viewModel.isScanningRisk {

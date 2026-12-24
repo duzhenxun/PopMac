@@ -9,11 +9,27 @@ final class AppViewModel: ObservableObject {
     @Published var selectedSection: NavSection = .resources {
         didSet {
             completedUnreadSections.remove(selectedSection)
+            syncTelemetryTimerState()
+            if selectedSection == .resources && oldValue != .resources {
+                Task { await self.sampleTelemetryOnce(includeProcesses: !self.isProcessListPaused) }
+            }
         }
     }
     @Published var activeCleanupTab: StorageCleanupTab = .junk
     @Published var activeSecurityTab: SecurityCenterTab = .risk
     @Published var completedUnreadSections: Set<NavSection> = []
+    @Published var showAboutSheet: Bool = false
+    @Published var justUpdatedBannerVersion: String? = nil
+
+    func openStorageTab(_ tab: StorageCleanupTab) {
+        selectedSection = .cleaner
+        activeCleanupTab = tab
+    }
+
+    func openSecurityTab(_ tab: SecurityCenterTab) {
+        selectedSection = .risk
+        activeSecurityTab = tab
+    }
     @Published var language: AppLanguage = L10n.shared.language {
         didSet {
             L10n.setLanguage(language)
@@ -35,6 +51,7 @@ final class AppViewModel: ObservableObject {
         didSet {
             let raw = menuBarMetrics.map(\.rawValue)
             UserDefaults.standard.set(raw, forKey: "popmac.menuBarMetrics.v1")
+            syncTelemetryTimerState()
         }
     }
 
@@ -49,7 +66,7 @@ final class AppViewModel: ObservableObject {
     func clearMenuBarMetrics() {
         menuBarMetrics.removeAll()
     }
-    @Published var refreshInterval: Double = 1.0 {
+    @Published var refreshInterval: Double = 2.0 {
         didSet {
             UserDefaults.standard.set(refreshInterval, forKey: "popmac.refreshInterval")
             restartTelemetryTimer()
@@ -66,24 +83,38 @@ final class AppViewModel: ObservableObject {
     private let junkService = JunkCleanerService()
     private let telemetryCollector = LiveTelemetryCollector()
     private let processCollector = ProcessMonitorCollector()
+    private let diskIOCollector = DiskIOMonitorCollector()
+    private let networkIOCollector = NetworkIOMonitorCollector()
     private let portService = PortScannerService()
     private let startupService = StartupManagerService()
     private let riskService = RiskDetectorService()
     private let threatIntelService = ThreatIntelService()
     private let duplicateService = DuplicateScannerService()
     private let largeFileService = LargeFileScannerService()
+    private let similarPhotoService = SimilarPhotoService()
     private let uninstallerService = AppUninstallerService()
     private let aiService = AIAssistantService()
     private let updateService = AppUpdateService()
     private let cloudService = PopMacCloudService()
 
-    // PopMac Cloud AI Membership State
+    // PopMac Cloud AI Membership & Referral State
     @Published var cloudAccount: PopMacCloudAccount? = nil
     @Published var isCloudAuthBusy: Bool = false
     @Published var isWaitingBrowserLogin: Bool = false
     @Published var isRedeemingCode: Bool = false
     @Published var cloudStatusMessage: String? = nil
+    @Published var referralSummary: PopMacReferralSummary? = nil
+    @Published var isLoadingReferral: Bool = false
+    @Published var isSavingReferral: Bool = false
+    @Published var showMemberShareSheet: Bool = false
+    @Published var lastFreedBytesForShare: Int64 = 0
+    @Published var deviceWarningMessage: String? = nil
+    @Published var deviceWarningCount: Int = 0
+    @Published var deviceWarningLimit: Int = 5
+    @Published var showDeviceWarningAlert: Bool = false
     private var cloudCreditsObserver: NSObjectProtocol?
+    private var cloudDeviceWarningObserver: NSObjectProtocol?
+    private var lastDeviceAlertShownAt: Date = .distantPast
     private var incomingURLObserver: NSObjectProtocol?
     private var browserLoginTask: Task<Void, Never>?
     private var pendingBrowserAuthState: String? = nil
@@ -121,15 +152,23 @@ final class AppViewModel: ObservableObject {
     @Published var activityLogAIReport: ActivityLogAIReport? = nil
     @Published var isGeneratingLogReport: Bool = false
 
-    // Junk Cleaner State
+    // Junk Cleaner State (System Junk & App Junk scan independently)
     @Published var junkCategories: [JunkCategory] = []
-    @Published var isScanningJunk: Bool = false
-    @Published var junkScanProgress: JunkScanProgress? = nil
+    @Published var isScanningSystemJunk: Bool = false
+    @Published var isScanningAppJunk: Bool = false
+    @Published var systemJunkScanProgress: JunkScanProgress? = nil
+    @Published var appJunkScanProgress: JunkScanProgress? = nil
     @Published var isCleaningJunk: Bool = false
-    @Published var lastJunkScanAt: Date? = nil
+    @Published var lastSystemJunkScanAt: Date? = nil
+    @Published var lastAppJunkScanAt: Date? = nil
+
+    var isScanningJunk: Bool { isScanningSystemJunk || isScanningAppJunk }
+    var lastJunkScanAt: Date? { lastSystemJunkScanAt ?? lastAppJunkScanAt }
+    var junkScanProgress: JunkScanProgress? { systemJunkScanProgress ?? appJunkScanProgress }
     @Published var inspectingJunkCategory: JunkCategory? = nil
     @Published var junkItemAIAnnotations: [String: AIBatchAnnotation] = [:]
     @Published var isAnalyzingJunkDetailAI: Bool = false
+    @Published var analyzingJunkGroup: JunkGroup? = nil
     @Published var junkDetailAIUsedLLM: Bool = false
 
     // Real-time Telemetry & Process State
@@ -137,6 +176,10 @@ final class AppViewModel: ObservableObject {
     @Published var telemetryHistory: [TelemetryPoint] = []
     @Published var processes: [ProcessItem] = []
     @Published var isSamplingProcesses: Bool = false
+    @Published var diskIOProcesses: [ProcessDiskIOItem] = []
+    @Published var isSamplingDiskIO: Bool = false
+    @Published var networkIOProcesses: [ProcessNetworkIOItem] = []
+    @Published var isSamplingNetworkIO: Bool = false
     @Published var isProcessListPaused: Bool = false {
         didSet {
             if !isProcessListPaused && oldValue {
@@ -212,13 +255,32 @@ final class AppViewModel: ObservableObject {
     @Published var duplicateProgress: DuplicateProgressInfo? = nil
     @Published var isCleaningDuplicates: Bool = false
 
+    // Similar Photos State
+    @Published var similarPhotoFolder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
+    @Published var similarPhotoSensitivity: SimilarPhotoSensitivity = .balanced
+    @Published var similarPhotoGroups: [SimilarPhotoGroup] = []
+    @Published var similarPhotoScannedCount: Int = 0
+    @Published var similarPhotoTruncated: Bool = false
+    @Published var isScanningSimilarPhotos: Bool = false
+    @Published var similarPhotoProgress: SimilarPhotoProgress? = nil
+    @Published var isCleaningSimilarPhotos: Bool = false
+    @Published var allowAIDiskScanTools: Bool = UserDefaults.standard.object(forKey: "popmac.ai.allowDiskScanTools.v1") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(allowAIDiskScanTools, forKey: "popmac.ai.allowDiskScanTools.v1")
+        }
+    }
+
     private var telemetryTimer: Timer?
     private var tickCount: Int = 0
-    private var junkScanTask: Task<Void, Never>?
+    private var smartJunkScanTask: Task<Void, Never>?
+    private var systemJunkScanTask: Task<Void, Never>?
+    private var appJunkScanTask: Task<Void, Never>?
     private var duplicateScanTask: Task<Void, Never>?
     private var largeFileScanTask: Task<Void, Never>?
+    private var similarPhotoScanTask: Task<Void, Never>?
     private var deepMalwareScanTask: Task<Void, Never>?
     private var appActiveObserver: NSObjectProtocol?
+    private var windowLifecycleObservers: [NSObjectProtocol] = []
     private var membershipWatchTask: Task<Void, Never>?
     private var lastForegroundSyncAt: Date = .distantPast
 
@@ -233,6 +295,12 @@ final class AppViewModel: ObservableObject {
         self.exclusionPaths = UserDefaults.standard.stringArray(forKey: "popmac.exclusions")
             ?? UserDefaults.standard.stringArray(forKey: "macpulse.exclusions") ?? []
         self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
+        if let updatedVer = UserDefaults.standard.string(forKey: "popmac.justUpdatedToVersion"), !updatedVer.isEmpty {
+            if !AppUpdateService.isNewerVersion(updatedVer, than: L10n.appVersion) {
+                self.justUpdatedBannerVersion = L10n.appVersion
+            }
+            UserDefaults.standard.removeObject(forKey: "popmac.justUpdatedToVersion")
+        }
 
         startTelemetryTimer()
         cloudCreditsObserver = NotificationCenter.default.addObserver(
@@ -246,6 +314,27 @@ final class AppViewModel: ObservableObject {
                         self?.cloudAccount?.trialRemaining = max(0, remaining)
                         self?.cloudAccount?.creditBalance = max(0, remaining)
                     }
+                }
+            }
+        }
+        cloudDeviceWarningObserver = NotificationCenter.default.addObserver(
+            forName: .popMacCloudDeviceWarning,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            guard let msg = note.userInfo?["message"] as? String, !msg.isEmpty else { return }
+            let count = (note.userInfo?["count"] as? Int) ?? 0
+            let limit = (note.userInfo?["limit"] as? Int) ?? 5
+            let blocked = (note.userInfo?["blocked"] as? Bool) ?? false
+            Task { @MainActor in
+                guard let self else { return }
+                self.deviceWarningMessage = msg
+                self.deviceWarningCount = count
+                self.deviceWarningLimit = limit
+                let now = Date()
+                if blocked || now.timeIntervalSince(self.lastDeviceAlertShownAt) >= 8.0 {
+                    self.lastDeviceAlertShownAt = now
+                    self.showDeviceWarningAlert = true
                 }
             }
         }
@@ -268,12 +357,30 @@ final class AppViewModel: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
+                self.syncTelemetryTimerState()
                 guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
                 // Automatically sense membership upgrade right when user returns from checkout in browser
                 let now = Date()
                 if !self.isLifetimeMember && now.timeIntervalSince(self.lastForegroundSyncAt) >= 2.0 {
                     self.lastForegroundSyncAt = now
                     await self.refreshCloudAccount(notifyOnUpgrade: true)
+                }
+            }
+        }
+        let lifecycleNames: [Notification.Name] = [
+            NSWindow.willCloseNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+            NSWindow.didBecomeKeyNotification,
+            NSApplication.didHideNotification,
+            NSApplication.didUnhideNotification
+        ]
+        windowLifecycleObservers = lifecycleNames.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    // Defer one runloop tick so window visibility state has updated
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                    self?.syncTelemetryTimerState()
                 }
             }
         }
@@ -289,11 +396,39 @@ final class AppViewModel: ObservableObject {
     }
 
     var selectedJunkBytes: Int64 {
-        junkCategories.filter(\.isSelected).reduce(0) { $0 + $1.totalSize }
+        junkCategories.reduce(0) { $0 + $1.selectedSize }
     }
 
     var selectedJunkFileCount: Int {
-        junkCategories.filter(\.isSelected).reduce(0) { $0 + $1.fileCount }
+        junkCategories.reduce(0) { $0 + $1.selectedFileCount }
+    }
+
+    func junkCategories(for group: JunkGroup) -> [JunkCategory] {
+        junkCategories.filter { $0.group == group }
+    }
+
+    func totalJunkBytes(for group: JunkGroup) -> Int64 {
+        junkCategories(for: group).reduce(0) { $0 + $1.totalSize }
+    }
+
+    func selectedJunkBytes(for group: JunkGroup) -> Int64 {
+        junkCategories(for: group).reduce(0) { $0 + $1.selectedSize }
+    }
+
+    func selectedJunkFileCount(for group: JunkGroup) -> Int {
+        junkCategories(for: group).reduce(0) { $0 + $1.selectedFileCount }
+    }
+
+    func isScanningJunk(for group: JunkGroup) -> Bool {
+        group == .system ? isScanningSystemJunk : isScanningAppJunk
+    }
+
+    func junkScanProgress(for group: JunkGroup) -> JunkScanProgress? {
+        group == .system ? systemJunkScanProgress : appJunkScanProgress
+    }
+
+    func lastJunkScanAt(for group: JunkGroup) -> Date? {
+        group == .system ? lastSystemJunkScanAt : lastAppJunkScanAt
     }
 
     var listeningPortCount: Int {
@@ -306,6 +441,14 @@ final class AppViewModel: ObservableObject {
 
     var totalDuplicateReclaimBytes: Int64 {
         duplicateGroups.reduce(0) { $0 + $1.reclaimableBytes }
+    }
+
+    var totalSimilarPhotoReclaimBytes: Int64 {
+        similarPhotoGroups.reduce(0) { $0 + $1.reclaimableBytes }
+    }
+
+    var selectedSimilarPhotosCount: Int {
+        similarPhotoGroups.reduce(0) { $0 + $1.selectedRemovalCount }
     }
 
     var totalLargeFilesBytes: Int64 {
@@ -372,12 +515,14 @@ final class AppViewModel: ObservableObject {
         switch result {
         case .success(let release):
             availableUpdate = release
-            if manual {
-                if let release {
+            if let release {
+                if manual {
                     showToast(L10n.fmt("update.foundToast", release.version))
-                } else {
-                    showToast(L10n.fmt("update.upToDateToast", L10n.appVersion))
                 }
+                // Automatically download & install new versions in background
+                await startAutoUpgrade(silent: !manual)
+            } else if manual {
+                showToast(L10n.fmt("update.upToDateToast", L10n.appVersion))
             }
         case .failure(let error):
             if manual {
@@ -386,7 +531,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func startAutoUpgrade() async {
+    func startAutoUpgrade(silent: Bool = false) async {
         guard let release = availableUpdate, !isUpdatingApp else { return }
         updatePhase = .downloading(progress: 0, receivedBytes: 0, totalBytes: release.sizeBytes)
 
@@ -398,6 +543,7 @@ final class AppViewModel: ObservableObject {
 
         switch result {
         case .success(.relaunchingApp(let targetPath)):
+            UserDefaults.standard.set(release.version, forKey: "popmac.justUpdatedToVersion")
             logStore.append(
                 module: "Updater",
                 action: "Auto Upgrade",
@@ -415,7 +561,9 @@ final class AppViewModel: ObservableObject {
                 target: dmgPath,
                 succeeded: true
             )
-            showToast(L10n.t("update.openedDMGToast"))
+            if !silent {
+                showToast(L10n.t("update.openedDMGToast"))
+            }
         case .failure(let error):
             updatePhase = .idle
             logStore.append(
@@ -425,7 +573,9 @@ final class AppViewModel: ObservableObject {
                 succeeded: false,
                 note: error.localizedDescription
             )
-            showToast(L10n.fmt("update.failedToast", error.localizedDescription), isError: true)
+            if !silent {
+                showToast(L10n.fmt("update.failedToast", error.localizedDescription), isError: true)
+            }
         }
     }
 
@@ -445,6 +595,7 @@ final class AppViewModel: ObservableObject {
             return isScanningJunk || isCleaningJunk || isAnalyzingJunkDetailAI
                 || isScanningLargeFiles || isCleaningLargeFiles
                 || isScanningDuplicates || isCleaningDuplicates
+                || isScanningSimilarPhotos || isCleaningSimilarPhotos
         case .uninstaller: return isScanningApps || isUninstallingApp
         case .risk:
             return isScanningRisk || isUpdatingThreatDB || isDeepMalwareScanning
@@ -471,14 +622,54 @@ final class AppViewModel: ObservableObject {
         FDACompanionPanelController.shared.openBesideSettings(viewModel: self)
     }
 
+    private var isMonitoringPageActive: Bool {
+        let hasVisibleMainWindow = (NSApp?.windows ?? []).contains {
+            $0.isVisible && !$0.isMiniaturized && $0.level == .normal
+        }
+        return (hasVisibleMainWindow && selectedSection == .resources)
+            || HardwareDetailWindowController.shared.hasOpenWindows
+    }
+
+    private var shouldRunTelemetryTimer: Bool {
+        isMonitoringPageActive || !menuBarMetrics.isEmpty
+    }
+
+    func syncTelemetryTimerState() {
+        if shouldRunTelemetryTimer {
+            if telemetryTimer == nil {
+                startTelemetryTimer()
+            }
+        } else {
+            telemetryTimer?.invalidate()
+            telemetryTimer = nil
+        }
+    }
+
     func startTelemetryTimer() {
         telemetryTimer?.invalidate()
+        telemetryTimer = nil
+        guard shouldRunTelemetryTimer else { return }
+
         let timer = Timer(timeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                if !self.shouldRunTelemetryTimer {
+                    self.telemetryTimer?.invalidate()
+                    self.telemetryTimer = nil
+                    return
+                }
                 self.tickCount += 1
-                let shouldSampleProc = !self.isProcessListPaused && ((self.selectedSection == .resources) || (self.tickCount % 3 == 0))
-                await self.sampleTelemetryOnce(includeProcesses: shouldSampleProc)
+
+                let onResources = self.isMonitoringPageActive
+                // When NOT on Resource Monitor (only Menu Bar live metrics enabled): sample lightly every 2nd tick, no process list
+                if !onResources && self.tickCount % 2 != 0 {
+                    return
+                }
+
+                let needProcs = HardwareDetailWindowController.shared.isOpen(.cpu)
+                    || HardwareDetailWindowController.shared.isOpen(.memory)
+                let shouldSampleProc = needProcs && !self.isProcessListPaused && (self.tickCount % 2 == 0)
+                await self.sampleTelemetryOnce(includeProcesses: shouldSampleProc, forceDiskCapacity: false)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -486,26 +677,47 @@ final class AppViewModel: ObservableObject {
     }
 
     private func restartTelemetryTimer() {
-        startTelemetryTimer()
+        if shouldRunTelemetryTimer {
+            startTelemetryTimer()
+        } else {
+            telemetryTimer?.invalidate()
+            telemetryTimer = nil
+        }
     }
 
-    func sampleTelemetryOnce(includeProcesses: Bool) async {
-        let snap = await telemetryCollector.sample()
-        self.telemetry = snap
-        let point = TelemetryPoint(
-            timestamp: Date(),
-            cpuPercent: snap.cpuTotalPercent,
-            gpuPercent: snap.gpuDevicePercent,
-            memoryPercent: snap.memoryPercent,
-            diskReadMBps: snap.diskReadMBps,
-            diskWriteMBps: snap.diskWriteMBps,
-            netDownBps: snap.netDownBps,
-            netUpBps: snap.netUpBps,
-            cpuPerCore: snap.cpuPerCore
+    func sampleTelemetryOnce(includeProcesses: Bool, forceDiskCapacity: Bool = false) async {
+        let onResources = isMonitoringPageActive
+        let needTemp = onResources || menuBarMetrics.contains(.temperature)
+        let needGPU = menuBarMetrics.contains(.gpu)
+        let needNet = onResources || menuBarMetrics.contains(.network)
+        let needDisk = onResources || forceDiskCapacity
+
+        let snap = await telemetryCollector.sample(
+            includeTemp: needTemp,
+            includeGPU: needGPU,
+            includeDisk: needDisk,
+            forceDiskCapacity: forceDiskCapacity,
+            includeNetwork: needNet
         )
-        self.telemetryHistory.append(point)
-        if self.telemetryHistory.count > 60 {
-            self.telemetryHistory.removeFirst(self.telemetryHistory.count - 60)
+        self.telemetry = snap
+
+        // Only maintain chart history when on Resource Monitor to avoid unnecessary array churn & view redraws
+        if onResources || self.telemetryHistory.isEmpty {
+            let point = TelemetryPoint(
+                timestamp: Date(),
+                cpuPercent: snap.cpuTotalPercent,
+                gpuPercent: snap.gpuDevicePercent,
+                memoryPercent: snap.memoryPercent,
+                diskReadMBps: snap.diskReadMBps,
+                diskWriteMBps: snap.diskWriteMBps,
+                netDownBps: snap.netDownBps,
+                netUpBps: snap.netUpBps,
+                cpuPerCore: snap.cpuPerCore
+            )
+            self.telemetryHistory.append(point)
+            if self.telemetryHistory.count > 45 {
+                self.telemetryHistory.removeFirst(self.telemetryHistory.count - 45)
+            }
         }
 
         if includeProcesses && !isSamplingProcesses {
@@ -514,73 +726,259 @@ final class AppViewModel: ObservableObject {
             self.processes = procs
             isSamplingProcesses = false
         }
+
+        // On-demand per-process Disk I/O & Network I/O (only sampled while respective detail window is open)
+        if HardwareDetailWindowController.shared.isOpen(.disk) {
+            await sampleDiskIOProcessesOnce()
+        }
+        if HardwareDetailWindowController.shared.isOpen(.network) {
+            await sampleNetworkIOProcessesOnce()
+        }
     }
 
-    // MARK: - Junk Cleaner Actions
+    func sampleDiskIOProcessesOnce() async {
+        guard !isSamplingDiskIO else { return }
+        isSamplingDiskIO = true
+        let items = await diskIOCollector.sampleDiskIO()
+        self.diskIOProcesses = items
+        isSamplingDiskIO = false
+    }
 
-    func startJunkScan() {
-        junkScanTask?.cancel()
-        isScanningJunk = true
-        junkScanProgress = nil
+    func sampleNetworkIOProcessesOnce() async {
+        guard !isSamplingNetworkIO else { return }
+        isSamplingNetworkIO = true
+        let items = await networkIOCollector.sampleNetworkIO()
+        self.networkIOProcesses = items
+        isSamplingNetworkIO = false
+    }
+
+    // MARK: - Junk Cleaner Actions (Unified Smart Scan for System + App Junk, Separate Cleaning per Tab)
+
+    private func mergeScannedCategories(_ scanned: [JunkCategory], for group: JunkGroup) {
+        let otherGroup = junkCategories.filter { $0.group != group }
+        if group == .system {
+            junkCategories = scanned + otherGroup
+        } else {
+            junkCategories = otherGroup + scanned
+        }
+    }
+
+    /// Unified Smart Scan: scans both System Junk and App Junk in one single pass,
+    /// populating both top tabs simultaneously while keeping per-tab viewing and cleaning separate.
+    func startSmartJunkScan() {
         refreshPermissionStatus()
         let exclusions = exclusionPaths
-        junkScanTask = Task { [weak self] in
+        smartJunkScanTask?.cancel()
+        systemJunkScanTask?.cancel()
+        appJunkScanTask?.cancel()
+
+        isScanningSystemJunk = true
+        isScanningAppJunk = true
+        systemJunkScanProgress = nil
+        appJunkScanProgress = nil
+
+        smartJunkScanTask = Task { [weak self] in
             guard let self else { return }
-            let cats = await self.junkService.scanAll(exclusions: exclusions) { [weak self] prog in
+            let cats = await self.junkService.scanAll(group: nil, exclusions: exclusions) { [weak self] prog in
                 Task { @MainActor [weak self] in
-                    self?.junkScanProgress = prog
+                    self?.systemJunkScanProgress = prog
+                    self?.appJunkScanProgress = prog
                 }
             }
             if !Task.isCancelled {
+                let now = Date()
                 self.junkCategories = cats
-                self.lastJunkScanAt = Date()
-                self.isScanningJunk = false
-                self.junkScanProgress = nil
+                self.lastSystemJunkScanAt = now
+                self.lastAppJunkScanAt = now
+                self.isScanningSystemJunk = false
+                self.isScanningAppJunk = false
+                self.systemJunkScanProgress = nil
+                self.appJunkScanProgress = nil
+                self.smartJunkScanTask = nil
                 self.markSectionCompleted(.cleaner)
             }
         }
     }
 
-    func stopJunkScan() {
-        junkScanTask?.cancel()
-        isScanningJunk = false
-        junkScanProgress = nil
-    }
-
-    func scanJunk() async {
-        guard !isScanningJunk else { return }
-        isScanningJunk = true
-        junkScanProgress = nil
+    func startJunkScan(group: JunkGroup) {
         refreshPermissionStatus()
-        let cats = await junkService.scanAll(exclusions: exclusionPaths) { [weak self] prog in
-            Task { @MainActor [weak self] in
-                self?.junkScanProgress = prog
+        let exclusions = exclusionPaths
+        smartJunkScanTask?.cancel()
+        if group == .system {
+            systemJunkScanTask?.cancel()
+            isScanningSystemJunk = true
+            systemJunkScanProgress = nil
+            systemJunkScanTask = Task { [weak self] in
+                guard let self else { return }
+                let cats = await self.junkService.scanAll(group: .system, exclusions: exclusions) { [weak self] prog in
+                    Task { @MainActor [weak self] in
+                        self?.systemJunkScanProgress = prog
+                    }
+                }
+                if !Task.isCancelled {
+                    self.mergeScannedCategories(cats, for: .system)
+                    self.lastSystemJunkScanAt = Date()
+                    self.isScanningSystemJunk = false
+                    self.systemJunkScanProgress = nil
+                    self.markSectionCompleted(.cleaner)
+                }
+            }
+        } else {
+            appJunkScanTask?.cancel()
+            isScanningAppJunk = true
+            appJunkScanProgress = nil
+            appJunkScanTask = Task { [weak self] in
+                guard let self else { return }
+                let cats = await self.junkService.scanAll(group: .software, exclusions: exclusions) { [weak self] prog in
+                    Task { @MainActor [weak self] in
+                        self?.appJunkScanProgress = prog
+                    }
+                }
+                if !Task.isCancelled {
+                    self.mergeScannedCategories(cats, for: .software)
+                    self.lastAppJunkScanAt = Date()
+                    self.isScanningAppJunk = false
+                    self.appJunkScanProgress = nil
+                    self.markSectionCompleted(.cleaner)
+                }
             }
         }
-        junkCategories = cats
-        lastJunkScanAt = Date()
-        isScanningJunk = false
-        junkScanProgress = nil
+    }
+
+    func stopJunkScan(group: JunkGroup) {
+        if smartJunkScanTask != nil {
+            stopJunkScan()
+            return
+        }
+        if group == .system {
+            systemJunkScanTask?.cancel()
+            systemJunkScanTask = nil
+            isScanningSystemJunk = false
+            systemJunkScanProgress = nil
+        } else {
+            appJunkScanTask?.cancel()
+            appJunkScanTask = nil
+            isScanningAppJunk = false
+            appJunkScanProgress = nil
+        }
+    }
+
+    func startJunkScan() {
+        startSmartJunkScan()
+    }
+
+    func stopJunkScan() {
+        smartJunkScanTask?.cancel()
+        smartJunkScanTask = nil
+        systemJunkScanTask?.cancel()
+        systemJunkScanTask = nil
+        appJunkScanTask?.cancel()
+        appJunkScanTask = nil
+        isScanningSystemJunk = false
+        isScanningAppJunk = false
+        systemJunkScanProgress = nil
+        appJunkScanProgress = nil
+    }
+
+    func scanJunk(group: JunkGroup? = nil) async {
+        refreshPermissionStatus()
+        if let target = group {
+            guard !isScanningJunk(for: target) else { return }
+            if target == .system {
+                isScanningSystemJunk = true
+                systemJunkScanProgress = nil
+            } else {
+                isScanningAppJunk = true
+                appJunkScanProgress = nil
+            }
+            let cats = await junkService.scanAll(group: target, exclusions: exclusionPaths) { [weak self] prog in
+                Task { @MainActor [weak self] in
+                    if target == .system {
+                        self?.systemJunkScanProgress = prog
+                    } else {
+                        self?.appJunkScanProgress = prog
+                    }
+                }
+            }
+            mergeScannedCategories(cats, for: target)
+            if target == .system {
+                lastSystemJunkScanAt = Date()
+                isScanningSystemJunk = false
+                systemJunkScanProgress = nil
+            } else {
+                lastAppJunkScanAt = Date()
+                isScanningAppJunk = false
+                appJunkScanProgress = nil
+            }
+        } else {
+            guard !isScanningJunk else { return }
+            isScanningSystemJunk = true
+            isScanningAppJunk = true
+            systemJunkScanProgress = nil
+            appJunkScanProgress = nil
+            let cats = await junkService.scanAll(group: nil, exclusions: exclusionPaths) { [weak self] prog in
+                Task { @MainActor [weak self] in
+                    self?.systemJunkScanProgress = prog
+                    self?.appJunkScanProgress = prog
+                }
+            }
+            let now = Date()
+            junkCategories = cats
+            lastSystemJunkScanAt = now
+            lastAppJunkScanAt = now
+            isScanningSystemJunk = false
+            isScanningAppJunk = false
+            systemJunkScanProgress = nil
+            appJunkScanProgress = nil
+        }
         markSectionCompleted(.cleaner)
     }
 
     func toggleJunkCategory(id: String) {
         guard let idx = junkCategories.firstIndex(where: { $0.id == id }) else { return }
         if junkCategories[idx].totalSize == 0 || junkCategories[idx].accessDenied { return }
-        junkCategories[idx].isSelected.toggle()
+        let selectAll = !junkCategories[idx].isAllSelected
+        junkCategories[idx].isSelected = selectAll
+        for i in junkCategories[idx].items.indices {
+            junkCategories[idx].items[i].isSelected = selectAll
+        }
+    }
+
+    func toggleJunkItemSelection(categoryID: String, itemPath: String) {
+        guard let catIdx = junkCategories.firstIndex(where: { $0.id == categoryID }),
+              let itemIdx = junkCategories[catIdx].items.firstIndex(where: { $0.path == itemPath }) else { return }
+        junkCategories[catIdx].items[itemIdx].isSelected.toggle()
+        junkCategories[catIdx].isSelected = junkCategories[catIdx].items.contains(where: \.isSelected)
+    }
+
+    func setAllJunkSelection(selected: Bool) {
+        for idx in junkCategories.indices {
+            if junkCategories[idx].totalSize > 0 && !junkCategories[idx].accessDenied {
+                junkCategories[idx].isSelected = selected
+                for i in junkCategories[idx].items.indices {
+                    junkCategories[idx].items[i].isSelected = selected
+                }
+            }
+        }
     }
 
     func setGroupSelection(group: JunkGroup, selected: Bool) {
         for idx in junkCategories.indices where junkCategories[idx].group == group {
             if junkCategories[idx].totalSize > 0 && !junkCategories[idx].accessDenied {
                 junkCategories[idx].isSelected = selected
+                for i in junkCategories[idx].items.indices {
+                    junkCategories[idx].items[i].isSelected = selected
+                }
             }
         }
     }
 
-    func cleanSelectedJunk() async {
+    func cleanSelectedJunk(group: JunkGroup? = nil) async {
         guard !isCleaningJunk else { return }
-        let selectedCats = junkCategories.filter { $0.isSelected && !$0.items.isEmpty }
+        let selectedCats = junkCategories.filter { cat in
+            if let group, cat.group != group { return false }
+            return cat.selectedFileCount > 0
+        }
         guard !selectedCats.isEmpty else {
             showToast("Select at least one category first.", isError: true)
             return
@@ -597,10 +995,35 @@ final class AppViewModel: ObservableObject {
                 note: item.error ?? ""
             )
         }
+
+        // Update UI in-place immediately without blocking on a slow full-disk rescan
+        let succeededPaths = Set(summary.details.filter(\.succeeded).map(\.path))
+        if !succeededPaths.isEmpty {
+            for idx in junkCategories.indices {
+                junkCategories[idx].items.removeAll { succeededPaths.contains($0.path) }
+                junkCategories[idx].totalSize = junkCategories[idx].items.reduce(0) { $0 + $1.size }
+                junkCategories[idx].isSelected = junkCategories[idx].items.contains(where: \.isSelected)
+            }
+            for p in succeededPaths {
+                junkItemAIAnnotations.removeValue(forKey: p)
+            }
+        }
+
         isCleaningJunk = false
+        if summary.bytesFreed > 0 {
+            lastFreedBytesForShare = summary.bytesFreed
+        }
         showToast("Cleaned \(summary.cleanedCount) items · Freed \(ByteFormatter.string(summary.bytesFreed))" + (summary.failedCount > 0 ? " (\(summary.failedCount) skipped)" : ""), isError: false)
-        await scanJunk()
-        await sampleTelemetryOnce(includeProcesses: false)
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
+    }
+
+    /// Instantly empties all items in the Trash Bin category using parallel native deletion.
+    func emptyTrashBinImmediately() async {
+        guard !isCleaningJunk,
+              let idx = junkCategories.firstIndex(where: { $0.id == "trash_bin" }),
+              !junkCategories[idx].items.isEmpty else { return }
+        let allPaths = Set(junkCategories[idx].items.map(\.path))
+        _ = await cleanSpecificJunkItems(categoryID: "trash_bin", itemPaths: allPaths)
     }
 
     /// Safely trashes specific chosen items inside a JunkCategory detail sheet and updates state live.
@@ -612,7 +1035,13 @@ final class AppViewModel: ObservableObject {
 
         var subset = junkCategories[idx]
         subset.isSelected = true
-        subset.items = subset.items.filter { itemPaths.contains($0.path) }
+        subset.items = subset.items
+            .filter { itemPaths.contains($0.path) }
+            .map { item in
+                var copy = item
+                copy.isSelected = true
+                return copy
+            }
         guard !subset.items.isEmpty else { return (0, 0, 0) }
 
         isCleaningJunk = true
@@ -632,9 +1061,7 @@ final class AppViewModel: ObservableObject {
         if !succeededPaths.isEmpty, let liveIdx = junkCategories.firstIndex(where: { $0.id == categoryID }) {
             junkCategories[liveIdx].items.removeAll { succeededPaths.contains($0.path) }
             junkCategories[liveIdx].totalSize = junkCategories[liveIdx].items.reduce(0) { $0 + $1.size }
-            if junkCategories[liveIdx].items.isEmpty {
-                junkCategories[liveIdx].isSelected = false
-            }
+            junkCategories[liveIdx].isSelected = junkCategories[liveIdx].items.contains(where: \.isSelected)
             if inspectingJunkCategory?.id == categoryID {
                 inspectingJunkCategory = junkCategories[liveIdx]
             }
@@ -644,9 +1071,12 @@ final class AppViewModel: ObservableObject {
         }
 
         isCleaningJunk = false
+        if summary.bytesFreed > 0 {
+            lastFreedBytesForShare = summary.bytesFreed
+        }
         if summary.cleanedCount > 0 {
             showToast(L10n.fmt("cleaner.detailCleanedBanner", summary.cleanedCount, ByteFormatter.string(summary.bytesFreed)))
-            await sampleTelemetryOnce(includeProcesses: false)
+            await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
         } else if summary.failedCount > 0 {
             showToast(summary.details.first?.error ?? "Unable to delete selected items", isError: true)
         }
@@ -769,6 +1199,82 @@ final class AppViewModel: ObservableObject {
         startupAIUsedLLM = outcome.usedLLM
         isAnalyzingStartupAI = false
         markSectionCompleted(.risk)
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    func analyzeAllJunkWithAI() async {
+        guard await ensureAIAccessOrPromptAsync() else { return }
+        guard !isAnalyzingJunkDetailAI else { return }
+        let nonEmptyCats = junkCategories.filter { !$0.items.isEmpty }
+        let mergedItems = nonEmptyCats.flatMap(\.items).sorted { $0.size > $1.size }
+        guard !mergedItems.isEmpty else { return }
+
+        let combinedCategory = JunkCategory(
+            id: "all_junk",
+            title: L10n.t("cleaner.listTitle"),
+            subtitle: nonEmptyCats.map(\.localizedTitle).joined(separator: ", "),
+            group: .system,
+            icon: "sparkles",
+            iconColor: PulseTheme.primary,
+            iconBg: PulseTheme.primaryTint,
+            safety: .safe,
+            requiresFDA: false,
+            isSelected: false,
+            items: mergedItems,
+            totalSize: mergedItems.reduce(0) { $0 + $1.size },
+            accessDenied: false
+        )
+
+        isAnalyzingJunkDetailAI = true
+        let outcome = await aiService.analyzeJunkItemsBatch(category: combinedCategory, config: effectiveAIConfig)
+        for (path, ann) in outcome.annotations {
+            junkItemAIAnnotations[path] = ann
+        }
+        junkDetailAIUsedLLM = outcome.usedLLM
+        isAnalyzingJunkDetailAI = false
+        if outcome.usedLLM {
+            showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
+        } else {
+            showToast(L10n.fmt("ai.batchDoneLocalToast", outcome.annotations.count))
+        }
+    }
+
+    func analyzeJunkGroupWithAI(_ group: JunkGroup) async {
+        guard await ensureAIAccessOrPromptAsync() else { return }
+        guard !isAnalyzingJunkDetailAI else { return }
+        let groupCats = junkCategories.filter { $0.group == group && !$0.items.isEmpty }
+        let mergedItems = groupCats.flatMap(\.items).sorted { $0.size > $1.size }
+        guard !mergedItems.isEmpty else { return }
+
+        let combinedCategory = JunkCategory(
+            id: "group_\(group.rawValue)",
+            title: group.localizedTitle,
+            subtitle: groupCats.map(\.localizedTitle).joined(separator: ", "),
+            group: group,
+            icon: "sparkles",
+            iconColor: PulseTheme.primary,
+            iconBg: PulseTheme.primaryTint,
+            safety: .safe,
+            requiresFDA: false,
+            isSelected: false,
+            items: mergedItems,
+            totalSize: mergedItems.reduce(0) { $0 + $1.size },
+            accessDenied: false
+        )
+
+        isAnalyzingJunkDetailAI = true
+        analyzingJunkGroup = group
+        let outcome = await aiService.analyzeJunkItemsBatch(category: combinedCategory, config: effectiveAIConfig)
+        for (path, ann) in outcome.annotations {
+            junkItemAIAnnotations[path] = ann
+        }
+        junkDetailAIUsedLLM = outcome.usedLLM
+        isAnalyzingJunkDetailAI = false
+        analyzingJunkGroup = nil
         if outcome.usedLLM {
             showToast(L10n.fmt("ai.batchDoneToast", outcome.annotations.count))
         } else {
@@ -1394,6 +1900,9 @@ final class AppViewModel: ObservableObject {
             )
         }
         isCleaningLargeFiles = false
+        if res.freedBytes > 0 {
+            lastFreedBytesForShare = res.freedBytes
+        }
         showToast("Moved \(res.trashed) large files to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) failed)" : ""))
         let trashedSet = Set(res.details.filter(\.ok).map(\.path))
         largeFiles.removeAll { trashedSet.contains($0.id) }
@@ -1552,8 +2061,118 @@ final class AppViewModel: ObservableObject {
             )
         }
         isCleaningDuplicates = false
+        if result.freedBytes > 0 {
+            lastFreedBytesForShare = result.freedBytes
+        }
         showToast("Moved \(result.trashed) duplicate copies to Trash · Freed \(ByteFormatter.string(result.freedBytes))")
         startDuplicateScan()
+    }
+
+    // MARK: - Similar Photos Actions
+
+    func startSimilarPhotoScan(folder: URL? = nil, sensitivity: SimilarPhotoSensitivity? = nil) {
+        if let folder { similarPhotoFolder = folder.standardizedFileURL }
+        if let sensitivity { similarPhotoSensitivity = sensitivity }
+
+        similarPhotoScanTask?.cancel()
+        isScanningSimilarPhotos = true
+        similarPhotoProgress = SimilarPhotoProgress(
+            phase: L10n.t("sim.phaseDiscover"),
+            scannedFiles: 0,
+            analyzedPhotos: 0,
+            totalPhotos: 0,
+            groupsFound: 0
+        )
+
+        let target = similarPhotoFolder
+        let level = similarPhotoSensitivity
+        let exclusions = exclusionPaths
+
+        similarPhotoScanTask = Task { [weak self] in
+            guard let self else { return }
+            let result = await self.similarPhotoService.scan(
+                folder: target,
+                sensitivity: level,
+                exclusions: exclusions
+            ) { prog in
+                await MainActor.run { [weak self] in
+                    self?.similarPhotoProgress = prog
+                }
+            }
+            if !Task.isCancelled {
+                self.similarPhotoGroups = result.groups
+                self.similarPhotoScannedCount = result.scannedPhotoCount
+                self.similarPhotoTruncated = result.truncatedAtLimit
+                self.isScanningSimilarPhotos = false
+                self.similarPhotoProgress = nil
+                self.markSectionCompleted(.cleaner)
+            }
+        }
+    }
+
+    func stopSimilarPhotoScan() {
+        similarPhotoScanTask?.cancel()
+        similarPhotoScanTask = nil
+        isScanningSimilarPhotos = false
+        similarPhotoProgress = nil
+    }
+
+    func setSimilarPhotoKeeper(groupID: String, photoID: String) {
+        guard let gIdx = similarPhotoGroups.firstIndex(where: { $0.id == groupID }) else { return }
+        for pIdx in similarPhotoGroups[gIdx].photos.indices {
+            let isKeeper = similarPhotoGroups[gIdx].photos[pIdx].id == photoID
+            similarPhotoGroups[gIdx].photos[pIdx].isBestKeeper = isKeeper
+            similarPhotoGroups[gIdx].photos[pIdx].isSelectedForRemoval = !isKeeper
+        }
+    }
+
+    func toggleSimilarPhotoSelection(groupID: String, photoID: String) {
+        guard let gIdx = similarPhotoGroups.firstIndex(where: { $0.id == groupID }),
+              let pIdx = similarPhotoGroups[gIdx].photos.firstIndex(where: { $0.id == photoID }) else { return }
+        if similarPhotoGroups[gIdx].photos[pIdx].isBestKeeper { return }
+        similarPhotoGroups[gIdx].photos[pIdx].isSelectedForRemoval.toggle()
+    }
+
+    func setSimilarPhotoGroupSelection(groupID: String, selected: Bool) {
+        guard let gIdx = similarPhotoGroups.firstIndex(where: { $0.id == groupID }) else { return }
+        for pIdx in similarPhotoGroups[gIdx].photos.indices {
+            if similarPhotoGroups[gIdx].photos[pIdx].isBestKeeper { continue }
+            similarPhotoGroups[gIdx].photos[pIdx].isSelectedForRemoval = selected
+        }
+    }
+
+    func trashSelectedSimilarPhotos() async {
+        guard !isCleaningSimilarPhotos else { return }
+        let selectedCount = selectedSimilarPhotosCount
+        guard selectedCount > 0 else { return }
+        isCleaningSimilarPhotos = true
+
+        let res = await similarPhotoService.trashSelected(groups: similarPhotoGroups, exclusions: exclusionPaths)
+        for item in res.details.prefix(100) {
+            logStore.append(
+                module: "similarPhotos",
+                action: item.ok ? "Trash Similar Photo" : "Failed",
+                target: item.path,
+                bytesFreed: item.ok ? item.size : 0,
+                succeeded: item.ok,
+                note: item.err ?? ""
+            )
+        }
+        isCleaningSimilarPhotos = false
+        if res.freedBytes > 0 {
+            lastFreedBytesForShare = res.freedBytes
+        }
+
+        let trashedPaths = Set(res.details.filter(\.ok).map(\.path))
+        if !trashedPaths.isEmpty {
+            for idx in similarPhotoGroups.indices {
+                similarPhotoGroups[idx].photos.removeAll { trashedPaths.contains($0.id) }
+            }
+            similarPhotoGroups.removeAll { $0.photos.count < 2 }
+        }
+
+        showToast(L10n.fmt("sim.trashDoneToast", res.trashed, ByteFormatter.string(res.freedBytes)))
+        await sampleTelemetryOnce(includeProcesses: false)
     }
 
     // MARK: - AI Assistant & "能不能删" Actions
@@ -1588,12 +2207,16 @@ final class AppViewModel: ObservableObject {
         aiMessages.append(AIChatMessage(isUser: true, content: trimmed))
         isAIChatLoading = true
 
+        // Ensure headline RAM/CPU and top-10 process lists are fresh for this prompt
+        await sampleTelemetryOnce(includeProcesses: true, forceDiskCapacity: false)
         let summary = buildSystemSummaryForAI()
-        let result = await aiService.sendChat(
+        let result = await aiService.sendChatWithTools(
             history: historySnapshot,
             userText: trimmed,
             systemSummary: summary,
-            config: effectiveAIConfig
+            config: effectiveAIConfig,
+            allowDiskScan: allowAIDiskScanTools,
+            executor: self
         )
         switch result {
         case .success(let reply):
@@ -1879,6 +2502,17 @@ final class AppViewModel: ObservableObject {
         switch res {
         case .success(let account):
             cloudAccount = account
+            if account.deviceWarning {
+                if account.deviceCount > 0 && account.deviceLimit > 0 {
+                    deviceWarningMessage = L10n.fmt("cloud.deviceWarningFmt", account.deviceCount, account.deviceLimit)
+                } else {
+                    deviceWarningMessage = account.deviceWarningMessage
+                }
+                deviceWarningCount = account.deviceCount
+                deviceWarningLimit = account.deviceLimit
+            } else {
+                deviceWarningMessage = nil
+            }
             enforceMembershipProviderGuard()
             if !wasMember && account.isLifetimeMember {
                 membershipWatchTask?.cancel()
@@ -1952,6 +2586,8 @@ final class AppViewModel: ObservableObject {
         PopMacCloudKeychain.clearToken()
         cloudAccount = nil
         cloudStatusMessage = nil
+        deviceWarningMessage = nil
+        showDeviceWarningAlert = false
         aiConfig.provider = .popmacCloud
         aiConfig.baseURL = AIProviderPreset.popmacCloud.defaultBaseURL
         aiConfig.model = AIProviderPreset.popmacCloud.defaultModel
@@ -1962,6 +2598,104 @@ final class AppViewModel: ObservableObject {
     func openCloudPricingPage() {
         _ = NSWorkspace.shared.open(PopMacCloudService.pricingURL)
         startMembershipUpgradeWatcher()
+    }
+
+    func openMemberCenterWeb() {
+        _ = NSWorkspace.shared.open(PopMacCloudService.memberCenterURL)
+    }
+
+    func openShareCenter(freedBytes: Int64? = nil) {
+        if let freedBytes, freedBytes > 0 {
+            lastFreedBytesForShare = freedBytes
+        } else if lastFreedBytesForShare == 0 && logStore.totalBytesFreed > 0 {
+            lastFreedBytesForShare = logStore.totalBytesFreed
+        }
+        showMemberShareSheet = true
+        Task { await refreshReferralSummary() }
+    }
+
+    func refreshReferralSummary() async {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else {
+            referralSummary = nil
+            return
+        }
+        isLoadingReferral = true
+        let res = await cloudService.fetchReferralSummary(token: token)
+        isLoadingReferral = false
+        if case .success(let summary) = res {
+            referralSummary = summary
+        }
+    }
+
+    func saveCustomReferralCode(_ rawCode: String) async {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
+        let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        isSavingReferral = true
+        let res = await cloudService.updateReferralCode(code, token: token)
+        isSavingReferral = false
+        switch res {
+        case .success(let updated):
+            if var cur = referralSummary {
+                cur.referralCode = updated.referralCode
+                cur.shareUrl = updated.shareUrl
+                referralSummary = cur
+            }
+            showToast(L10n.fmt("share.codeSavedToast", updated.referralCode))
+        case .failure(let err):
+            showToast(err.localizedDescription, isError: true)
+        }
+    }
+
+    func submitReferralWithdrawal(method: PopMacPayoutMethod, account: String, accountName: String) async -> Bool {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return false }
+        let acc = account.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = accountName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !acc.isEmpty else {
+            showToast(L10n.t("share.payout.enterAccountErr"), isError: true)
+            return false
+        }
+        if method == .alipay && name.isEmpty {
+            showToast(L10n.t("share.payout.enterNameErr"), isError: true)
+            return false
+        }
+        isSavingReferral = true
+        let res = await cloudService.requestReferralWithdrawal(
+            method: method,
+            account: acc,
+            accountName: name,
+            token: token
+        )
+        isSavingReferral = false
+        switch res {
+        case .success(let amountCents):
+            let usd = String(format: "$%.2f", Double(amountCents) / 100.0)
+            showToast(L10n.fmt("share.payout.submittedToast", usd))
+            await refreshReferralSummary()
+            return true
+        case .failure(let err):
+            showToast(err.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    func bindFriendReferralCode(_ rawCode: String) async {
+        guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
+        let code = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty else { return }
+        isSavingReferral = true
+        let res = await cloudService.bindReferralCode(code, token: token)
+        isSavingReferral = false
+        switch res {
+        case .success(let trialRemaining):
+            if cloudAccount?.isLifetimeMember == false {
+                cloudAccount?.trialRemaining = trialRemaining
+                cloudAccount?.creditBalance = trialRemaining
+            }
+            showToast(L10n.t("share.bindOkToast"))
+            await refreshReferralSummary()
+        case .failure(let err):
+            showToast(err.localizedDescription, isError: true)
+        }
     }
 
     func testAIConnection() async {
@@ -1992,6 +2726,24 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    nonisolated static func formatTopProcessesSummary(
+        from processes: [ProcessItem],
+        limit: Int = 10
+    ) -> (memory: String, cpu: String) {
+        guard !processes.isEmpty else { return ("None", "None") }
+        let topMem = processes
+            .sorted { $0.memoryBytes > $1.memoryBytes }
+            .prefix(limit)
+            .map { "\($0.name) (PID \($0.pid), \(ByteFormatter.memoryString($0.memoryBytes)), CPU \(String(format: "%.1f", $0.cpuPercent))%)" }
+            .joined(separator: "; ")
+        let topCPU = processes
+            .sorted { $0.cpuPercent > $1.cpuPercent }
+            .prefix(limit)
+            .map { "\($0.name) (PID \($0.pid), CPU \(String(format: "%.1f", $0.cpuPercent))%, \(ByteFormatter.memoryString($0.memoryBytes)))" }
+            .joined(separator: "; ")
+        return (topMem, topCPU)
+    }
+
     private func buildSystemSummaryForAI() -> String {
         let t = telemetry
         let topJunk = junkCategories
@@ -2001,9 +2753,12 @@ final class AppViewModel: ObservableObject {
             .map { "\($0.localizedTitle): \(ByteFormatter.string($0.totalSize)) (\($0.safety.localizedTitle))" }
             .joined(separator: "; ")
         let riskSummary = riskReport?.findings.prefix(5).map { "[\($0.severity.label)] \($0.title)" }.joined(separator: "; ") ?? "None"
+        let procSummary = Self.formatTopProcessesSummary(from: processes, limit: 10)
         return """
         - Disk: Used \(ByteFormatter.string(t.diskUsedBytes)) / Total \(ByteFormatter.string(t.diskTotalBytes)), Available \(ByteFormatter.string(t.diskAvailableBytes))
         - Telemetry: CPU \(String(format: "%.1f", t.cpuTotalPercent))%, GPU(\(t.gpuModel)) \(String(format: "%.0f", t.gpuDevicePercent))%, RAM \(String(format: "%.1f", t.memoryPercent))% (\(ByteFormatter.memoryString(t.memoryUsedBytes))/\(ByteFormatter.memoryString(t.memoryTotalBytes)))
+        - Top Memory Processes (10): \(procSummary.memory)
+        - Top CPU Processes (10): \(procSummary.cpu)
         - Reclaimable Junk: \(ByteFormatter.string(totalJunkFoundBytes)) (Top: \(topJunk))
         - Listening Ports: \(listeningPortCount)
         - Startup Items: \(startupItems.count)
@@ -2022,6 +2777,240 @@ final class AppViewModel: ObservableObject {
                 withAnimation(.easeOut(duration: 0.25)) {
                     self.toastMessage = nil
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Read-Only AI Tool Executor (NO read_file, NO shell, NO write tools)
+
+extension AppViewModel: PopMacReadOnlyToolExecutor {
+    func executeReadOnlyTool(_ call: AIToolCallRequest, allowDiskScan: Bool) async -> AIToolCallResult {
+        guard let tool = PopMacReadOnlyTool(rawValue: call.name) else {
+            return .error(
+                call: call,
+                code: "tool_not_allowed",
+                message: "Tool '\(call.name)' is not in PopMac's read-only allowlist."
+            )
+        }
+        if tool.requiresDiskScan && !allowDiskScan {
+            return .error(
+                call: call,
+                code: "disk_scan_disabled",
+                message: "Local metadata scan tools are disabled in Settings."
+            )
+        }
+
+        let args = call.parsedArguments
+        let rescan = (args["rescan"] as? Bool) ?? false
+
+        switch tool {
+        case .getSystemHealth:
+            await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: false)
+            let t = telemetry
+            let payload: [String: Any] = [
+                "cpuPercent": round(t.cpuTotalPercent * 10) / 10,
+                "gpuPercent": round(t.gpuDevicePercent * 10) / 10,
+                "gpuModel": t.gpuModel,
+                "memoryPercent": round(t.memoryPercent * 10) / 10,
+                "memoryUsedMB": t.memoryUsedBytes / (1024 * 1024),
+                "memoryTotalMB": t.memoryTotalBytes / (1024 * 1024),
+                "diskUsedGB": round(Double(t.diskUsedBytes) / 1_000_000_000.0 * 10) / 10,
+                "diskAvailableGB": round(Double(t.diskAvailableBytes) / 1_000_000_000.0 * 10) / 10,
+                "diskTotalGB": round(Double(t.diskTotalBytes) / 1_000_000_000.0 * 10) / 10
+            ]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .getTopProcesses:
+            let sortBy = (args["sortBy"] as? String)?.lowercased() == "cpu" ? "cpu" : "memory"
+            let rawLimit = (args["limit"] as? Int) ?? 10
+            let limit = min(15, max(1, rawLimit))
+            await sampleTelemetryOnce(includeProcesses: true, forceDiskCapacity: false)
+            let sorted = sortBy == "cpu"
+                ? processes.sorted { $0.cpuPercent > $1.cpuPercent }
+                : processes.sorted { $0.memoryBytes > $1.memoryBytes }
+            let rows: [[String: Any]] = sorted.prefix(limit).map { proc in
+                var entry: [String: Any] = [
+                    "pid": proc.pid,
+                    "name": proc.name,
+                    "cpuPercent": round(proc.cpuPercent * 10) / 10,
+                    "memoryMB": proc.memoryBytes / (1024 * 1024),
+                    "isSystemProtected": proc.isSystemProtected
+                ]
+                if let bundle = proc.appBundlePath {
+                    entry["appName"] = (bundle as NSString).lastPathComponent
+                }
+                return entry
+            }
+            let payload: [String: Any] = ["sortBy": sortBy, "count": rows.count, "processes": rows]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .listListeningPorts:
+            let rawLimit = (args["limit"] as? Int) ?? 15
+            let limit = min(20, max(1, rawLimit))
+            if ports.isEmpty {
+                await scanPorts(silent: true)
+            }
+            let listening = ports.filter(\.isListening)
+            let rows: [[String: Any]] = listening.prefix(limit).map { p in
+                [
+                    "port": p.port,
+                    "protocol": p.proto,
+                    "processName": p.effectiveName,
+                    "pid": p.pid,
+                    "bindScope": p.isExposedAllInterfaces ? "all" : "local"
+                ]
+            }
+            let payload: [String: Any] = ["totalListening": listening.count, "ports": rows]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .listStartupItems:
+            let rawLimit = (args["limit"] as? Int) ?? 15
+            let limit = min(20, max(1, rawLimit))
+            if startupItems.isEmpty {
+                await scanStartupItems()
+            }
+            let rows: [[String: Any]] = startupItems.prefix(limit).map { item in
+                [
+                    "label": item.label,
+                    "title": item.effectiveTitle,
+                    "scope": item.domain.rawValue,
+                    "enabled": item.isEnabled,
+                    "signatureStatus": item.codeSign.rawValue
+                ]
+            }
+            let payload: [String: Any] = ["total": startupItems.count, "items": rows]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .getSecurityAudit:
+            if rescan || riskReport == nil {
+                await runRiskScan(forceRefresh: rescan, showFeedback: false)
+            }
+            let findings: [[String: Any]] = (riskReport?.findings ?? []).prefix(10).map { f in
+                var entry: [String: Any] = [
+                    "severity": f.severity.label,
+                    "category": f.category,
+                    "title": f.title
+                ]
+                if let target = f.targetPath, !target.isEmpty {
+                    entry["redactedTarget"] = PopMacPrivacyRedactor.redactPath(target)
+                }
+                return entry
+            }
+            let payload: [String: Any] = [
+                "score": riskReport?.score ?? 100,
+                "findingCount": riskReport?.findings.count ?? 0,
+                "findings": findings
+            ]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .getJunkSummary:
+            if rescan || junkCategories.isEmpty {
+                await scanJunk()
+            }
+            let cats: [[String: Any]] = junkCategories
+                .filter { $0.totalSize > 0 }
+                .sorted { $0.totalSize > $1.totalSize }
+                .prefix(10)
+                .map { cat in
+                    [
+                        "title": cat.localizedTitle,
+                        "sizeMB": cat.totalSize / (1024 * 1024),
+                        "safety": cat.safety.rawValue,
+                        "itemCount": cat.fileCount
+                    ]
+                }
+            let payload: [String: Any] = [
+                "totalReclaimableMB": totalJunkFoundBytes / (1024 * 1024),
+                "categories": cats
+            ]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .getLargeFilesSummary:
+            let rawLimit = (args["limit"] as? Int) ?? 10
+            let limit = min(10, max(1, rawLimit))
+            if rescan || largeFiles.isEmpty {
+                startLargeFileScan()
+                await largeFileScanTask?.value
+            }
+            let iso = ISO8601DateFormatter()
+            let sorted = largeFiles.sorted { $0.size > $1.size }
+            let rows: [[String: Any]] = sorted.prefix(limit).map { file in
+                let rawFolder = file.folderPath.isEmpty ? file.url.deletingLastPathComponent().path : file.folderPath
+                let safeFolder = PopMacPrivacyRedactor.isSensitivePath(file.url.path)
+                    ? PopMacPrivacyRedactor.redactedSensitivePath
+                    : PopMacPrivacyRedactor.redactPath(rawFolder)
+                let safeName = PopMacPrivacyRedactor.isSensitivePath(file.url.path)
+                    ? PopMacPrivacyRedactor.redactedSensitivePath
+                    : file.name
+                var entry: [String: Any] = [
+                    "name": safeName,
+                    "folder": safeFolder,
+                    "sizeMB": file.size / (1024 * 1024),
+                    "category": file.category.rawValue
+                ]
+                if let modified = file.modifiedAt {
+                    entry["modifiedDate"] = String(iso.string(from: modified).prefix(10))
+                }
+                return entry
+            }
+            let payload: [String: Any] = [
+                "count": largeFiles.count,
+                "totalMB": totalLargeFilesBytes / (1024 * 1024),
+                "items": rows
+            ]
+            return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+
+        case .getDuplicateOrPhotoSummary:
+            let kind = (args["kind"] as? String)?.lowercased() == "similar_photos" ? "similar_photos" : "duplicates"
+            if kind == "similar_photos" {
+                if rescan || similarPhotoGroups.isEmpty {
+                    startSimilarPhotoScan()
+                    await similarPhotoScanTask?.value
+                }
+                let topGroups: [[String: Any]] = similarPhotoGroups
+                    .sorted { $0.reclaimableBytes > $1.reclaimableBytes }
+                    .prefix(5)
+                    .map { group in
+                        let ext = group.photos.first.map { $0.url.pathExtension.lowercased() } ?? ""
+                        return [
+                            "fileCount": group.photos.count,
+                            "reclaimableMB": group.reclaimableBytes / (1024 * 1024),
+                            "avgSimilarityPercent": group.averageSimilarityPercent,
+                            "sampleExt": ext
+                        ]
+                    }
+                let payload: [String: Any] = [
+                    "kind": "similar_photos",
+                    "groupCount": similarPhotoGroups.count,
+                    "scannedPhotoCount": similarPhotoScannedCount,
+                    "reclaimableMB": totalSimilarPhotoReclaimBytes / (1024 * 1024),
+                    "topGroups": topGroups
+                ]
+                return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
+            } else {
+                if rescan || duplicateGroups.isEmpty {
+                    startDuplicateScan()
+                    await duplicateScanTask?.value
+                }
+                let topGroups: [[String: Any]] = duplicateGroups
+                    .sorted { $0.reclaimableBytes > $1.reclaimableBytes }
+                    .prefix(5)
+                    .map { group in
+                        let ext = group.files.first.map { $0.url.pathExtension.lowercased() } ?? ""
+                        return [
+                            "fileCount": group.files.count,
+                            "reclaimableMB": group.reclaimableBytes / (1024 * 1024),
+                            "sampleExt": ext
+                        ]
+                    }
+                let payload: [String: Any] = [
+                    "kind": "duplicates",
+                    "groupCount": duplicateGroups.count,
+                    "reclaimableMB": totalDuplicateReclaimBytes / (1024 * 1024),
+                    "topGroups": topGroups
+                ]
+                return AIToolCallResult(toolCallId: call.id, name: tool.rawValue, sanitizedJSON: PopMacPrivacyRedactor.encodeSanitized(payload))
             }
         }
     }

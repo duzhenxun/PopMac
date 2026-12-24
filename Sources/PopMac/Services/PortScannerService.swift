@@ -30,17 +30,26 @@ actor PortScannerService {
     ]
 
     func scanPorts() async -> [PortEntry] {
-        async let lsofTask = runCommand("/usr/sbin/lsof", arguments: ["-nP", "-iTCP", "-iUDP"])
-        async let psTask = runCommand("/bin/ps", arguments: ["-axo", "pid=,ppid=,command="])
-        let output = await lsofTask
+        async let lsofTask = runCommand("/usr/sbin/lsof", arguments: ["+c", "0", "-nP", "-iTCP", "-iUDP"])
+        async let netstatTcpTask = runCommand("/usr/sbin/netstat", arguments: ["-anv", "-p", "tcp"])
+        async let netstatUdpTask = runCommand("/usr/sbin/netstat", arguments: ["-anv", "-p", "udp"])
+        async let psTask = runCommand("/bin/ps", arguments: ["-axo", "pid=,ppid=,user=,command="])
+
+        let lsofOut = await lsofTask
+        let netstatTcpOut = await netstatTcpTask
+        let netstatUdpOut = await netstatUdpTask
         let psOut = await psTask
-        guard !output.isEmpty else { return [] }
-        let rawEntries = Self.parseLsofOutput(output)
-        return Self.enrichPortEntries(rawEntries, psOutput: psOut)
+
+        let lsofEntries = lsofOut.isEmpty ? [] : Self.parseLsofOutput(lsofOut)
+        let netstatEntries = Self.parseNetstatOutput(tcpOutput: netstatTcpOut, udpOutput: netstatUdpOut)
+        let merged = Self.mergePortEntries(primary: lsofEntries, fallback: netstatEntries)
+        guard !merged.isEmpty else { return [] }
+        return Self.enrichPortEntries(merged, psOutput: psOut, includesUserColumn: true)
     }
 
     private struct PSProcRecord {
         let ppid: Int32
+        let user: String?
         let commandLine: String
     }
 
@@ -50,8 +59,12 @@ actor PortScannerService {
         "sh", "bash", "zsh", "electron"
     ]
 
-    nonisolated static func enrichPortEntries(_ entries: [PortEntry], psOutput: String) -> [PortEntry] {
-        // 1. Parse all PID -> (ppid, full commandLine) from one single ps snapshot
+    nonisolated static func enrichPortEntries(
+        _ entries: [PortEntry],
+        psOutput: String,
+        includesUserColumn: Bool = false
+    ) -> [PortEntry] {
+        // 1. Parse all PID -> (ppid, optional user, full commandLine) from one single ps snapshot
         var psTable: [Int32: PSProcRecord] = [:]
         for rawLine in psOutput.split(separator: "\n") {
             let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
@@ -70,11 +83,12 @@ actor PortScannerService {
             }
             guard let pidStr = nextToken(), let pid = Int32(pidStr),
                   let ppidStr = nextToken(), let ppid = Int32(ppidStr) else { continue }
+            let psUser: String? = includesUserColumn ? nextToken() : nil
             while idx < trimmed.endIndex && trimmed[idx].isWhitespace {
                 idx = trimmed.index(after: idx)
             }
             let cmd = String(trimmed[idx...])
-            psTable[pid] = PSProcRecord(ppid: ppid, commandLine: cmd)
+            psTable[pid] = PSProcRecord(ppid: ppid, user: psUser, commandLine: cmd)
         }
 
         // 2. Cache enrichment per unique PID
@@ -85,6 +99,7 @@ actor PortScannerService {
             let workingDirectory: String?
             let runtimeTarget: String?
             let callerAppName: String?
+            let resolvedUser: String?
         }
 
         var pidPathCache: [Int32: String] = [:]
@@ -165,13 +180,17 @@ actor PortScannerService {
                     commandLine: cmdLine,
                     workingDirectory: cwd,
                     runtimeTarget: runtimeTarget,
-                    callerAppName: callerAppName
+                    callerAppName: callerAppName,
+                    resolvedUser: psRec?.user
                 )
                 metaCache[entry.pid] = built
                 meta = built
             }
 
             var updated = entry
+            if updated.user.isEmpty, let resolvedUser = meta.resolvedUser, !resolvedUser.isEmpty {
+                updated.user = resolvedUser
+            }
             updated.displayAppName = meta.displayAppName
             updated.iconPath = meta.iconPath
             updated.commandLine = meta.commandLine
@@ -372,6 +391,157 @@ actor PortScannerService {
         }
     }
 
+    /// Parses macOS `netstat -anv -p tcp` and `netstat -anv -p udp` output directly from the kernel socket table.
+    /// Unlike non-root `lsof`, `netstat -anv` exposes ALL listening sockets including root/system daemons
+    /// (sshd, nginx, postgres, mysql, cloudflared, kdc, Docker/Clash helpers) without requiring root privileges.
+    nonisolated static func parseNetstatOutput(tcpOutput: String, udpOutput: String) -> [PortEntry] {
+        var entries: [PortEntry] = []
+        var seen = Set<String>()
+        var pidPathCache: [Int32: String] = [:]
+
+        func normalizeEndpoint(_ raw: String) -> (address: String, host: String, port: Int)? {
+            guard raw != "*.*", let lastDot = raw.lastIndex(of: ".") else { return nil }
+            let hostRaw = String(raw[..<lastDot])
+            let portStr = String(raw[raw.index(after: lastDot)...])
+            guard let port = Int(portStr), port > 0 else { return nil }
+            let normalizedHost: String
+            if hostRaw == "*" {
+                normalizedHost = "*"
+            } else if hostRaw.contains(":") && !hostRaw.hasPrefix("[") {
+                // Strip IPv6 zone suffix (e.g. "fe80::1%lo0" -> "[fe80::1]")
+                let cleanV6 = hostRaw.split(separator: "%", maxSplits: 1).first.map(String.init) ?? hostRaw
+                normalizedHost = "[\(cleanV6)]"
+            } else {
+                normalizedHost = hostRaw
+            }
+            return ("\(normalizedHost):\(port)", normalizedHost, port)
+        }
+
+        func parseLines(_ output: String, forcedProto: String) {
+            for rawLine in output.split(separator: "\n") {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                if line.isEmpty || line.hasPrefix("Active ") || line.hasPrefix("Proto ") { continue }
+                let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+                guard fields.count >= 10 else { continue }
+
+                let rawProto = fields[0].lowercased()
+                guard rawProto.hasPrefix("tcp") || rawProto.hasPrefix("udp") else { continue }
+                let proto = rawProto.hasPrefix("tcp") ? "TCP" : "UDP"
+                guard proto == forcedProto else { continue }
+
+                guard let local = normalizeEndpoint(fields[3]) else { continue }
+                let remote: String
+                if fields[4] == "*.*" {
+                    remote = ""
+                } else if let rem = normalizeEndpoint(fields[4]) {
+                    remote = rem.address
+                } else {
+                    remote = fields[4]
+                }
+
+                // TCP includes an optional (state) column at index 5 before the 4 numeric byte/watermark columns;
+                // UDP has no state column so index 5 is numeric rxbytes directly.
+                let state: String
+                let numericStartIndex: Int
+                if proto == "TCP" {
+                    if Int(fields[5]) == nil {
+                        state = fields[5].uppercased()
+                        numericStartIndex = 6
+                    } else {
+                        state = "UNKNOWN"
+                        numericStartIndex = 5
+                    }
+                } else {
+                    state = "UDP"
+                    numericStartIndex = 5
+                }
+
+                let procStartIndex = numericStartIndex + 4
+                guard fields.count > procStartIndex else { continue }
+
+                // Process names in `netstat -anv` may contain spaces (e.g. "Google Chrome He:28258", "Trae CN Helper (:30422").
+                // Scan forward from procStartIndex until we hit the token ending with ":<positive_pid>".
+                var matchedName = ""
+                var matchedPID: Int32 = 0
+                var nameParts: [String] = []
+                for idx in procStartIndex..<min(fields.count, procStartIndex + 8) {
+                    let tok = fields[idx]
+                    if let colonIdx = tok.lastIndex(of: ":") {
+                        let pidSlice = tok[tok.index(after: colonIdx)...]
+                        if !pidSlice.isEmpty, pidSlice.allSatisfy(\.isNumber), let pidVal = Int32(pidSlice), pidVal > 0 {
+                            let prefix = String(tok[..<colonIdx])
+                            if !prefix.isEmpty { nameParts.append(prefix) }
+                            matchedName = nameParts.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+                            matchedPID = pidVal
+                            break
+                        }
+                    }
+                    nameParts.append(tok)
+                }
+
+                guard matchedPID > 0 else { continue }
+                let procName = matchedName.isEmpty ? "pid-\(matchedPID)" : matchedName
+                let exposed = local.host == "*" || local.host == "0.0.0.0" || local.host == "[::]"
+                let uniqueKey = "\(proto):\(matchedPID):\(local.address):\(remote):\(state)"
+                if seen.contains(uniqueKey) { continue }
+                seen.insert(uniqueKey)
+
+                let execPath: String
+                if let cached = pidPathCache[matchedPID] {
+                    execPath = cached
+                } else {
+                    var buf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+                    let len = buf.withUnsafeMutableBytes { proc_pidpath(matchedPID, $0.baseAddress, UInt32($0.count)) }
+                    let resolved = len > 0 ? String(cString: buf) : ""
+                    pidPathCache[matchedPID] = resolved
+                    execPath = resolved
+                }
+
+                entries.append(PortEntry(
+                    id: uniqueKey,
+                    port: local.port,
+                    proto: proto,
+                    state: state,
+                    localAddress: local.address,
+                    remoteAddress: remote,
+                    pid: matchedPID,
+                    processName: procName,
+                    user: "",
+                    executablePath: execPath,
+                    isExposedAllInterfaces: exposed && (state == "LISTEN" || proto == "UDP"),
+                    devTag: wellKnownPorts[local.port]
+                ))
+            }
+        }
+
+        parseLines(tcpOutput, forcedProto: "TCP")
+        parseLines(udpOutput, forcedProto: "UDP")
+
+        return entries.sorted { a, b in
+            if a.isListening != b.isListening { return a.isListening && !b.isListening }
+            if a.port != b.port { return a.port < b.port }
+            return a.pid < b.pid
+        }
+    }
+
+    nonisolated static func mergePortEntries(primary: [PortEntry], fallback: [PortEntry]) -> [PortEntry] {
+        var result = primary
+        var seen = Set(primary.map(\.id))
+        // Also track (proto, pid, port, state, remoteAddress) so IPv4/IPv6 wildcard duplicates don't double-up
+        var semanticSeen = Set(primary.map { "\($0.proto):\($0.pid):\($0.port):\($0.state):\($0.remoteAddress)" })
+        for entry in fallback {
+            let semKey = "\(entry.proto):\(entry.pid):\(entry.port):\(entry.state):\(entry.remoteAddress)"
+            if seen.insert(entry.id).inserted && semanticSeen.insert(semKey).inserted {
+                result.append(entry)
+            }
+        }
+        return result.sorted { a, b in
+            if a.isListening != b.isListening { return a.isListening && !b.isListening }
+            if a.port != b.port { return a.port < b.port }
+            return a.pid < b.pid
+        }
+    }
+
     private func runCommand(_ path: String, arguments: [String]) async -> String {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -380,13 +550,15 @@ actor PortScannerService {
                 proc.arguments = arguments
                 let pipe = Pipe()
                 proc.standardOutput = pipe
-                proc.standardError = Pipe()
+                // Discard stderr via nullDevice so large warning streams can never deadlock the child process
+                proc.standardError = FileHandle.nullDevice
 
                 do {
                     try proc.run()
                     let data = pipe.fileHandleForReading.readDataToEndOfFile()
                     proc.waitUntilExit()
-                    let text = String(data: data, encoding: .utf8) ?? ""
+                    // Lossy UTF-8 decoding prevents truncated CJK/Unicode process names from returning nil
+                    let text = String(decoding: data, as: UTF8.self)
                     continuation.resume(returning: text)
                 } catch {
                     continuation.resume(returning: "")

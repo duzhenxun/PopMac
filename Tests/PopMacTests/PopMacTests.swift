@@ -1,3 +1,5 @@
+import CoreGraphics
+import ImageIO
 import XCTest
 @testable import PopMac
 
@@ -10,6 +12,13 @@ final class PopMacTests: XCTestCase {
         XCTAssertFalse(PathSafetyGuard.isSafeToTrash(home))
         XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Documents"))
         XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/Caches"))
+
+        // Cloud FileProvider & critical Apple system caches must always be blocked
+        XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/Caches/CloudKit"))
+        XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/Caches/com.apple.bird"))
+        XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/Caches/com.apple.Spotlight"))
+        XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/Mobile Documents/com~apple~CloudDocs/a.txt"))
+        XCTAssertFalse(PathSafetyGuard.isSafeToTrash("\(home)/Library/CloudStorage/Dropbox"))
 
         XCTAssertTrue(PathSafetyGuard.isSafeToTrash("\(home)/Library/Caches/com.example.demo"))
         XCTAssertFalse(PathSafetyGuard.isSafeToTrash(
@@ -38,6 +47,52 @@ final class PopMacTests: XCTestCase {
         XCTAssertEqual(nodeEntry?.devTag, "Node / Next")
         XCTAssertEqual(nodeEntry?.isExposedAllInterfaces, true)
         XCTAssertEqual(nodeEntry?.isListening, true)
+    }
+
+    func testNetstatParserAndMergeHandlesRootDaemonsAndSpacedNames() {
+        let tcpSample = """
+        Active Internet connections (including servers)
+        Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state
+        tcp4       0      0  127.0.0.1.58680        *.*                    LISTEN                 0            0  131072  131072 Trae CN Helper (:30422  00100
+        tcp4       0      0  *.88                   *.*                    LISTEN                 0            0  131072  131072              kdc:62120  00180
+        tcp6       0      0  ::1.19825              *.*                    LISTEN                 0            0  131072  131072             node:43876  00100
+        tcp4       0      0  127.0.0.1.20241        *.*                    LISTEN                 0            0  131072  131072      cloudflared:1667   00180
+        """
+        let udpSample = """
+        Active Internet connections (including servers)
+        Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state
+        udp4       0      0  *.61227                *.*                                           0           30  786896    9216         RustDesk:76867  00100
+        udp4       0      0  *.*                    *.*                                           0            0  786896    9216      eapolclient:80085  00000
+        """
+
+        let parsed = PortScannerService.parseNetstatOutput(tcpOutput: tcpSample, udpOutput: udpSample)
+        XCTAssertEqual(parsed.count, 5)
+
+        let kdc = parsed.first { $0.port == 88 }
+        XCTAssertEqual(kdc?.pid, 62120)
+        XCTAssertEqual(kdc?.processName, "kdc")
+        XCTAssertEqual(kdc?.isExposedAllInterfaces, true)
+        XCTAssertEqual(kdc?.isListening, true)
+
+        let trae = parsed.first { $0.port == 58680 }
+        XCTAssertEqual(trae?.pid, 30422)
+        XCTAssertEqual(trae?.processName, "Trae CN Helper (")
+
+        let v6 = parsed.first { $0.port == 19825 }
+        XCTAssertEqual(v6?.localAddress, "[::1]:19825")
+
+        let udp = parsed.first { $0.port == 61227 }
+        XCTAssertEqual(udp?.proto, "UDP")
+        XCTAssertEqual(udp?.pid, 76867)
+
+        // Merging should keep lsof primary entries and append root daemons without duplicating shared ports
+        let lsofPrimary = PortScannerService.parseLsofOutput("""
+        COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+        node    43876 dds    15u  IPv6 0x1234567890abcdef      0t0  TCP [::1]:19825 (LISTEN)
+        """)
+        let merged = PortScannerService.mergePortEntries(primary: lsofPrimary, fallback: parsed)
+        XCTAssertEqual(merged.filter { $0.port == 19825 && $0.pid == 43876 }.count, 1)
+        XCTAssertEqual(merged.filter { $0.port == 88 && $0.pid == 62120 }.count, 1)
     }
 
     func testDuplicateFastAndFullHashIdentifiesExactCopies() async throws {
@@ -442,5 +497,310 @@ final class PopMacTests: XCTestCase {
         XCTAssertNotNil(ghInfo)
         XCTAssertEqual(ghInfo?.version, "0.0.3")
         XCTAssertEqual(ghInfo?.sizeBytes, 9876543)
+    }
+
+    func testSimilarPhotoServiceDetectsVisuallySimilarAndKeepsHighestResolution() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("popmac-sim-test-\(UUID().uuidString)")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        func writeSyntheticPNG(to url: URL, width: Int, height: Int, variant: Int) throws {
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            guard let ctx = CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else {
+                XCTFail("Failed to allocate CGContext")
+                return
+            }
+            if variant == 0 || variant == 2 {
+                // Same outdoor green background + dark blue graduation gown base
+                ctx.setFillColor(red: 0.25, green: 0.65, blue: 0.28, alpha: 1)
+                ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                ctx.setFillColor(red: 0.08, green: 0.14, blue: 0.42, alpha: 1)
+                ctx.fill(CGRect(x: width / 3, y: 0, width: width / 3, height: height * 2 / 3))
+                // Face circle
+                ctx.setFillColor(red: 0.92, green: 0.78, blue: 0.68, alpha: 1)
+                ctx.fillEllipse(in: CGRect(x: width * 5 / 12, y: height * 2 / 3, width: width / 6, height: width / 6))
+
+                if variant == 0 {
+                    // Pose A: bright red bouquet held high on the left
+                    ctx.setFillColor(red: 0.92, green: 0.14, blue: 0.18, alpha: 1)
+                    ctx.fillEllipse(in: CGRect(x: width / 12, y: height / 2, width: width / 4, height: height / 3))
+                } else {
+                    // Pose B (same background & outfit!): holding bright yellow/white diploma in lower right + hat
+                    ctx.setFillColor(red: 0.98, green: 0.92, blue: 0.22, alpha: 1)
+                    ctx.fill(CGRect(x: width * 5 / 8, y: height / 8, width: width / 3, height: height / 3))
+                    ctx.setFillColor(red: 0.05, green: 0.08, blue: 0.22, alpha: 1)
+                    ctx.fill(CGRect(x: width / 4, y: height * 4 / 5, width: width / 2, height: height / 8))
+                }
+            } else {
+                // Scene B: high-contrast black & white checkerboard pattern
+                let cells = 12
+                let cw = max(1, width / cells)
+                let ch = max(1, height / cells)
+                for r in 0..<cells {
+                    for c in 0..<cells {
+                        let isDark = (r + c) % 2 == 0
+                        ctx.setFillColor(red: isDark ? 0.05 : 0.96, green: isDark ? 0.05 : 0.96, blue: isDark ? 0.08 : 0.94, alpha: 1)
+                        ctx.fill(CGRect(x: c * cw, y: r * ch, width: cw, height: ch))
+                    }
+                }
+            }
+            // Add subtle texture so PNG exceeds minFileBytes (8 KB)
+            for i in 0..<350 {
+                let x = (i * 37) % width
+                let y = (i * 53) % height
+                let shade = CGFloat((i * 19) % 100) / 100.0
+                ctx.setFillColor(red: shade, green: 1 - shade, blue: 0.4, alpha: 0.22)
+                ctx.fill(CGRect(x: x, y: y, width: 3, height: 3))
+            }
+            guard let cgImage = ctx.makeImage(),
+                  let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+                XCTFail("Failed to create PNG destination")
+                return
+            }
+            CGImageDestinationAddImage(dest, cgImage, nil)
+            XCTAssertTrue(CGImageDestinationFinalize(dest))
+        }
+
+        let hiRes = root.appendingPathComponent("poseA_hires.png")
+        let loRes = root.appendingPathComponent("poseA_lores.png")
+        let differentPose = root.appendingPathComponent("poseB_different_action.png")
+        let distinct = root.appendingPathComponent("checkerboard.png")
+
+        try writeSyntheticPNG(to: hiRes, width: 640, height: 480, variant: 0)
+        try writeSyntheticPNG(to: loRes, width: 320, height: 240, variant: 0)
+        try writeSyntheticPNG(to: differentPose, width: 640, height: 480, variant: 2)
+        try writeSyntheticPNG(to: distinct, width: 480, height: 480, variant: 1)
+
+        let service = SimilarPhotoService()
+        let result = await service.scan(folder: root, sensitivity: .balanced, exclusions: []) { _ in }
+
+        XCTAssertEqual(result.scannedPhotoCount, 4)
+        XCTAssertEqual(result.groups.count, 1)
+        let group = try XCTUnwrap(result.groups.first)
+        XCTAssertEqual(group.photos.count, 2)
+        XCTAssertEqual(group.photos[0].name, "poseA_hires.png")
+        XCTAssertTrue(group.photos[0].isBestKeeper)
+        XCTAssertFalse(group.photos[0].isSelectedForRemoval)
+        XCTAssertEqual(group.photos[1].name, "poseA_lores.png")
+        XCTAssertFalse(group.photos[1].isBestKeeper)
+        XCTAssertGreaterThanOrEqual(group.photos[1].similarityPercent, 90)
+        // Different pose with same background/outfit MUST NOT be merged into the group
+        XCTAssertFalse(group.photos.contains(where: { $0.name == "poseB_different_action.png" }))
+    }
+
+    func testSimilarPhotoFormatStringsAcrossAllSevenLanguages() {
+        let original = L10n.shared.language
+        defer { L10n.setLanguage(original) }
+
+        for lang in AppLanguage.allCases {
+            L10n.setLanguage(lang)
+            XCTAssertFalse(L10n.t("cleaner.tab.similarPhotos").contains("cleaner.tab."))
+            XCTAssertFalse(L10n.fmt("sim.heroFound", 3, "18.5 MB").isEmpty)
+            XCTAssertFalse(L10n.fmt("sim.confirmMsg", 5, "18.5 MB").isEmpty)
+            XCTAssertFalse(L10n.fmt("sim.progressCount", 10, 50).isEmpty)
+            XCTAssertFalse(L10n.fmt("sim.groupTitle", 1, 3).isEmpty)
+            XCTAssertFalse(L10n.fmt("sim.similarityBadge", 92).isEmpty)
+            XCTAssertFalse(L10n.fmt("sim.trashDoneToast", 4, "12.3 MB").isEmpty)
+            XCTAssertFalse(L10n.fmt("res.pausedSnapshotAt", "15:30:00").isEmpty)
+            XCTAssertFalse(L10n.fmt("res.diskCumTotal", "1.2 GB", "420 MB").isEmpty)
+            XCTAssertFalse(L10n.fmt("res.netCumTotal", "512 MB", "88 MB").isEmpty)
+        }
+    }
+
+    func testNettopParserHandlesSpacedAndDottedProcessNames() {
+        let sample = """
+        ,bytes_in,bytes_out,
+        apsd.152,2402475,621116,
+        com.cisco.anyco.311,1024,2048,
+        Google Chrome H.28258,508925399,1290811,
+        DingTalk.45618,152541,111511518,
+        invalidline
+        """
+        let rows = NetworkIOMonitorCollector.parseNettopOutput(sample)
+        XCTAssertEqual(rows.count, 4)
+        XCTAssertEqual(rows[0].pid, 152)
+        XCTAssertEqual(rows[0].rawName, "apsd")
+        XCTAssertEqual(rows[0].bytesIn, 2402475)
+        XCTAssertEqual(rows[1].pid, 311)
+        XCTAssertEqual(rows[1].rawName, "com.cisco.anyco")
+        XCTAssertEqual(rows[2].pid, 28258)
+        XCTAssertEqual(rows[2].rawName, "Google Chrome H")
+        XCTAssertEqual(rows[2].bytesIn, 508925399)
+        XCTAssertEqual(rows[3].pid, 45618)
+        XCTAssertEqual(rows[3].bytesOut, 111511518)
+    }
+
+    func testSharePlatformCopyAndQRGenerator() {
+        let shareURL = "https://popmac.app/?ref=K7M3"
+        let forbiddenSubstrings = ["5 次", "免费 AI", "试用次数", "trial", "trials", "credit", "credits"]
+
+        for platform in SharePlatform.allCases {
+            let text = platform.buildCopy(freedText: "18.6 GB", code: "K7M3", shareURL: shareURL)
+            XCTAssertTrue(text.contains("18.6 GB"), "Copy for \(platform.rawValue) should contain freed size")
+
+            for banned in forbiddenSubstrings {
+                XCTAssertFalse(
+                    text.localizedCaseInsensitiveContains(banned),
+                    "Share copy for \(platform.rawValue) must never mention '\(banned)'"
+                )
+            }
+
+            switch platform {
+            case .wechat, .x:
+                XCTAssertTrue(platform.includesQRCode)
+                XCTAssertTrue(text.contains(shareURL))
+            case .xiaohongshu, .douyin:
+                XCTAssertFalse(platform.includesQRCode)
+                XCTAssertFalse(text.contains("https://"))
+                XCTAssertTrue(text.contains("#"))
+                XCTAssertTrue(text.contains("K7M3"))
+            }
+        }
+
+        let qrImage = PopMacQRGenerator.makeQRImage(from: shareURL, size: 200)
+        XCTAssertNotNil(qrImage)
+        XCTAssertGreaterThanOrEqual(qrImage?.size.width ?? 0, 100)
+    }
+
+    func testShareFormatStringsAcrossAllSevenLanguages() {
+        let original = L10n.shared.language
+        defer { L10n.setLanguage(original) }
+
+        for lang in AppLanguage.allCases {
+            L10n.setLanguage(lang)
+            XCTAssertFalse(L10n.t("cloud.memberBadge").contains("cloud."))
+            XCTAssertFalse(L10n.t("share.centerTitle").contains("share."))
+            XCTAssertFalse(L10n.fmt("share.centerSub", 50).isEmpty)
+            XCTAssertFalse(L10n.fmt("share.heroDesc", 50, "$10.00").isEmpty)
+            XCTAssertFalse(L10n.fmt("share.payout.thresholdHint", "$10.00").isEmpty)
+            XCTAssertFalse(L10n.fmt("share.payout.availBadge", "$12.50").isEmpty)
+            XCTAssertFalse(L10n.fmt("share.payout.submittedToast", "$12.50").isEmpty)
+            XCTAssertFalse(L10n.t("share.payout.alipay").contains("share."))
+            XCTAssertFalse(L10n.t("share.payout.paypal").contains("share."))
+            XCTAssertFalse(L10n.fmt("share.invitedStat", 12).isEmpty)
+            XCTAssertFalse(L10n.fmt("share.paidStat", 4).isEmpty)
+            XCTAssertFalse(L10n.fmt("share.codeSavedToast", "K7M3").isEmpty)
+            XCTAssertFalse(L10n.fmt("share.posterSavedToast", "poster.png").isEmpty)
+        }
+    }
+
+    func testTrimChatHistoryCapsAtTenRoundsAndDropsErrorBubbles() {
+        var history: [AIChatMessage] = []
+        for i in 1...13 {
+            history.append(AIChatMessage(isUser: true, content: "Q\(i)"))
+            history.append(AIChatMessage(isUser: false, content: i == 5 ? "⚠️ network error" : "A\(i)"))
+        }
+        history.append(AIChatMessage(isUser: true, content: "   "))
+        // Leading assistant after dropping earlier turns must also be trimmed
+        let trimmed = AIAssistantService.trimChatHistory(history, maxRounds: 10)
+        XCTAssertLessThanOrEqual(trimmed.count, 20)
+        XCTAssertEqual(trimmed.first?.isUser, true)
+        XCTAssertFalse(trimmed.contains { $0.content.hasPrefix("⚠️") })
+        XCTAssertEqual(trimmed.last?.content, "A13")
+        XCTAssertEqual(trimmed.first?.content, "Q4")
+    }
+
+    func testFormatTopProcessesSummaryRanksMemoryAndCPUAndCapsAtTen() {
+        let empty = AppViewModel.formatTopProcessesSummary(from: [])
+        XCTAssertEqual(empty.memory, "None")
+        XCTAssertEqual(empty.cpu, "None")
+
+        var items: [ProcessItem] = []
+        for i in 1...12 {
+            items.append(ProcessItem(
+                pid: Int32(1000 + i),
+                name: "Proc\(i)",
+                executablePath: "/usr/bin/proc\(i)",
+                appBundlePath: nil,
+                cpuPercent: Double(13 - i) * 5.0,
+                memoryBytes: Int64(i) * 100 * 1024 * 1024,
+                isSystemProtected: false
+            ))
+        }
+
+        let summary = AppViewModel.formatTopProcessesSummary(from: items, limit: 10)
+        let memParts = summary.memory.components(separatedBy: "; ")
+        let cpuParts = summary.cpu.components(separatedBy: "; ")
+
+        XCTAssertEqual(memParts.count, 10)
+        XCTAssertEqual(cpuParts.count, 10)
+        XCTAssertTrue(memParts.first?.hasPrefix("Proc12 (PID 1012,") == true)
+        XCTAssertFalse(summary.memory.contains("Proc1 ("))
+        XCTAssertFalse(summary.memory.contains("Proc2 ("))
+        XCTAssertTrue(cpuParts.first?.hasPrefix("Proc1 (PID 1001, CPU 60.0%") == true)
+        XCTAssertFalse(summary.cpu.contains("Proc11 ("))
+        XCTAssertFalse(summary.cpu.contains("Proc12 ("))
+    }
+
+    func testReadOnlyToolAllowlistContainsExactlyEightSafeTools() {
+        let names = Set(PopMacReadOnlyTool.allCases.map(\.rawValue))
+        XCTAssertEqual(names.count, 8)
+        let forbidden = ["read_file", "shell", "bash", "exec", "cat", "grep", "kill_process", "delete_file", "write_file", "get_env"]
+        for name in forbidden {
+            XCTAssertFalse(names.contains(name), "Forbidden tool must not exist: \(name)")
+            XCTAssertNil(PopMacReadOnlyTool(rawValue: name))
+        }
+
+        let allSpecs = PopMacReadOnlyTool.openAIToolsPayload(allowDiskScan: true)
+        let noDiskSpecs = PopMacReadOnlyTool.openAIToolsPayload(allowDiskScan: false)
+        XCTAssertEqual(allSpecs.count, 8)
+        XCTAssertEqual(noDiskSpecs.count, 5)
+    }
+
+    func testPrivacyRedactorBlocksSensitivePathsAndRedactsHomeDir() {
+        XCTAssertTrue(PopMacPrivacyRedactor.isSensitivePath("/Users/alice/.ssh/id_ed25519"))
+        XCTAssertTrue(PopMacPrivacyRedactor.isSensitivePath("/Users/alice/work/app/.env"))
+        XCTAssertTrue(PopMacPrivacyRedactor.isSensitivePath("/Users/alice/work/app/.env.production"))
+        XCTAssertTrue(PopMacPrivacyRedactor.isSensitivePath("/Users/alice/Library/Keychains/login.keychain-db"))
+        XCTAssertTrue(PopMacPrivacyRedactor.isSensitivePath("/Users/alice/.aws/credentials"))
+        XCTAssertEqual(
+            PopMacPrivacyRedactor.redactPath("/Users/alice/.ssh/id_rsa", homeDirectory: "/Users/alice"),
+            PopMacPrivacyRedactor.redactedSensitivePath
+        )
+        XCTAssertEqual(
+            PopMacPrivacyRedactor.redactPath("/Users/alice/Downloads/installer.dmg", homeDirectory: "/Users/alice"),
+            "~/Downloads/installer.dmg"
+        )
+        XCTAssertEqual(
+            PopMacPrivacyRedactor.redactPath("/Users/bob/Desktop/movie.mp4", homeDirectory: "/Users/alice"),
+            "~/Desktop/movie.mp4"
+        )
+
+        let huge = ["data": String(repeating: "a", count: 6000)]
+        let clipped = PopMacPrivacyRedactor.encodeSanitized(huge)
+        XCTAssertLessThanOrEqual(clipped.count, PopMacReadOnlyTool.maxToolResultChars)
+        XCTAssertTrue(clipped.contains("\"truncated\":true"))
+    }
+
+    @MainActor
+    func testReadOnlyToolExecutorRejectsUnknownToolsAndRespectsAllowDiskScan() async {
+        let vm = AppViewModel()
+
+        for dangerous in ["read_file", "shell", "bash", "exec", "kill_process"] {
+            let req = AIToolCallRequest(id: "c_\(dangerous)", name: dangerous, argumentsJSON: "{}")
+            let res = await vm.executeReadOnlyTool(req, allowDiskScan: true)
+            XCTAssertTrue(res.sanitizedJSON.contains("tool_not_allowed"), "Expected tool_not_allowed for \(dangerous)")
+        }
+
+        for diskTool in ["get_junk_summary", "get_large_files_summary", "get_duplicate_or_photo_summary"] {
+            let req = AIToolCallRequest(id: "c_\(diskTool)", name: diskTool, argumentsJSON: "{\"kind\":\"duplicates\"}")
+            let res = await vm.executeReadOnlyTool(req, allowDiskScan: false)
+            XCTAssertTrue(res.sanitizedJSON.contains("disk_scan_disabled"), "Expected disk_scan_disabled for \(diskTool)")
+        }
+
+        // Verify pure system metrics tool executes cleanly and contains zero raw paths
+        let healthReq = AIToolCallRequest(id: "c_health", name: "get_system_health", argumentsJSON: "{}")
+        let healthRes = await vm.executeReadOnlyTool(healthReq, allowDiskScan: false)
+        XCTAssertTrue(healthRes.sanitizedJSON.contains("memoryPercent"))
+        XCTAssertFalse(healthRes.sanitizedJSON.contains("/Users/"))
     }
 }

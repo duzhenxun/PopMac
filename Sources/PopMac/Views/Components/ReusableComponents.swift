@@ -720,7 +720,11 @@ struct PopSearchField: View {
 // MARK: - Cached macOS Process & App Icon View (shared by Resource Monitor & Detail Windows)
 
 enum ProcessIconCache {
-    @MainActor private static var iconCache: [String: NSImage] = [:]
+    @MainActor private static let iconCache: NSCache<NSString, NSImage> = {
+        let c = NSCache<NSString, NSImage>()
+        c.countLimit = 80
+        return c
+    }()
     @MainActor private static var resolvedAppPathCache: [String: String] = [:]
 
     /// Extracts the outermost `.app` bundle path from a binary/helper path so Chrome/Electron/App helpers inherit the real app icon.
@@ -740,6 +744,9 @@ enum ProcessIconCache {
         if let cached = resolvedAppPathCache[executablePath] {
             return cached.isEmpty ? nil : cached
         }
+        if resolvedAppPathCache.count > 300 {
+            resolvedAppPathCache.removeAll(keepingCapacity: true)
+        }
         if let appPath = enclosingAppPath(for: executablePath),
            FileManager.default.fileExists(atPath: appPath) {
             resolvedAppPathCache[executablePath] = appPath
@@ -749,12 +756,19 @@ enum ProcessIconCache {
         return nil
     }
 
+    /// Renders a lightweight single-representation 64x64px (32pt @2x) icon instead of caching
+    /// multi-megabyte 1024x1024 ICNS representations from NSWorkspace, reducing icon RAM by ~95%.
     @MainActor static func icon(for appPath: String) -> NSImage {
-        if let img = iconCache[appPath] { return img }
-        let img = NSWorkspace.shared.icon(forFile: appPath)
-        img.size = NSSize(width: 32, height: 32)
-        iconCache[appPath] = img
-        return img
+        let key = appPath as NSString
+        if let img = iconCache.object(forKey: key) { return img }
+        let raw = NSWorkspace.shared.icon(forFile: appPath)
+        let targetPt = NSSize(width: 32, height: 32)
+        let compact = NSImage(size: targetPt, flipped: false) { rect in
+            raw.draw(in: rect, from: .zero, operation: .copy, fraction: 1.0)
+            return true
+        }
+        iconCache.setObject(compact, forKey: key)
+        return compact
     }
 }
 

@@ -9,7 +9,7 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Français](README.fr.md)
 
 [![官方網站](https://img.shields.io/badge/%E5%AE%98%E6%96%B9%E7%B6%B2%E7%AB%99-popmac.app-08b873?style=flat-square)](https://popmac.app/zh-hant/)
-[![下載 DMG](https://img.shields.io/badge/%E5%85%8D%E8%B2%BB%E4%B8%8B%E8%BC%89-PopMac%20v1.0.1%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
+[![下載 DMG](https://img.shields.io/badge/%E5%85%8D%E8%B2%BB%E4%B8%8B%E8%BC%89-PopMac%20v1.0.2%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
 [![macOS](https://img.shields.io/badge/macOS-13%20Ventura%20%E2%80%93%2015%20Sequoia-1c242e?style=flat-square&logo=apple)](https://github.com/duzhenxun/PopMac/releases)
 
 </div>
@@ -19,7 +19,7 @@
 ## 下載與一行啟動
 
 1. **下載通用 DMG**（原生支援 Apple Silicon M1–M4 與 Intel Mac，僅約 7 MB）：
-   👉 **[免費下載 PopMac v1.0.1](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [繁體中文官網](https://popmac.app/zh-hant/)
+   👉 **[免費下載 PopMac v1.0.2](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [繁體中文官網](https://popmac.app/zh-hant/)
 2. 開啟 DMG 並將 **PopMac.app** 拖入 **Applications（應用程式）** 資料夾。
 3. **首次開啟一行指令**（若 macOS 提示無法驗證開發者，請於終端機執行）：
 

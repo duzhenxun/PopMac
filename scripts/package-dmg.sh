@@ -35,44 +35,21 @@ echo "==> Staging $DMG_NAME..."
 cp -R "$APP_BUNDLE" "$STAGING_DIR/$APP_NAME.app"
 ln -s /Applications "$STAGING_DIR/Applications"
 
-# Bundle a helper .command script so users can fix quarantine & launch in one step
-if [[ "${POPMAC_INCLUDE_FIX_SCRIPT:-1}" == "1" ]]; then
-  FIX_CMD="$STAGING_DIR/Fix & Open PopMac.command"
-  cat > "$FIX_CMD" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
+# Bundle a plain-text first-launch instruction file inside the DMG
+cat > "$STAGING_DIR/First-Launch-Help.txt" <<'EOF'
+PopMac - First Launch Guide / 首次安装打开说明
+==================================================
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SRC_APP="$SCRIPT_DIR/PopMac.app"
-DEST_APP="/Applications/PopMac.app"
+1. Drag PopMac.app into the Applications folder.
+   将 PopMac.app 拖入 Applications（应用程序）文件夹。
 
-echo "=========================================="
-echo "  PopMac Installer & Quarantine Fix"
-echo "  PopMac 安装与解除拦截助手"
-echo "=========================================="
+2. If macOS says Apple cannot verify "PopMac", open Terminal and run:
+   若首次打开提示“无法验证 PopMac”，请打开「终端」运行下方一行命令即可打开：
 
-if [[ -d "$SRC_APP" ]]; then
-  echo "-> Installing PopMac.app to /Applications..."
-  pkill -x PopMac 2>/dev/null || true
-  rm -rf "$DEST_APP"
-  cp -R "$SRC_APP" "$DEST_APP"
-fi
+   xattr -cr /Applications/PopMac.app && open /Applications/PopMac.app
 
-if [[ ! -d "$DEST_APP" ]]; then
-  echo "Error: /Applications/PopMac.app not found."
-  echo "Please drag PopMac.app into Applications first."
-  exit 1
-fi
-
-echo "-> Removing macOS quarantine attribute (xattr -cr)..."
-xattr -cr "$DEST_APP"
-
-echo "-> Launching PopMac..."
-open "$DEST_APP"
-echo "Done! You can now close this Terminal window."
+Official Website / 官网：https://popmac.app
 EOF
-  chmod +x "$FIX_CMD"
-fi
 
 rm -f "$DMG_PATH"
 echo "==> Creating compressed DMG at $DMG_PATH..."

@@ -43,62 +43,64 @@ struct LargeFilesView: View {
     }
 
     var body: some View {
-        if embedded {
-            largeFilesSectionsContent
-        } else {
-            VStack(spacing: 0) {
-                // Top Action Bar
-                HStack(spacing: 10) {
-                    Text(L10n.t("nav.largeFiles"))
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(PulseTheme.textPrimary)
+        Group {
+            if embedded {
+                largeFilesSectionsContent
+            } else {
+                VStack(spacing: 0) {
+                    // Top Action Bar
+                    HStack(spacing: 10) {
+                        Text(L10n.t("nav.largeFiles"))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(PulseTheme.textPrimary)
 
-                    thresholdSegmentedControl
+                        thresholdSegmentedControl
 
-                    Spacer()
+                        Spacer()
 
-                    SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningLargeFiles) {
-                        pickFolder()
-                    }
-
-                    if viewModel.isScanningLargeFiles {
-                        SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
-                            viewModel.stopLargeFileScan()
+                        SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningLargeFiles) {
+                            pickFolder()
                         }
-                    } else {
-                        SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
-                            viewModel.startLargeFileScan()
+
+                        if viewModel.isScanningLargeFiles {
+                            SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
+                                viewModel.stopLargeFileScan()
+                            }
+                        } else {
+                            SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
+                                viewModel.startLargeFileScan()
+                            }
+                        }
+
+                        PrimaryGreenButton(
+                            title: viewModel.isCleaningLargeFiles ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
+                            icon: "trash",
+                            disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
+                        ) {
+                            showTrashConfirm = true
                         }
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 14)
+                    .background(Color.white)
+                    .overlay(Divider(), alignment: .bottom)
 
-                    PrimaryGreenButton(
-                        title: viewModel.isCleaningLargeFiles ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
-                        icon: "trash",
-                        disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
-                    ) {
-                        showTrashConfirm = true
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            largeFilesSectionsContent
+                        }
+                        .padding(22)
                     }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(Color.white)
-                .overlay(Divider(), alignment: .bottom)
-
-                ScrollView {
-                    VStack(spacing: 16) {
-                        largeFilesSectionsContent
-                    }
-                    .padding(22)
                 }
             }
-            .alert(L10n.t("lf.confirmTitle"), isPresented: $showTrashConfirm) {
-                Button(L10n.t("common.cancel"), role: .cancel) {}
-                Button("\(L10n.t("common.moveToTrash")) (\(viewModel.selectedLargeFilesCount))", role: .destructive) {
-                    Task { await viewModel.trashSelectedLargeFiles() }
-                }
-            } message: {
-                Text(L10n.fmt("lf.confirmMsg", viewModel.selectedLargeFilesCount, ByteFormatter.string(viewModel.selectedLargeFilesBytes)))
+        }
+        .alert(L10n.t("lf.confirmTitle"), isPresented: $showTrashConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button("\(L10n.t("common.moveToTrash")) (\(viewModel.selectedLargeFilesCount))", role: .destructive) {
+                Task { await viewModel.trashSelectedLargeFiles() }
             }
+        } message: {
+            Text(L10n.fmt("lf.confirmMsg", viewModel.selectedLargeFilesCount, ByteFormatter.string(viewModel.selectedLargeFilesBytes)))
         }
     }
 
@@ -130,15 +132,39 @@ struct LargeFilesView: View {
                             .font(.system(size: 19, weight: .bold))
                             .foregroundColor(PulseTheme.textPrimary)
                     } trailing: {
-                        HStack(spacing: 6) {
-                            quickFolderPill(L10n.t("common.home"), subpath: nil)
-                            quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
-                            quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
-                            quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                        if embedded {
+                            HStack(spacing: 8) {
+                                SecondaryOutlineButton(title: L10n.t("common.chooseFolder"), icon: "folder.badge.plus", disabled: viewModel.isScanningLargeFiles) {
+                                    pickFolder()
+                                }
+                                if viewModel.isScanningLargeFiles {
+                                    SecondaryOutlineButton(title: L10n.t("common.stopScan"), icon: "stop.fill") {
+                                        viewModel.stopLargeFileScan()
+                                    }
+                                } else {
+                                    SecondaryOutlineButton(title: L10n.t("common.startScan"), icon: "magnifyingglass") {
+                                        viewModel.startLargeFileScan()
+                                    }
+                                }
+                                PrimaryGreenButton(
+                                    title: viewModel.isCleaningLargeFiles ? L10n.t("common.cleaning") : L10n.t("common.moveToTrash"),
+                                    icon: "trash",
+                                    disabled: viewModel.selectedLargeFilesCount == 0 || viewModel.isCleaningLargeFiles
+                                ) {
+                                    showTrashConfirm = true
+                                }
+                            }
+                        } else {
+                            HStack(spacing: 6) {
+                                quickFolderPill(L10n.t("common.home"), subpath: nil)
+                                quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
+                                quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
+                                quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                            }
                         }
                     }
 
-                    // Active Folder, Threshold Picker (in embedded mode) & Live Progress Strip
+                    // Active Folder, Quick Folder Pills, Threshold Picker & Live Progress Strip
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
                             Label(L10n.fmt("lf.scanFolder", viewModel.largeFileFolder.path, viewModel.largeFileThreshold.label), systemImage: "folder.fill")
@@ -147,6 +173,14 @@ struct LargeFilesView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 8)
+                            if embedded {
+                                HStack(spacing: 6) {
+                                    quickFolderPill(L10n.t("common.home"), subpath: nil)
+                                    quickFolderPill(L10n.t("common.downloads"), subpath: "Downloads")
+                                    quickFolderPill(L10n.t("common.desktop"), subpath: "Desktop")
+                                    quickFolderPill(L10n.t("common.documents"), subpath: "Documents")
+                                }
+                            }
                             if let prog = viewModel.largeFileProgress {
                                 Text(L10n.fmt("lf.progress", prog.scannedCount, prog.foundCount, ByteFormatter.string(prog.foundBytes)))
                                     .font(.system(size: 12))

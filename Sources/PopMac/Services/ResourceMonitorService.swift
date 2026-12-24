@@ -43,7 +43,9 @@ final class AppleSiliconTempReader: @unchecked Sendable {
         }
         guard !die.isEmpty || !clusters.isEmpty else { return }
         self.client = client
-        self.sensors = die.isEmpty ? clusters : die
+        // Cap to at most 4 representative die sensors so reading temperature stays sub-millisecond
+        let chosen = die.isEmpty ? clusters : die
+        self.sensors = Array(chosen.prefix(4))
         self.copyEvent = unsafeBitCast(copy, to: CopyEvent.self)
         self.readValue = unsafeBitCast(value, to: ReadValue.self)
     }
@@ -52,10 +54,17 @@ final class AppleSiliconTempReader: @unchecked Sendable {
         if let framework { dlclose(framework) }
     }
 
+    private var lastTempValue: Double?
+    private var lastReadUptime: TimeInterval = 0
+
     func readCelsius() -> Double? {
         guard let copyEvent, let readValue else { return nil }
         lock.lock()
         defer { lock.unlock() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let cached = lastTempValue, now - lastReadUptime < 1.8 {
+            return cached
+        }
         let tempEvent: UInt32 = 15
         var sum = 0.0
         var count = 0
@@ -66,7 +75,10 @@ final class AppleSiliconTempReader: @unchecked Sendable {
             sum += val
             count += 1
         }
-        return count == 0 ? nil : sum / Double(count)
+        let result = count == 0 ? nil : sum / Double(count)
+        lastTempValue = result
+        lastReadUptime = now
+        return result
     }
     #else
     private init() {}
@@ -93,6 +105,9 @@ actor LiveTelemetryCollector {
     private var prevNetOutBytes: UInt64 = 0
     private var prevNetTime: TimeInterval?
 
+    private var cachedSnapshot = TelemetrySnapshot()
+    private var lastDiskCapacitySampleAt: TimeInterval = 0
+
     private let totalMemoryBytes = Int64(ProcessInfo.processInfo.physicalMemory)
     private let efficiencyCoreCount: Int = LiveTelemetryCollector.readSysctlInt("hw.perflevel1.physicalcpu")
     private let performanceCoreCount: Int = LiveTelemetryCollector.readSysctlInt("hw.perflevel0.physicalcpu")
@@ -106,8 +121,14 @@ actor LiveTelemetryCollector {
         return 0
     }
 
-    func sample() -> TelemetrySnapshot {
-        var snap = TelemetrySnapshot()
+    func sample(
+        includeTemp: Bool = true,
+        includeGPU: Bool = true,
+        includeDisk: Bool = true,
+        forceDiskCapacity: Bool = false,
+        includeNetwork: Bool = true
+    ) -> TelemetrySnapshot {
+        var snap = cachedSnapshot
         snap.memoryTotalBytes = totalMemoryBytes
 
         // 1. CPU (total + user/system + per-core + Apple Silicon E/P split)
@@ -118,18 +139,22 @@ actor LiveTelemetryCollector {
         snap.cpuPerCore = cpu.perCore
         snap.cpuEfficiencyCoreCount = efficiencyCoreCount
         snap.cpuPerformanceCoreCount = performanceCoreCount
-        snap.cpuTemperature = AppleSiliconTempReader.shared.readCelsius()
+        if includeTemp {
+            snap.cpuTemperature = AppleSiliconTempReader.shared.readCelsius()
+        }
 
-        // 2. GPU (IOAccelerator)
-        let gpu = sampleGPU()
-        snap.gpuModel = gpu.model
-        snap.gpuCoreCount = gpu.coreCount
-        snap.gpuDevicePercent = gpu.devicePercent
-        snap.gpuRendererPercent = gpu.rendererPercent
-        snap.gpuTilerPercent = gpu.tilerPercent
-        snap.gpuInUseMemoryBytes = gpu.inUseMemory
-        snap.gpuAllocMemoryBytes = gpu.allocMemory
-        snap.gpuAvailable = gpu.available
+        // 2. GPU (IOAccelerator) — skipped when not on Resource Monitor and not shown in Menu Bar
+        if includeGPU {
+            let gpu = sampleGPU()
+            snap.gpuModel = gpu.model
+            snap.gpuCoreCount = gpu.coreCount
+            snap.gpuDevicePercent = gpu.devicePercent
+            snap.gpuRendererPercent = gpu.rendererPercent
+            snap.gpuTilerPercent = gpu.tilerPercent
+            snap.gpuInUseMemoryBytes = gpu.inUseMemory
+            snap.gpuAllocMemoryBytes = gpu.allocMemory
+            snap.gpuAvailable = gpu.available
+        }
 
         // 3. Memory + Swap + Pressure
         let mem = sampleMemory()
@@ -142,20 +167,30 @@ actor LiveTelemetryCollector {
         snap.swapTotalBytes = mem.swapTotal
         snap.memoryPressureLevel = mem.pressureLevel
 
-        // 4. Disk capacity + I/O throughput
-        let disk = sampleDisk()
-        snap.diskTotalBytes = disk.total
-        snap.diskAvailableBytes = disk.available
-        snap.diskUsedBytes = max(0, disk.total - disk.available)
-        snap.diskReadMBps = disk.readMBps
-        snap.diskWriteMBps = disk.writeMBps
+        // 4. Disk capacity (cached 10s unless forced) + Real-Time Disk I/O throughput (sampled every tick)
+        let nowUptime = ProcessInfo.processInfo.systemUptime
+        if forceDiskCapacity || (includeDisk && (nowUptime - lastDiskCapacitySampleAt >= 10.0 || snap.diskTotalBytes == 0)) {
+            let cap = sampleDiskCapacity()
+            snap.diskTotalBytes = cap.total
+            snap.diskAvailableBytes = cap.available
+            snap.diskUsedBytes = max(0, cap.total - cap.available)
+            lastDiskCapacitySampleAt = nowUptime
+        }
+        if includeDisk {
+            let io = sampleDiskIO()
+            snap.diskReadMBps = io.readMBps
+            snap.diskWriteMBps = io.writeMBps
+        }
 
         // 5. Network throughput
-        let net = sampleNetwork()
-        snap.netDownBps = net.downBps
-        snap.netUpBps = net.upBps
-        snap.activeInterface = net.interfaceName
+        if includeNetwork {
+            let net = sampleNetwork()
+            snap.netDownBps = net.downBps
+            snap.netUpBps = net.upBps
+            snap.activeInterface = net.interfaceName
+        }
 
+        cachedSnapshot = snap
         return snap
     }
 
@@ -349,7 +384,7 @@ actor LiveTelemetryCollector {
 
     // MARK: Disk Capacity + Real-Time I/O via IOBlockStorageDriver
 
-    private func sampleDisk() -> (total: Int64, available: Int64, readMBps: Double, writeMBps: Double) {
+    private func sampleDiskCapacity() -> (total: Int64, available: Int64) {
         var totalCap: Int64 = 0
         var availCap: Int64 = 0
         let url = URL(fileURLWithPath: NSHomeDirectory())
@@ -357,7 +392,10 @@ actor LiveTelemetryCollector {
             totalCap = Int64(vals.volumeTotalCapacity ?? 0)
             availCap = vals.volumeAvailableCapacityForImportantUsage ?? 0
         }
+        return (totalCap, availCap)
+    }
 
+    private func sampleDiskIO() -> (readMBps: Double, writeMBps: Double) {
         var readBytes: UInt64 = 0
         var writeBytes: UInt64 = 0
         var iterator: io_iterator_t = 0
@@ -396,7 +434,7 @@ actor LiveTelemetryCollector {
         prevDiskWriteBytes = writeBytes
         prevDiskTime = now
 
-        return (totalCap, availCap, max(0, readMBps), max(0, writeMBps))
+        return (max(0, readMBps), max(0, writeMBps))
     }
 
     // MARK: Network Throughput via getifaddrs
@@ -490,31 +528,20 @@ actor ProcessMonitorCollector {
         let nowNs = DispatchTime.now().uptimeNanoseconds
         let cpuCores = max(1, ProcessInfo.processInfo.activeProcessorCount)
         var nextPrev: [String: ProcReading] = [:]
+        var nextMeta: [String: CachedProcMeta] = [:]
+        nextPrev.reserveCapacity(Int(count))
+        nextMeta.reserveCapacity(Int(count))
         var items: [ProcessItem] = []
+        items.reserveCapacity(Int(count))
+
+        // Reuse ONE single path buffer across all PIDs instead of allocating 4KB × 500 per sample
+        var pathBuf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
 
         for pid in pids.prefix(min(Int(count), pids.count)) where pid > 0 {
             var info = proc_taskallinfo()
             let size = Int32(MemoryLayout<proc_taskallinfo>.stride)
             guard proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &info, size) == size else {
                 continue
-            }
-
-            var pathBuf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-            let pathBytes = pathBuf.withUnsafeMutableBytes {
-                proc_pidpath(pid, $0.baseAddress, UInt32($0.count))
-            }
-            let path = pathBytes > 0 ? String(cString: pathBuf) : ""
-            let bsdName = withUnsafeBytes(of: info.pbsd.pbi_name) { raw in
-                String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
-            }
-            let appBundle = Self.findAppBundle(for: path)
-            let displayName: String
-            if let bundle = appBundle {
-                displayName = URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
-            } else if !path.isEmpty {
-                displayName = URL(fileURLWithPath: path).lastPathComponent
-            } else {
-                displayName = bsdName.isEmpty ? "PID \(pid)" : bsdName
             }
 
             let ticks = info.ptinfo.pti_total_user &+ info.ptinfo.pti_total_system
@@ -525,41 +552,81 @@ actor ProcessMonitorCollector {
                 cpuTicks: ticks,
                 sampledAt: nowNs
             )
-            nextPrev[reading.key] = reading
+            let key = reading.key
+            nextPrev[key] = reading
+
+            let meta: CachedProcMeta
+            if let cached = staticMetaCache[key] {
+                meta = cached
+            } else {
+                let pathBytes = pathBuf.withUnsafeMutableBytes {
+                    proc_pidpath(pid, $0.baseAddress, UInt32($0.count))
+                }
+                let path = pathBytes > 0 ? String(cString: pathBuf) : ""
+                let bsdName = withUnsafeBytes(of: info.pbsd.pbi_name) { raw in
+                    String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+                }
+                let appBundle = Self.findAppBundle(for: path)
+                let displayName: String
+                if let bundle = appBundle {
+                    displayName = URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
+                } else if !path.isEmpty {
+                    displayName = URL(fileURLWithPath: path).lastPathComponent
+                } else {
+                    displayName = bsdName.isEmpty ? "PID \(pid)" : bsdName
+                }
+                let isProtected = PathSafetyGuard.isProtectedProcess(pid: pid, name: displayName, path: path)
+                meta = CachedProcMeta(
+                    path: path,
+                    appBundle: appBundle,
+                    displayName: displayName,
+                    isProtected: isProtected
+                )
+            }
+            nextMeta[key] = meta
 
             var cpuPct: Double = 0
-            if let old = prevReadings[reading.key], nowNs > old.sampledAt, ticks >= old.cpuTicks {
+            if let old = prevReadings[key], nowNs > old.sampledAt, ticks >= old.cpuTicks {
                 let elapsed = Double(nowNs - old.sampledAt)
                 let cpuNs = Double(ticks - old.cpuTicks) * nsPerTick
-                // Normalized to 0..100*cores (like Activity Monitor), or capped cleanly
                 cpuPct = min(Double(cpuCores) * 100.0, max(0, (cpuNs / elapsed) * 100.0))
             }
 
             let memBytes = Int64(info.ptinfo.pti_resident_size)
-            let isProtected = PathSafetyGuard.isProtectedProcess(pid: pid, name: displayName, path: path)
 
             items.append(ProcessItem(
                 pid: pid,
-                name: displayName,
-                executablePath: path,
-                appBundlePath: appBundle,
+                name: meta.displayName,
+                executablePath: meta.path,
+                appBundlePath: meta.appBundle,
                 cpuPercent: cpuPct,
                 memoryBytes: memBytes,
-                isSystemProtected: isProtected
+                isSystemProtected: meta.isProtected
             ))
         }
 
         prevReadings = nextPrev
+        staticMetaCache = nextMeta
         return items
     }
 
+    private struct CachedProcMeta {
+        let path: String
+        let appBundle: String?
+        let displayName: String
+        let isProtected: Bool
+    }
+    private var staticMetaCache: [String: CachedProcMeta] = [:]
+
     static func findAppBundle(for executablePath: String) -> String? {
         guard executablePath.hasPrefix("/") else { return nil }
-        let parts = (executablePath as NSString).pathComponents
-        guard let idx = parts.firstIndex(where: { $0.lowercased().hasSuffix(".app") }) else {
-            return nil
+        if let range = executablePath.range(of: ".app/", options: .caseInsensitive) {
+            return String(executablePath[..<range.upperBound].dropLast())
         }
-        return NSString.path(withComponents: Array(parts.prefix(through: idx)))
+        if executablePath.lowercased().hasSuffix(".app") {
+            return executablePath
+        }
+        return nil
     }
 
     static func terminateProcess(pid: Int32, name: String, path: String, force: Bool = false) -> Result<Void, Error> {
@@ -761,5 +828,262 @@ actor ProcessMonitorCollector {
         } catch {
             return ""
         }
+    }
+}
+
+// MARK: - Per-Process Disk I/O Monitor (Native proc_pid_rusage, Zero-Spawn)
+
+actor DiskIOMonitorCollector {
+    private struct DiskSample {
+        let readBytes: UInt64
+        let writeBytes: UInt64
+        let uptime: TimeInterval
+    }
+
+    private struct CachedMeta {
+        let path: String
+        let appBundle: String?
+        let name: String
+        let isProtected: Bool
+    }
+
+    private var prevSamples: [Int32: DiskSample] = [:]
+    private var metaCache: [Int32: CachedMeta] = [:]
+
+    func sampleDiskIO() -> [ProcessDiskIOItem] {
+        let estimate = proc_listallpids(nil, 0)
+        guard estimate > 0 else { return [] }
+        var pids = [Int32](repeating: 0, count: Int(estimate) + 256)
+        let capBytes = Int32(pids.count * MemoryLayout<Int32>.stride)
+        let count = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, capBytes) }
+        guard count > 0 else { return [] }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        var nextSamples: [Int32: DiskSample] = [:]
+        var nextMeta: [Int32: CachedMeta] = [:]
+        var items: [ProcessDiskIOItem] = []
+        var pathBuf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+
+        for pid in pids.prefix(min(Int(count), pids.count)) where pid > 0 {
+            var rinfo = rusage_info_v4()
+            let rc: Int32 = withUnsafeMutablePointer(to: &rinfo) { ptr in
+                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { _ in
+                    proc_pid_rusage(pid, RUSAGE_INFO_V4, UnsafeMutableRawPointer(ptr).assumingMemoryBound(to: rusage_info_t?.self))
+                }
+            }
+            guard rc == 0 else { continue }
+
+            let readBytes = rinfo.ri_diskio_bytesread
+            let writeBytes = rinfo.ri_diskio_byteswritten
+            if readBytes == 0 && writeBytes == 0 { continue }
+
+            nextSamples[pid] = DiskSample(readBytes: readBytes, writeBytes: writeBytes, uptime: now)
+
+            var readBps: Double = 0
+            var writeBps: Double = 0
+            if let prev = prevSamples[pid], now > prev.uptime {
+                let dt = now - prev.uptime
+                if readBytes >= prev.readBytes {
+                    readBps = Double(readBytes - prev.readBytes) / dt
+                }
+                if writeBytes >= prev.writeBytes {
+                    writeBps = Double(writeBytes - prev.writeBytes) / dt
+                }
+            }
+
+            let meta: CachedMeta
+            if let cached = metaCache[pid] {
+                meta = cached
+            } else {
+                let pathLen = pathBuf.withUnsafeMutableBytes {
+                    proc_pidpath(pid, $0.baseAddress, UInt32($0.count))
+                }
+                let path = pathLen > 0 ? String(cString: pathBuf) : ""
+                let bundle = ProcessMonitorCollector.findAppBundle(for: path)
+                let displayName: String
+                if let bundle {
+                    displayName = URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
+                } else if !path.isEmpty {
+                    displayName = URL(fileURLWithPath: path).lastPathComponent
+                } else {
+                    var bsd = proc_bsdinfo()
+                    let sz = Int32(MemoryLayout<proc_bsdinfo>.stride)
+                    if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, sz) == sz {
+                        let bsdName = withUnsafeBytes(of: bsd.pbi_name) { raw in
+                            String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+                        }
+                        displayName = bsdName.isEmpty ? "PID \(pid)" : bsdName
+                    } else {
+                        displayName = "PID \(pid)"
+                    }
+                }
+                let isProtected = PathSafetyGuard.isProtectedProcess(pid: pid, name: displayName, path: path)
+                meta = CachedMeta(path: path, appBundle: bundle, name: displayName, isProtected: isProtected)
+            }
+            nextMeta[pid] = meta
+
+            items.append(ProcessDiskIOItem(
+                pid: pid,
+                name: meta.name,
+                executablePath: meta.path,
+                appBundlePath: meta.appBundle,
+                readBps: max(0, readBps),
+                writeBps: max(0, writeBps),
+                totalReadBytes: Int64(min(readBytes, UInt64(Int64.max))),
+                totalWriteBytes: Int64(min(writeBytes, UInt64(Int64.max))),
+                isSystemProtected: meta.isProtected
+            ))
+        }
+
+        prevSamples = nextSamples
+        metaCache = nextMeta
+
+        items.sort { a, b in
+            if a.totalBps != b.totalBps { return a.totalBps > b.totalBps }
+            if a.totalBytes != b.totalBytes { return a.totalBytes > b.totalBytes }
+            return a.pid < b.pid
+        }
+        return Array(items.prefix(40))
+    }
+}
+
+// MARK: - Per-Process Network I/O Monitor (Native macOS nettop -P -L 1 -n)
+
+actor NetworkIOMonitorCollector {
+    struct RawNettopRow: Equatable, Sendable {
+        let pid: Int32
+        let rawName: String
+        let bytesIn: UInt64
+        let bytesOut: UInt64
+    }
+
+    private struct NetSample {
+        let bytesIn: UInt64
+        let bytesOut: UInt64
+        let uptime: TimeInterval
+    }
+
+    private struct CachedMeta {
+        let path: String
+        let appBundle: String?
+        let name: String
+        let isProtected: Bool
+    }
+
+    private var prevSamples: [Int32: NetSample] = [:]
+    private var metaCache: [Int32: CachedMeta] = [:]
+
+    /// Pure parser for `/usr/bin/nettop -P -L 1 -n -J bytes_in,bytes_out -x` CSV output.
+    nonisolated static func parseNettopOutput(_ text: String) -> [RawNettopRow] {
+        var rows: [RawNettopRow] = []
+        for rawLine in text.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix(",") || line.lowercased().hasPrefix("time,") { continue }
+            let cols = line.split(separator: ",", omittingEmptySubsequences: false)
+            guard cols.count >= 3 else { continue }
+            let procCol = String(cols[0])
+            guard let dotIdx = procCol.lastIndex(of: ".") else { continue }
+            let pidStr = String(procCol[procCol.index(after: dotIdx)...])
+            guard let pid = Int32(pidStr), pid > 0 else { continue }
+            let rawName = String(procCol[..<dotIdx]).trimmingCharacters(in: .whitespaces)
+            let bytesIn = UInt64(cols[1].trimmingCharacters(in: .whitespaces)) ?? 0
+            let bytesOut = UInt64(cols[2].trimmingCharacters(in: .whitespaces)) ?? 0
+            rows.append(RawNettopRow(pid: pid, rawName: rawName, bytesIn: bytesIn, bytesOut: bytesOut))
+        }
+        return rows
+    }
+
+    func sampleNetworkIO() async -> [ProcessNetworkIOItem] {
+        let output = await Task.detached(priority: .utility) { () -> String in
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
+            proc.arguments = [
+                "-P", "-L", "1", "-n",
+                "-k", "state,interface,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch",
+                "-J", "bytes_in,bytes_out",
+                "-x"
+            ]
+            let pipe = Pipe()
+            proc.standardOutput = pipe
+            proc.standardError = FileHandle.nullDevice
+            do {
+                try proc.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                proc.waitUntilExit()
+                return String(decoding: data, as: UTF8.self)
+            } catch {
+                return ""
+            }
+        }.value
+
+        let rows = Self.parseNettopOutput(output)
+        guard !rows.isEmpty else { return [] }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        var nextSamples: [Int32: NetSample] = [:]
+        var nextMeta: [Int32: CachedMeta] = [:]
+        var items: [ProcessNetworkIOItem] = []
+        var pathBuf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+
+        for row in rows {
+            if row.bytesIn == 0 && row.bytesOut == 0 { continue }
+            nextSamples[row.pid] = NetSample(bytesIn: row.bytesIn, bytesOut: row.bytesOut, uptime: now)
+
+            var downBps: Double = 0
+            var upBps: Double = 0
+            if let prev = prevSamples[row.pid], now > prev.uptime {
+                let dt = now - prev.uptime
+                if row.bytesIn >= prev.bytesIn {
+                    downBps = Double(row.bytesIn - prev.bytesIn) / dt
+                }
+                if row.bytesOut >= prev.bytesOut {
+                    upBps = Double(row.bytesOut - prev.bytesOut) / dt
+                }
+            }
+
+            let meta: CachedMeta
+            if let cached = metaCache[row.pid] {
+                meta = cached
+            } else {
+                let pathLen = pathBuf.withUnsafeMutableBytes {
+                    proc_pidpath(row.pid, $0.baseAddress, UInt32($0.count))
+                }
+                let path = pathLen > 0 ? String(cString: pathBuf) : ""
+                let bundle = ProcessMonitorCollector.findAppBundle(for: path)
+                let displayName: String
+                if let bundle {
+                    displayName = URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
+                } else if !path.isEmpty {
+                    displayName = URL(fileURLWithPath: path).lastPathComponent
+                } else {
+                    displayName = row.rawName.isEmpty ? "PID \(row.pid)" : row.rawName
+                }
+                let isProtected = PathSafetyGuard.isProtectedProcess(pid: row.pid, name: displayName, path: path)
+                meta = CachedMeta(path: path, appBundle: bundle, name: displayName, isProtected: isProtected)
+            }
+            nextMeta[row.pid] = meta
+
+            items.append(ProcessNetworkIOItem(
+                pid: row.pid,
+                name: meta.name,
+                executablePath: meta.path,
+                appBundlePath: meta.appBundle,
+                downBps: max(0, downBps),
+                upBps: max(0, upBps),
+                totalInBytes: Int64(min(row.bytesIn, UInt64(Int64.max))),
+                totalOutBytes: Int64(min(row.bytesOut, UInt64(Int64.max))),
+                isSystemProtected: meta.isProtected
+            ))
+        }
+
+        prevSamples = nextSamples
+        metaCache = nextMeta
+
+        items.sort { a, b in
+            if a.totalBps != b.totalBps { return a.totalBps > b.totalBps }
+            if a.totalBytes != b.totalBytes { return a.totalBytes > b.totalBytes }
+            return a.pid < b.pid
+        }
+        return Array(items.prefix(40))
     }
 }

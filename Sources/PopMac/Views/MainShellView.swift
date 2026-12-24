@@ -1,12 +1,13 @@
 import SwiftUI
+import AppKit
 
 struct MainShellView: View {
     @ObservedObject var viewModel: AppViewModel
     @State private var hoveredSection: NavSection? = nil
     @State private var showLanguagePopover: Bool = false
     @State private var hoverLanguageBtn: Bool = false
-    @State private var hoverUpdateCheckBtn: Bool = false
-    @State private var hoverUpgradeCardBtn: Bool = false
+    @State private var hoverAccountCard: Bool = false
+    @State private var hoverOpenSourceLink: Bool = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -17,6 +18,67 @@ struct MainShellView: View {
             // Main Light Workspace
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
+                    if let updatedVer = viewModel.justUpdatedBannerVersion {
+                        HStack(spacing: 10) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(PulseTheme.primaryDark)
+                            Text(L10n.fmt("update.justUpdatedBanner", updatedVer))
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundColor(PulseTheme.textPrimary)
+                                .lineLimit(1)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(PulseTheme.textSecondary)
+                                    .padding(5)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                viewModel.justUpdatedBannerVersion = nil
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(PulseTheme.primaryTint)
+                        .overlay(
+                            Rectangle()
+                                .fill(PulseTheme.primary.opacity(0.25))
+                                .frame(height: 1),
+                            alignment: .bottom
+                        )
+                    }
+
+                    if let warning = viewModel.deviceWarningMessage {
+                        HStack(spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(PulseTheme.coral)
+                            Text(warning)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(PulseTheme.textPrimary)
+                                .lineLimit(2)
+                            Spacer()
+                            Button {
+                                viewModel.deviceWarningMessage = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(PulseTheme.textSecondary)
+                                    .padding(5)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .background(PulseTheme.coralTint)
+                        .overlay(
+                            Rectangle()
+                                .fill(PulseTheme.coral.opacity(0.25))
+                                .frame(height: 1),
+                            alignment: .bottom
+                        )
+                    }
+
                     contentView
                         .id(viewModel.language)
                 }
@@ -47,9 +109,24 @@ struct MainShellView: View {
         .preferredColorScheme(.light)
         .sheet(item: $viewModel.aiAskTarget) { target in
             AIAskSheet(viewModel: viewModel, target: target)
+                .disableMacFocusRing()
         }
         .sheet(isPresented: $viewModel.showAIConfigSheet) {
             AIConfigSheet(viewModel: viewModel)
+                .disableMacFocusRing()
+        }
+        .sheet(isPresented: $viewModel.showMemberShareSheet) {
+            MemberShareCenterView(viewModel: viewModel)
+                .disableMacFocusRing()
+        }
+        .sheet(isPresented: $viewModel.showAboutSheet) {
+            AboutPopMacSheet(viewModel: viewModel)
+                .disableMacFocusRing()
+        }
+        .alert(L10n.t("cloud.deviceWarningTitle"), isPresented: $viewModel.showDeviceWarningAlert) {
+            Button(L10n.t("cloud.deviceWarningDismiss"), role: .cancel) { }
+        } message: {
+            Text(viewModel.deviceWarningMessage ?? "")
         }
     }
 
@@ -125,14 +202,23 @@ struct MainShellView: View {
                         .onTapGesture { showLanguagePopover.toggle() }
                         .popover(isPresented: $showLanguagePopover, arrowEdge: .bottom) {
                             languagePopoverContent
+                                .disableMacFocusRing()
                         }
                         .help("Switch Language")
                     }
 
                     Text(L10n.t("brand.subtitle"))
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.white.opacity(0.84))
+                        .font(.system(size: 10.5, weight: .medium))
                         .lineLimit(1)
+                        .foregroundColor(.white.opacity(hoverOpenSourceLink ? 1.0 : 0.88))
+                        .contentShape(Rectangle())
+                        .onHover { hoverOpenSourceLink = $0 }
+                        .onTapGesture {
+                            NSWorkspace.shared.open(AppUpdateService.openSourceRepoURL)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isLink)
+                        .help(L10n.t("sidebar.openSourceHelp"))
                 }
             }
             .padding(.horizontal, 12)
@@ -152,182 +238,123 @@ struct MainShellView: View {
 
             Spacer(minLength: 8)
 
-            // Version & Auto-Update footer
-            sidebarVersionFooter
+            // User Account & Membership Card (only item at sidebar bottom)
+            sidebarAccountCard
+                .padding(.horizontal, 12)
+                .padding(.bottom, 14)
         }
         .background(PulseTheme.sidebarGradient)
     }
 
-    private var sidebarVersionFooter: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let update = viewModel.availableUpdate {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 6) {
+    private var sidebarAccountCard: some View {
+        HStack(spacing: 9) {
+            if let acc = viewModel.cloudAccount {
+                    ZStack {
                         Circle()
-                            .fill(Color(red: 1.0, green: 0.84, blue: 0.30))
-                            .frame(width: 7, height: 7)
-                            .shadow(color: Color.yellow.opacity(0.6), radius: 3)
+                            .fill(
+                                acc.isLifetimeMember
+                                    ? LinearGradient(
+                                        colors: [Color(red: 1.0, green: 0.84, blue: 0.30), Color(red: 0.96, green: 0.62, blue: 0.14)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                    : LinearGradient(
+                                        colors: [Color.white.opacity(0.28), Color.white.opacity(0.16)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                            )
+                            .frame(width: 32, height: 32)
+                        if acc.isLifetimeMember {
+                            Image(systemName: "crown.fill")
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundColor(.white)
+                        } else {
+                            let initial = acc.email.first.map { String($0).uppercased() } ?? "U"
+                            Text(verbatim: initial)
+                                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
+                        }
+                    }
 
-                        Text(L10n.fmt("update.availableTitle", update.version))
-                            .font(.system(size: 11.5, weight: .bold))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: acc.email)
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(.white)
                             .lineLimit(1)
+                            .truncationMode(.middle)
 
-                        Spacer(minLength: 2)
-
-                        Button {
-                            viewModel.openUpdateReleasePage()
-                        } label: {
-                            Image(systemName: "arrow.up.right.square")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.82))
-                        }
-                        .buttonStyle(.plain)
-                        .help(L10n.t("update.viewNotes"))
-                    }
-
-                    if viewModel.isUpdatingApp {
-                        updateProgressSection
-                    } else {
-                        let metaText: String = {
-                            if update.sizeBytes > 0 {
-                                return "v\(L10n.appVersion) → v\(update.version) · \(ByteFormatter.string(update.sizeBytes))"
-                            }
-                            return "v\(L10n.appVersion) → v\(update.version)"
-                        }()
-                        Text(metaText)
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(.white.opacity(0.82))
-                            .lineLimit(1)
-
-                        Button {
-                            Task { await viewModel.startAutoUpgrade() }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.down.circle.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                Text(L10n.t("update.autoUpgradeBtn"))
-                                    .font(.system(size: 11.5, weight: .bold))
+                        if acc.isLifetimeMember {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text(L10n.t("cloud.memberBadge"))
+                                    .font(.system(size: 10, weight: .bold))
                                     .lineLimit(1)
                             }
-                            .foregroundColor(PulseTheme.primaryDark)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color.white.opacity(hoverUpgradeCardBtn ? 1.0 : 0.94))
-                                    .shadow(color: Color.black.opacity(0.10), radius: 4, y: 2)
-                            )
+                            .foregroundColor(Color(red: 1.0, green: 0.93, blue: 0.62))
+                        } else if acc.trialRemaining > 0 {
+                            Text(L10n.fmt("sidebar.trialLeft", acc.trialRemaining))
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.white.opacity(0.84))
+                                .lineLimit(1)
+                        } else {
+                            Text(L10n.t("sidebar.upgradePro"))
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.55))
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
-                        .onHover { hoverUpgradeCardBtn = $0 }
                     }
-                }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color.white.opacity(0.16))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .stroke(Color.white.opacity(0.32), lineWidth: 0.9)
-                        )
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+                } else {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.20))
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "person.crop.circle.badge.plus")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(L10n.t("sidebar.localOnly"))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.90))
-                        .lineLimit(1)
-
-                    Spacer(minLength: 4)
-
-                    if viewModel.isCheckingUpdate {
-                        SidebarRunningSpinner(isActiveRow: false)
-                    } else if !viewModel.isUpdatingApp {
-                        Button {
-                            Task { await viewModel.checkForUpdates(manual: true) }
-                        } label: {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(.white.opacity(hoverUpdateCheckBtn ? 1.0 : 0.72))
-                                .padding(4)
-                                .background(
-                                    Circle()
-                                        .fill(Color.white.opacity(hoverUpdateCheckBtn ? 0.18 : 0.0))
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { hoverUpdateCheckBtn = $0 }
-                        .help(L10n.t("update.checkNow"))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.t("sidebar.signInTitle"))
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        Text(L10n.t("sidebar.signInSub"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.white.opacity(0.82))
+                            .lineLimit(1)
                     }
                 }
 
-                Text(L10n.t("sidebar.noUpload"))
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.white.opacity(0.72))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 4)
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 14)
-        .animation(.easeInOut(duration: 0.2), value: viewModel.availableUpdate?.version)
-    }
+                Spacer(minLength: 2)
 
-    @ViewBuilder
-    private var updateProgressSection: some View {
-        switch viewModel.updatePhase {
-        case .downloading(let progress, let received, let total):
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(L10n.fmt("update.downloadingPct", Int(progress * 100)))
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.92))
-                    Spacer()
-                    if total > 0 {
-                        Text("\(ByteFormatter.string(received))/\(ByteFormatter.string(total))")
-                            .font(.system(size: 9.5, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.78))
-                    }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.white.opacity(0.68))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Color.white.opacity(hoverAccountCard ? 0.22 : 0.14))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(Color.white.opacity(hoverAccountCard ? 0.34 : 0.22), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .onHover { hoverAccountCard = $0 }
+            .onTapGesture {
+                if viewModel.cloudAccount != nil {
+                    viewModel.openShareCenter()
+                } else {
+                    viewModel.showAIConfigSheet = true
                 }
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.white.opacity(0.24))
-                        Capsule()
-                            .fill(Color.white)
-                            .frame(width: max(6, geo.size.width * CGFloat(progress)))
-                    }
-                }
-                .frame(height: 5)
             }
-        case .verifying:
-            HStack(spacing: 6) {
-                SidebarRunningSpinner(isActiveRow: false)
-                Text(L10n.t("update.verifying"))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.9))
-            }
-        case .installing:
-            HStack(spacing: 6) {
-                SidebarRunningSpinner(isActiveRow: false)
-                Text(L10n.t("update.installing"))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.9))
-            }
-        case .relaunching:
-            HStack(spacing: 6) {
-                SidebarRunningSpinner(isActiveRow: false)
-                Text(L10n.t("update.relaunching"))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.9))
-            }
-        case .idle, .checking:
-            EmptyView()
-        }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
     }
 
     private var languagePopoverContent: some View {

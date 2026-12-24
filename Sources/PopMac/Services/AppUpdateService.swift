@@ -34,6 +34,7 @@ enum AppUpdateInstallOutcome: Sendable {
 actor AppUpdateService {
     static let officialManifestURL = URL(string: "https://popmac.app/releases/latest.json")!
     static let githubLatestAPIURL = URL(string: "https://api.github.com/repos/duzhenxun/PopMac/releases/latest")!
+    static let openSourceRepoURL = URL(string: "https://github.com/duzhenxun/PopMac")!
     static let defaultReleasePageURL = URL(string: "https://popmac.app/")!
 
     // MARK: - Version Comparison

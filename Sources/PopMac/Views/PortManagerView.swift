@@ -263,6 +263,7 @@ struct PortManagerView: View {
             ProcessInspectorSheet(viewModel: viewModel, initialProcess: proc) {
                 inspectingProcess = nil
             }
+            .disableMacFocusRing()
         }
     }
 

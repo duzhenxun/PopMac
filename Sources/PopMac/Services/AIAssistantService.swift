@@ -261,6 +261,26 @@ actor AIAssistantService {
         }
     }
 
+    static let maxChatHistoryRounds = 10
+
+    /// Trims prior chat history to at most `maxRounds` turns (2 * maxRounds messages),
+    /// removes empty or client-side error bubbles ("⚠️ ..."), and ensures the kept
+    /// history starts with a user message so all OpenAI-compatible models stay aligned.
+    static func trimChatHistory(_ history: [AIChatMessage], maxRounds: Int = maxChatHistoryRounds) -> [AIChatMessage] {
+        guard maxRounds > 0 else { return [] }
+        let cleaned = history.filter { msg in
+            let text = msg.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { return false }
+            if !msg.isUser && text.hasPrefix("⚠️") { return false }
+            return true
+        }
+        var recent = Array(cleaned.suffix(maxRounds * 2))
+        while let first = recent.first, !first.isUser {
+            recent.removeFirst()
+        }
+        return recent
+    }
+
     func sendChat(
         history: [AIChatMessage],
         userText: String,
@@ -284,7 +304,7 @@ actor AIAssistantService {
         """
 
         var payload: [[String: String]] = [["role": "system", "content": sysPrompt]]
-        for msg in history.suffix(12) {
+        for msg in Self.trimChatHistory(history, maxRounds: Self.maxChatHistoryRounds) {
             payload.append(["role": msg.isUser ? "user" : "assistant", "content": msg.content])
         }
         payload.append(["role": "user", "content": userText])
@@ -295,6 +315,104 @@ actor AIAssistantService {
         } catch {
             return .failure(error)
         }
+    }
+
+    /// Sends a multi-turn chat message with strictly allowlisted read-only PopMac tools (no read_file, no shell).
+    /// Runs at most `PopMacReadOnlyTool.maxToolRounds` (2) tool rounds, then forces a final text answer.
+    func sendChatWithTools(
+        history: [AIChatMessage],
+        userText: String,
+        systemSummary: String,
+        config: AIConfig,
+        allowDiskScan: Bool,
+        executor: PopMacReadOnlyToolExecutor
+    ) async -> Result<String, Error> {
+        guard config.isReadyForRemoteCall else {
+            return .failure(NSError(
+                domain: "PopMac.AI",
+                code: 401,
+                userInfo: [NSLocalizedDescriptionKey: L10n.t("ai.setupBanner")]
+            ))
+        }
+
+        let langName = L10n.current.aiResponseLanguageInstruction
+        let sysPrompt = """
+        You are the built-in macOS cleaning, performance, and security advisor inside PopMac.
+        Always reply in \(langName). Be concise, practical, and factual without fear-mongering.
+        When live details are needed (e.g. top memory/CPU apps, ports, startup items, junk, large files, duplicates, similar photos, security risks), call the provided read-only PopMac tools directly instead of asking the user to run terminal commands.
+        Never claim you read file contents or ran arbitrary shell commands — only read-only metadata summaries are available.
+        Live snapshot of the user's Mac:
+        \(systemSummary)
+        """
+
+        var payload: [[String: Any]] = [["role": "system", "content": sysPrompt]]
+        for msg in Self.trimChatHistory(history, maxRounds: Self.maxChatHistoryRounds) {
+            payload.append(["role": msg.isUser ? "user" : "assistant", "content": msg.content])
+        }
+        payload.append(["role": "user", "content": userText])
+
+        var loopToken: String? = nil
+
+        for round in 0...PopMacReadOnlyTool.maxToolRounds {
+            let isFinalRound = (round == PopMacReadOnlyTool.maxToolRounds)
+            do {
+                let turn = try await callChatCompletionWithTools(
+                    config: config,
+                    messages: payload,
+                    temperature: 0.4,
+                    allowDiskScan: allowDiskScan,
+                    toolChoiceNone: isFinalRound,
+                    toolRound: round,
+                    loopToken: loopToken
+                )
+                switch turn {
+                case .text(let reply, _):
+                    return .success(reply)
+                case .toolCalls(let calls, let assistantContent, let nextToken):
+                    if let nextToken, !nextToken.isEmpty {
+                        loopToken = nextToken
+                    }
+                    if isFinalRound || calls.isEmpty {
+                        return .success(assistantContent)
+                    }
+                    // Strictly accept only allowlisted tools (double-checked inside executor as well)
+                    let assistantMsg: [String: Any] = [
+                        "role": "assistant",
+                        "content": assistantContent,
+                        "tool_calls": calls.map(\.openAIPayload)
+                    ]
+                    payload.append(assistantMsg)
+
+                    for call in calls {
+                        let result = await executor.executeReadOnlyTool(call, allowDiskScan: allowDiskScan)
+                        payload.append([
+                            "role": "tool",
+                            "tool_call_id": result.toolCallId,
+                            "name": result.name,
+                            "content": result.sanitizedJSON
+                        ])
+                    }
+                }
+            } catch {
+                let nsErr = error as NSError
+                // Graceful fallback if a BYOK/Ollama endpoint does not support OpenAI `tools`
+                if round == 0 && config.provider != .popmacCloud && nsErr.code == 400 {
+                    return await sendChat(
+                        history: history,
+                        userText: userText,
+                        systemSummary: systemSummary,
+                        config: config
+                    )
+                }
+                return .failure(error)
+            }
+        }
+
+        return .failure(NSError(
+            domain: "PopMac.AI",
+            code: -3,
+            userInfo: [NSLocalizedDescriptionKey: "Exceeded maximum read-only tool rounds"]
+        ))
     }
 
     func testConnection(config: AIConfig) async -> Result<String, Error> {
@@ -362,6 +480,7 @@ actor AIAssistantService {
         request.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
         if config.provider == .popmacCloud {
             request.setValue(maxTokens >= 3000 ? "batch" : "chat", forHTTPHeaderField: "X-PopMac-Action")
+            DeviceIdentity.applyHeaders(to: &request)
         }
         let key = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !key.isEmpty {
@@ -379,6 +498,36 @@ actor AIAssistantService {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw NSError(domain: "PopMac.AI", code: -1, userInfo: [NSLocalizedDescriptionKey: "No valid HTTP response"])
+        }
+
+        if http.value(forHTTPHeaderField: "X-PopMac-Device-Warning") == "1" {
+            let count = Int(http.value(forHTTPHeaderField: "X-PopMac-Device-Count") ?? "") ?? 0
+            let limit = Int(http.value(forHTTPHeaderField: "X-PopMac-Device-Limit") ?? "") ?? 5
+            let blocked = http.value(forHTTPHeaderField: "X-PopMac-Device-Blocked") == "1"
+            let rawMsg = http.value(forHTTPHeaderField: "X-PopMac-Device-Warning-Msg") ?? ""
+            let decodedMsg = rawMsg.removingPercentEncoding?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            DispatchQueue.main.async {
+                let localizedMsg: String
+                if count > 0 && limit > 0 {
+                    localizedMsg = blocked
+                        ? L10n.fmt("cloud.deviceBlockedFmt", count, limit)
+                        : L10n.fmt("cloud.deviceWarningFmt", count, limit)
+                } else if !decodedMsg.isEmpty {
+                    localizedMsg = decodedMsg
+                } else {
+                    localizedMsg = L10n.fmt("cloud.deviceWarningFmt", max(count, limit + 1), limit)
+                }
+                NotificationCenter.default.post(
+                    name: .popMacCloudDeviceWarning,
+                    object: nil,
+                    userInfo: [
+                        "message": localizedMsg,
+                        "count": count,
+                        "limit": limit,
+                        "blocked": blocked
+                    ]
+                )
+            }
         }
 
         let isMemberHeader = http.value(forHTTPHeaderField: "X-PopMac-Lifetime-Member") == "1"
@@ -420,6 +569,161 @@ actor AIAssistantService {
         }
 
         return content.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func callChatCompletionWithTools(
+        config: AIConfig,
+        messages: [[String: Any]],
+        temperature: Double,
+        allowDiskScan: Bool,
+        toolChoiceNone: Bool,
+        toolRound: Int,
+        loopToken: String?,
+        maxTokens: Int = 1800,
+        timeout: TimeInterval = 45
+    ) async throws -> AIChatTurnOutput {
+        let trimmedBase = config.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        let endpointStr = trimmedBase.hasSuffix("/chat/completions")
+            ? trimmedBase
+            : "\(trimmedBase)/chat/completions"
+
+        guard let url = URL(string: endpointStr) else {
+            throw NSError(domain: "PopMac.AI", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid URL: \(endpointStr)"])
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        if config.provider == .popmacCloud {
+            request.setValue("chat", forHTTPHeaderField: "X-PopMac-Action")
+            request.setValue("readonly-v1", forHTTPHeaderField: "X-PopMac-Tools")
+            request.setValue(allowDiskScan ? "1" : "0", forHTTPHeaderField: "X-PopMac-Allow-Disk-Scan")
+            request.setValue(String(toolRound), forHTTPHeaderField: "X-PopMac-Tool-Round")
+            if let loopToken, !loopToken.isEmpty {
+                request.setValue(loopToken, forHTTPHeaderField: "X-PopMac-Tool-Loop-Token")
+            }
+            DeviceIdentity.applyHeaders(to: &request)
+        }
+        let key = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty {
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        }
+
+        var body: [String: Any] = [
+            "model": config.model.trimmingCharacters(in: .whitespacesAndNewlines),
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": maxTokens
+        ]
+        // PopMac Cloud replaces `tools` server-side from its immutable allowlist; send only for BYOK/Ollama
+        if config.provider != .popmacCloud {
+            let tools = PopMacReadOnlyTool.openAIToolsPayload(allowDiskScan: allowDiskScan)
+            if !tools.isEmpty {
+                body["tools"] = tools
+                body["tool_choice"] = toolChoiceNone ? "none" : "auto"
+            }
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw NSError(domain: "PopMac.AI", code: -1, userInfo: [NSLocalizedDescriptionKey: "No valid HTTP response"])
+        }
+
+        if http.value(forHTTPHeaderField: "X-PopMac-Device-Warning") == "1" {
+            let count = Int(http.value(forHTTPHeaderField: "X-PopMac-Device-Count") ?? "") ?? 0
+            let limit = Int(http.value(forHTTPHeaderField: "X-PopMac-Device-Limit") ?? "") ?? 5
+            let blocked = http.value(forHTTPHeaderField: "X-PopMac-Device-Blocked") == "1"
+            let rawMsg = http.value(forHTTPHeaderField: "X-PopMac-Device-Warning-Msg") ?? ""
+            let decodedMsg = rawMsg.removingPercentEncoding?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            DispatchQueue.main.async {
+                let localizedMsg: String
+                if count > 0 && limit > 0 {
+                    localizedMsg = blocked
+                        ? L10n.fmt("cloud.deviceBlockedFmt", count, limit)
+                        : L10n.fmt("cloud.deviceWarningFmt", count, limit)
+                } else if !decodedMsg.isEmpty {
+                    localizedMsg = decodedMsg
+                } else {
+                    localizedMsg = L10n.fmt("cloud.deviceWarningFmt", max(count, limit + 1), limit)
+                }
+                NotificationCenter.default.post(
+                    name: .popMacCloudDeviceWarning,
+                    object: nil,
+                    userInfo: [
+                        "message": localizedMsg,
+                        "count": count,
+                        "limit": limit,
+                        "blocked": blocked
+                    ]
+                )
+            }
+        }
+
+        let isMemberHeader = http.value(forHTTPHeaderField: "X-PopMac-Lifetime-Member") == "1"
+        if !isMemberHeader,
+           let remStr = http.value(forHTTPHeaderField: "X-PopMac-Credits-Remaining"),
+           let remaining = Int(remStr) {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(
+                    name: .popMacCloudCreditsUpdated,
+                    object: nil,
+                    userInfo: ["remaining": remaining]
+                )
+            }
+        }
+
+        guard (200...299).contains(http.statusCode) else {
+            if let errObj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let errMsg = errObj["error"] as? String, !errMsg.isEmpty {
+                throw NSError(domain: "PopMac.AI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: errMsg])
+            }
+            let errBody = String(data: data, encoding: .utf8) ?? ""
+            throw NSError(
+                domain: "PopMac.AI",
+                code: http.statusCode,
+                userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode): \(String(errBody.prefix(180)))"]
+            )
+        }
+
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = json["choices"] as? [[String: Any]],
+              let first = choices.first,
+              let message = first["message"] as? [String: Any] else {
+            throw NSError(domain: "PopMac.AI", code: -2, userInfo: [NSLocalizedDescriptionKey: "Unable to parse choices.message"])
+        }
+
+        let nextToken = http.value(forHTTPHeaderField: "X-PopMac-Tool-Loop-Token")
+        let contentStr = (message["content"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if let rawCalls = message["tool_calls"] as? [[String: Any]], !rawCalls.isEmpty {
+            let parsedCalls: [AIToolCallRequest] = rawCalls.compactMap { item in
+                guard let id = item["id"] as? String,
+                      let fn = item["function"] as? [String: Any],
+                      let name = fn["name"] as? String else {
+                    return nil
+                }
+                let args: String
+                if let argStr = fn["arguments"] as? String {
+                    args = argStr
+                } else if let argObj = fn["arguments"],
+                          JSONSerialization.isValidJSONObject(argObj),
+                          let d = try? JSONSerialization.data(withJSONObject: argObj),
+                          let s = String(data: d, encoding: .utf8) {
+                    args = s
+                } else {
+                    args = "{}"
+                }
+                return AIToolCallRequest(id: id, name: name, argumentsJSON: args)
+            }
+            if !parsedCalls.isEmpty {
+                return .toolCalls(parsedCalls, assistantContent: contentStr, loopToken: nextToken)
+            }
+        }
+
+        return .text(contentStr, loopToken: nextToken)
     }
 
     private func buildTargetPrompt(_ target: AIAskTarget) -> String {

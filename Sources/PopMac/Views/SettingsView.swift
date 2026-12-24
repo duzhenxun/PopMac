@@ -23,11 +23,6 @@ struct SettingsView: View {
 
             ScrollView {
                 VStack(spacing: 16) {
-                    // AI Model Configuration Card
-                    settingsCard(title: L10n.t("ai.configModel"), icon: "brain.head.profile") {
-                        AIConfigFormView(viewModel: viewModel)
-                    }
-
                     // Permission Card
                     settingsCard(title: L10n.t("set.permCard"), icon: "lock.shield.fill") {
                         HStack {
@@ -268,13 +263,54 @@ struct SettingsView: View {
 
                     // Privacy Statement
                     settingsCard(title: L10n.t("set.privacyCard"), icon: "checkmark.seal.fill") {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.t("set.privacy1"))
-                            Text(L10n.t("set.privacy2"))
-                            Text(L10n.t("set.privacy3"))
+                        VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(L10n.t("set.privacy1"))
+                                Text(L10n.t("set.privacy2"))
+                                Text(L10n.t("set.privacy3"))
+                                Text(L10n.t("set.privacy4"))
+                            }
+                            .font(.system(size: 12.5))
+                            .foregroundColor(PulseTheme.textSecondary)
+
+                            Button {
+                                NSWorkspace.shared.open(AppUpdateService.openSourceRepoURL)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                    Text(L10n.t("set.viewSourceBtn"))
+                                        .font(.system(size: 12, weight: .semibold))
+                                    Image(systemName: "arrow.up.right")
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundColor(PulseTheme.primaryDark)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(PulseTheme.primary.opacity(0.10))
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 2)
+
+                            Divider()
+                                .padding(.vertical, 4)
+
+                            Toggle(isOn: $viewModel.allowAIDiskScanTools) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(L10n.t("set.aiDiskScanToggle"))
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundColor(PulseTheme.textPrimary)
+                                    Text(L10n.t("set.aiDiskScanDesc"))
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(PulseTheme.textMuted)
+                                }
+                            }
+                            .toggleStyle(.switch)
+                            .tint(PulseTheme.primary)
                         }
-                        .font(.system(size: 12.5))
-                        .foregroundColor(PulseTheme.textSecondary)
                     }
                 }
                 .padding(22)

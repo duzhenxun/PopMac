@@ -3,6 +3,7 @@ import Security
 
 extension Notification.Name {
     static let popMacCloudCreditsUpdated = Notification.Name("popmac.cloud.credits.updated")
+    static let popMacCloudDeviceWarning = Notification.Name("popmac.cloud.device.warning")
     static let popMacIncomingURL = Notification.Name("popmac.incoming.url")
 }
 
@@ -26,6 +27,61 @@ struct PopMacCloudAccount: Sendable, Equatable {
     let creditsPerChat: Int
     let creditsPerBatch: Int
     let aiModel: String
+    var deviceCount: Int = 0
+    var deviceLimit: Int = 5
+    var deviceWarning: Bool = false
+    var deviceWarningMessage: String? = nil
+}
+
+enum PopMacPayoutMethod: String, CaseIterable, Identifiable, Sendable {
+    case alipay
+    case paypal
+
+    var id: String { rawValue }
+
+    var localizedTitle: String {
+        switch self {
+        case .alipay: return L10n.t("share.payout.alipay")
+        case .paypal: return L10n.t("share.payout.paypal")
+        }
+    }
+}
+
+struct PopMacReferralPayout: Identifiable, Sendable, Equatable {
+    let id: String
+    let amountCents: Int
+    let method: String
+    let account: String
+    let accountName: String
+    let status: String // pending | paid | rejected
+    let createdAt: Date
+}
+
+struct PopMacReferralInvitee: Identifiable, Sendable, Equatable {
+    let id: String
+    let maskedEmail: String
+    let joinedAt: Date
+    let isPaid: Bool
+    let commissionCents: Int
+}
+
+struct PopMacReferralSummary: Sendable, Equatable {
+    var referralCode: String
+    var shareUrl: String
+    var commissionPercent: Int
+    var minPayoutCents: Int
+    var totalEarnedCents: Int
+    var pendingPayoutCents: Int
+    var paidOutCents: Int
+    var availableCents: Int
+    var canWithdraw: Bool
+    var isLifetimeMember: Bool
+    var hasBoundReferrer: Bool
+    var canBindReferrer: Bool
+    var invitedCount: Int
+    var paidInvitedCount: Int
+    var payouts: [PopMacReferralPayout]
+    var invitees: [PopMacReferralInvitee]
 }
 
 // MARK: - macOS Keychain Storage for PopMac Cloud Session Token
@@ -83,6 +139,7 @@ enum PopMacCloudKeychain {
 actor PopMacCloudService {
     static let baseOrigin = "https://popmac.app"
     static let pricingURL = URL(string: "https://popmac.app/#pricing")!
+    static let memberCenterURL = URL(string: "https://popmac.app/member/")!
 
     func startDesktopAuth() async -> Result<DesktopAuthStartInfo, Error> {
         guard let url = URL(string: "\(Self.baseOrigin)/api/auth/desktop/start") else {
@@ -118,6 +175,7 @@ actor PopMacCloudService {
         req.timeoutInterval = 10
         req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        DeviceIdentity.applyHeaders(to: &req)
 
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
@@ -155,7 +213,11 @@ actor PopMacCloudService {
                     creditBalance: balance,
                     creditsPerChat: (json["creditsPerChat"] as? Int) ?? 1,
                     creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 1,
-                    aiModel: (json["aiModel"] as? String) ?? "popmac-cloud"
+                    aiModel: (json["aiModel"] as? String) ?? "popmac-cloud",
+                    deviceCount: (userObj["deviceCount"] as? Int) ?? 0,
+                    deviceLimit: (userObj["deviceLimit"] as? Int) ?? 5,
+                    deviceWarning: (userObj["deviceWarning"] as? Bool) ?? false,
+                    deviceWarningMessage: userObj["deviceWarningMessage"] as? String
                 )
                 return .success(.approved(token: token, account: account))
             default:
@@ -212,7 +274,11 @@ actor PopMacCloudService {
                 creditBalance: balance,
                 creditsPerChat: 1,
                 creditsPerBatch: 1,
-                aiModel: "popmac-cloud"
+                aiModel: "popmac-cloud",
+                deviceCount: (userObj["deviceCount"] as? Int) ?? 0,
+                deviceLimit: (userObj["deviceLimit"] as? Int) ?? 5,
+                deviceWarning: (userObj["deviceWarning"] as? Bool) ?? false,
+                deviceWarningMessage: userObj["deviceWarningMessage"] as? String
             )
             return .success((token, account, bonus))
         } catch {
@@ -229,6 +295,7 @@ actor PopMacCloudService {
         req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        DeviceIdentity.applyHeaders(to: &req)
 
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
@@ -254,7 +321,11 @@ actor PopMacCloudService {
                 creditBalance: balance,
                 creditsPerChat: (json["creditsPerChat"] as? Int) ?? 1,
                 creditsPerBatch: (json["creditsPerBatch"] as? Int) ?? 1,
-                aiModel: (json["aiModel"] as? String) ?? "popmac-cloud"
+                aiModel: (json["aiModel"] as? String) ?? "popmac-cloud",
+                deviceCount: (userObj["deviceCount"] as? Int) ?? 0,
+                deviceLimit: (userObj["deviceLimit"] as? Int) ?? 5,
+                deviceWarning: (userObj["deviceWarning"] as? Bool) ?? false,
+                deviceWarningMessage: userObj["deviceWarningMessage"] as? String
             )
             return .success(account)
         } catch {
@@ -284,6 +355,164 @@ actor PopMacCloudService {
         }
     }
 
+    func fetchReferralSummary(token: String) async -> Result<PopMacReferralSummary, Error> {
+        guard let url = URL(string: "\(Self.baseOrigin)/api/referral/summary") else {
+            return .failure(makeError(400, "Invalid API URL"))
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 12
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        DeviceIdentity.applyHeaders(to: &req)
+
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse else {
+                return .failure(makeError(-1, "No HTTP response"))
+            }
+            let json = parseJSON(data)
+            guard (200...299).contains(http.statusCode) else {
+                return .failure(makeError(http.statusCode, (json["error"] as? String) ?? "HTTP \(http.statusCode)"))
+            }
+            let code = (json["referralCode"] as? String) ?? ""
+            let shareUrl = (json["shareUrl"] as? String) ?? "\(Self.baseOrigin)/?ref=\(code)"
+            let pct = (json["commissionPercent"] as? Int) ?? 50
+            let minPayoutCents = (json["minPayoutCents"] as? Int) ?? 1000
+            let isMember = (json["isLifetimeMember"] as? Bool) ?? false
+            let hasBound = (json["hasBoundReferrer"] as? Bool) ?? false
+            let canBind = (json["canBindReferrer"] as? Bool) ?? false
+            let stats = (json["stats"] as? [String: Any]) ?? [:]
+            let invitedCount = (stats["invitedCount"] as? Int) ?? 0
+            let paidCount = (stats["paidInvitedCount"] as? Int) ?? 0
+            let bal = (json["balance"] as? [String: Any]) ?? [:]
+            let totalEarned = (bal["totalEarnedCents"] as? Int) ?? 0
+            let pendingPayout = (bal["pendingPayoutCents"] as? Int) ?? 0
+            let paidOut = (bal["paidOutCents"] as? Int) ?? 0
+            let available = (bal["availableCents"] as? Int) ?? 0
+            let canWithdraw = (bal["canWithdraw"] as? Bool) ?? (available >= minPayoutCents)
+
+            let rawPayouts = (json["payouts"] as? [[String: Any]]) ?? []
+            let payouts: [PopMacReferralPayout] = rawPayouts.compactMap { row in
+                guard let id = row["id"] as? String else { return nil }
+                let ms = (row["createdAt"] as? Double) ?? Double((row["createdAt"] as? Int) ?? 0)
+                return PopMacReferralPayout(
+                    id: id,
+                    amountCents: (row["amountCents"] as? Int) ?? 0,
+                    method: (row["method"] as? String) ?? "alipay",
+                    account: (row["account"] as? String) ?? "",
+                    accountName: (row["accountName"] as? String) ?? "",
+                    status: (row["status"] as? String) ?? "pending",
+                    createdAt: Date(timeIntervalSince1970: ms / 1000.0)
+                )
+            }
+
+            let rawInvitees = (json["invitees"] as? [[String: Any]]) ?? []
+            let invitees: [PopMacReferralInvitee] = rawInvitees.compactMap { row in
+                guard let id = row["id"] as? String else { return nil }
+                let masked = (row["maskedEmail"] as? String) ?? "user***"
+                let ms = (row["joinedAt"] as? Double) ?? Double((row["joinedAt"] as? Int) ?? 0)
+                let paid = (row["isPaid"] as? Bool) ?? false
+                let comm = (row["commissionCents"] as? Int) ?? 0
+                return PopMacReferralInvitee(
+                    id: id,
+                    maskedEmail: masked,
+                    joinedAt: Date(timeIntervalSince1970: ms / 1000.0),
+                    isPaid: paid,
+                    commissionCents: comm
+                )
+            }
+            return .success(PopMacReferralSummary(
+                referralCode: code,
+                shareUrl: shareUrl,
+                commissionPercent: pct,
+                minPayoutCents: minPayoutCents,
+                totalEarnedCents: totalEarned,
+                pendingPayoutCents: pendingPayout,
+                paidOutCents: paidOut,
+                availableCents: available,
+                canWithdraw: canWithdraw,
+                isLifetimeMember: isMember,
+                hasBoundReferrer: hasBound,
+                canBindReferrer: canBind,
+                invitedCount: invitedCount,
+                paidInvitedCount: paidCount,
+                payouts: payouts,
+                invitees: invitees
+            ))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func updateReferralCode(
+        _ code: String,
+        token: String
+    ) async -> Result<(referralCode: String, shareUrl: String), Error> {
+        guard let url = URL(string: "\(Self.baseOrigin)/api/referral/code") else {
+            return .failure(makeError(400, "Invalid API URL"))
+        }
+        do {
+            let (data, http) = try await postJSON(url: url, body: ["code": code], bearerToken: token)
+            let json = parseJSON(data)
+            guard (200...299).contains(http.statusCode) else {
+                return .failure(makeError(http.statusCode, (json["error"] as? String) ?? "HTTP \(http.statusCode)"))
+            }
+            let newCode = (json["referralCode"] as? String) ?? code
+            let shareUrl = (json["shareUrl"] as? String) ?? "\(Self.baseOrigin)/?ref=\(newCode)"
+            return .success((newCode, shareUrl))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func requestReferralWithdrawal(
+        method: PopMacPayoutMethod,
+        account: String,
+        accountName: String,
+        token: String
+    ) async -> Result<Int, Error> {
+        guard let url = URL(string: "\(Self.baseOrigin)/api/referral/withdraw") else {
+            return .failure(makeError(400, "Invalid API URL"))
+        }
+        do {
+            let (data, http) = try await postJSON(
+                url: url,
+                body: [
+                    "method": method.rawValue,
+                    "account": account,
+                    "accountName": accountName,
+                ],
+                bearerToken: token
+            )
+            let json = parseJSON(data)
+            guard (200...299).contains(http.statusCode) else {
+                return .failure(makeError(http.statusCode, (json["error"] as? String) ?? "HTTP \(http.statusCode)"))
+            }
+            let payoutObj = (json["payout"] as? [String: Any]) ?? [:]
+            return .success((payoutObj["amountCents"] as? Int) ?? 0)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func bindReferralCode(_ code: String, token: String) async -> Result<Int, Error> {
+        guard let url = URL(string: "\(Self.baseOrigin)/api/referral/bind") else {
+            return .failure(makeError(400, "Invalid API URL"))
+        }
+        do {
+            let (data, http) = try await postJSON(url: url, body: ["code": code], bearerToken: token)
+            let json = parseJSON(data)
+            guard (200...299).contains(http.statusCode) else {
+                return .failure(makeError(http.statusCode, (json["error"] as? String) ?? "HTTP \(http.statusCode)"))
+            }
+            let trialRemaining = (json["trialRemaining"] as? Int) ?? 0
+            return .success(trialRemaining)
+        } catch {
+            return .failure(error)
+        }
+    }
+
     private func postJSON(
         url: URL,
         body: [String: Any],
@@ -294,6 +523,7 @@ actor PopMacCloudService {
         req.timeoutInterval = 15
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("PopMac/\(L10n.appVersion)", forHTTPHeaderField: "User-Agent")
+        DeviceIdentity.applyHeaders(to: &req)
         if let token = bearerToken, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
