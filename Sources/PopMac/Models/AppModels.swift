@@ -4,10 +4,11 @@ import SwiftUI
 // MARK: - Navigation
 
 enum NavSection: String, CaseIterable, Identifiable {
-    case resources
+    case home
     case cleaner
     case risk
     case uninstaller
+    case resources
     case logs
     case aiAssistant
     case settings
@@ -20,6 +21,7 @@ enum NavSection: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .home: return "checkmark.seal.fill"
         case .cleaner: return "sparkles"
         case .uninstaller: return "shippingbox.fill"
         case .resources: return "waveform.path.ecg"
@@ -29,6 +31,13 @@ enum NavSection: String, CaseIterable, Identifiable {
         case .settings: return "gearshape.fill"
         }
     }
+}
+
+enum QuickCheckupStepState: Equatable {
+    case idle
+    case scanning
+    case done
+    case cancelled
 }
 
 enum StorageCleanupTab: String, CaseIterable, Identifiable {
@@ -116,7 +125,7 @@ enum SafetyTag: String, Sendable {
     }
 }
 
-struct JunkItem: Identifiable, Hashable, Sendable {
+struct JunkItem: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let path: String
     let name: String
@@ -156,6 +165,13 @@ struct JunkCategory: Identifiable, Sendable {
         let val = L10n.t(key)
         return val == key ? subtitle : val
     }
+}
+
+struct PersistedJunkCategoryRecord: Codable, Sendable {
+    let id: String
+    let isSelected: Bool
+    let items: [JunkItem]
+    let accessDenied: Bool
 }
 
 // MARK: - Live Telemetry (CPU / GPU / Memory / Disk / Network)
@@ -423,7 +439,7 @@ struct StartupItem: Identifiable, Hashable, Sendable {
 
 // MARK: - Risk Detection
 
-enum RiskSeverity: Int, CaseIterable, Comparable, Sendable {
+enum RiskSeverity: Int, Codable, CaseIterable, Comparable, Sendable {
     case high = 3
     case medium = 2
     case low = 1
@@ -461,7 +477,7 @@ enum RiskSeverity: Int, CaseIterable, Comparable, Sendable {
     }
 }
 
-struct SecurityBaselineItem: Identifiable, Sendable {
+struct SecurityBaselineItem: Identifiable, Codable, Sendable {
     let id: String
     let title: String
     let statusLabel: String
@@ -470,7 +486,7 @@ struct SecurityBaselineItem: Identifiable, Sendable {
     let icon: String
 }
 
-struct RiskFinding: Identifiable, Sendable {
+struct RiskFinding: Identifiable, Codable, Sendable {
     let id: String
     let category: String
     let title: String
@@ -483,7 +499,7 @@ struct RiskFinding: Identifiable, Sendable {
 
 // MARK: - Large Files Cleaner
 
-enum LargeFileThreshold: Int64, CaseIterable, Identifiable, Sendable {
+enum LargeFileThreshold: Int64, Codable, CaseIterable, Identifiable, Sendable {
     case mb50 = 52_428_800       // 50 MB
     case mb100 = 104_857_600     // 100 MB
     case mb500 = 524_288_000     // 500 MB
@@ -501,7 +517,7 @@ enum LargeFileThreshold: Int64, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum LargeFileCategory: String, CaseIterable, Identifiable, Sendable {
+enum LargeFileCategory: String, Codable, CaseIterable, Identifiable, Sendable {
     case video = "video"
     case diskImage = "diskImage"
     case archive = "archive"
@@ -572,7 +588,7 @@ enum LargeFileCategory: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct LargeFileItem: Identifiable, Hashable, Sendable {
+struct LargeFileItem: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let url: URL
     let name: String
@@ -653,7 +669,7 @@ struct InstalledAppInfo: Identifiable, Hashable, Sendable {
 
 // MARK: - Duplicate Files
 
-struct DuplicateFileEntry: Identifiable, Hashable, Sendable {
+struct DuplicateFileEntry: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let url: URL
     let name: String
@@ -664,7 +680,7 @@ struct DuplicateFileEntry: Identifiable, Hashable, Sendable {
     var isSelectedForRemoval: Bool
 }
 
-struct DuplicateGroupModel: Identifiable, Sendable {
+struct DuplicateGroupModel: Identifiable, Codable, Sendable {
     let id: String
     let digest: String
     let fileSize: Int64

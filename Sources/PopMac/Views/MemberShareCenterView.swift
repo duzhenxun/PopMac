@@ -4,15 +4,30 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - 4-Platform Viral Share Engine (WeChat Moments / Xiaohongshu / Douyin / X)
+// MARK: - Multi-Region Viral Share Engine
+// Chinese UI: WeChat Moments / Xiaohongshu / Douyin / X
+// Overseas UI (EN/DE/FR/JA/KO): X / Reddit / Threads / Short Link
 
 enum SharePlatform: String, CaseIterable, Identifiable, Sendable {
     case wechat
     case xiaohongshu
     case douyin
     case x
+    case reddit
+    case threads
+    case link
 
     var id: String { rawValue }
+
+    /// Returns the 4 most relevant share channels for the current UI language.
+    static func platforms(for language: AppLanguage) -> [SharePlatform] {
+        switch language {
+        case .zhHans, .zhHant:
+            return [.wechat, .xiaohongshu, .douyin, .x]
+        case .en, .de, .fr, .ja, .ko:
+            return [.x, .reddit, .threads, .link]
+        }
+    }
 
     var localizedTitle: String {
         L10n.t("share.platform.\(rawValue)")
@@ -24,31 +39,40 @@ enum SharePlatform: String, CaseIterable, Identifiable, Sendable {
         case .xiaohongshu: return "book.closed.fill"
         case .douyin: return "music.note"
         case .x: return "paperplane.fill"
+        case .reddit: return "bubble.left.and.bubble.right.fill"
+        case .threads: return "at"
+        case .link: return "link"
         }
     }
 
     var aspectBadge: String {
         switch self {
-        case .wechat: return "3:4"
-        case .xiaohongshu: return "3:4"
+        case .wechat, .xiaohongshu, .threads: return "3:4"
         case .douyin: return "9:16"
-        case .x: return "16:9"
+        case .x, .reddit, .link: return "16:9"
+        }
+    }
+
+    var isLandscapePoster: Bool {
+        switch self {
+        case .x, .reddit, .link: return true
+        case .wechat, .xiaohongshu, .douyin, .threads: return false
         }
     }
 
     /// Xiaohongshu & Douyin penalize QR codes and external URLs; hide QR automatically on those platforms.
     var includesQRCode: Bool {
         switch self {
-        case .wechat, .x: return true
         case .xiaohongshu, .douyin: return false
+        case .wechat, .x, .reddit, .threads, .link: return true
         }
     }
 
     var posterSize: CGSize {
         switch self {
-        case .wechat, .xiaohongshu: return CGSize(width: 420, height: 560)
+        case .wechat, .xiaohongshu, .threads: return CGSize(width: 420, height: 560)
         case .douyin: return CGSize(width: 360, height: 640)
-        case .x: return CGSize(width: 600, height: 338)
+        case .x, .reddit, .link: return CGSize(width: 600, height: 338)
         }
     }
 
@@ -56,9 +80,14 @@ enum SharePlatform: String, CaseIterable, Identifiable, Sendable {
         L10n.t("share.tip.\(rawValue)")
     }
 
-    /// Generates platform-native viral copy — strictly focusing on "free to use via link/code"
-    /// without ever exposing AI trial counts.
-    func buildCopy(freedText: String, code: String, shareURL: String) -> String {
+    /// Generates platform- and language-native viral copy — strictly focusing on
+    /// "free to use via link/code" without ever mentioning trial counts or credits.
+    func buildCopy(
+        freedText: String,
+        code: String,
+        shareURL: String,
+        language: AppLanguage = L10n.shared.language
+    ) -> String {
         switch self {
         case .wechat:
             return """
@@ -92,18 +121,207 @@ enum SharePlatform: String, CaseIterable, Identifiable, Sendable {
             #Mac技巧 #苹果电脑 #电脑清理 #数码好物 #MacBook #效率神器
             """
         case .x:
-            return """
-            Just freed \(freedText) on my Mac in seconds with PopMac ⚡️
+            switch language {
+            case .ja:
+                return """
+                ネイティブ製 Mac クリーナー PopMac で一気に \(freedText) 解放しました⚡️
 
-            • 100% local native macOS cleaner (zero file uploads)
-            • Built-in AI explains what's safe to delete
-            • 90%+ face-aware similar photo finder + live per-app Disk/Network monitor
+                ・完全ローカル動作＆オープンソース（ファイル送信なし）
+                ・AI がキャッシュや起動項目を「消して安全か」即解説
+                ・90%+ 顔認識対応の類似写真整理＆リアルタイム I/O 監視
 
-            Use it free via my link:
-            \(shareURL)
+                このリンクから無料で使えます👇
+                \(shareURL)
 
-            #macOS #MacCleaner #MacBook #IndieDev #AI
-            """
+                #Macアプリ #MacBook #macOS #便利アプリ
+                """
+            case .ko:
+                return """
+                네이티브 SwiftUI 맥 클리너 PopMac으로 방금 \(freedText) 정리했습니다⚡️
+
+                • 100% 로컬 실행 · 오픈소스 (파일 업로드 없음)
+                • 캐시·시작 항목마다 AI가 "지워도 안전한지" 바로 설명
+                • 90%+ 얼굴 인식 유사 사진 정리 & 실시간 디스크/트래픽 모니터
+
+                이 링크로 무료 사용해 보세요:
+                \(shareURL)
+
+                #맥북 #맥앱 #macOS #MacBook
+                """
+            case .de:
+                return """
+                Gerade \(freedText) auf meinem Mac in Sekunden freigegeben mit PopMac ⚡️
+
+                • 100% lokal & nativ in SwiftUI (kein Datei-Upload, Open Source)
+                • Integrierte KI erklärt, was sicher gelöscht werden darf
+                • 90%+ ähnliche Fotos mit Gesichtserkennung & Live-Disk/Netz-Monitor
+
+                Kostenlos nutzen über meinen Link:
+                \(shareURL)
+
+                #macOS #MacBook #MacApps #OpenSource
+                """
+            case .fr:
+                return """
+                Je viens de libérer \(freedText) sur mon Mac en quelques secondes avec PopMac ⚡️
+
+                • 100% local, natif SwiftUI et open source (zéro envoi de fichiers)
+                • L'IA intégrée explique si chaque cache peut être supprimé sans risque
+                • Photos similaires (90%+) avec détection de visage & moniteur I/O en direct
+
+                Essayez-le gratuitement via mon lien :
+                \(shareURL)
+
+                #macOS #MacBook #MacApps #OpenSource
+                """
+            case .en, .zhHans, .zhHant:
+                return """
+                Just freed \(freedText) on my Mac in seconds with PopMac ⚡️
+
+                • 100% local native SwiftUI cleaner (open source, zero file uploads)
+                • Built-in AI explains what's safe to delete
+                • 90%+ face-aware similar photo finder + live per-app Disk/Network monitor
+
+                Use it free via my link:
+                \(shareURL)
+
+                #macOS #MacCleaner #MacBook #IndieDev #AI
+                """
+            }
+        case .reddit:
+            switch language {
+            case .ja:
+                return """
+                Mac の「システムデータ」整理で PopMac を試したら \(freedText) 解放できました。
+
+                良かった点：
+                - 純 SwiftUI の軽量ネイティブ動作・ソース公開でファイル送信なし
+                - 怪しいキャッシュやポート横の AI ボタンで「削除して安全か」をすぐ確認できる
+                - 類似写真（90%+ 顔判定）やアプリ別リアルタイム I/O 監視も内蔵
+
+                基本機能は無料です。興味がある方はこちらからどうぞ：
+                \(shareURL)（紹介コード：\(code)）
+                """
+            case .ko:
+                return """
+                맥북 저장 공간 정리하다가 네이티브 오픈소스 툴 PopMac 써봤는데 바로 \(freedText) 확보했습니다.
+
+                써보니 좋았던 점:
+                - 순수 SwiftUI 기반이라 가볍고 파일 업로드 없이 완전 로컬 동작
+                - 캐시/시작 항목/포트 옆 AI 버튼으로 "지워도 안전한지" 바로 설명해 줌
+                - 90%+ 얼굴 인식 유사 사진 정리 + 실시간 디스크/네트워크 점유 앱 확인
+
+                핵심 정리 기능은 무료로 쓸 수 있습니다:
+                \(shareURL) (공유 코드: \(code))
+                """
+            case .de:
+                return """
+                Habe gerade mit PopMac (nativer, quelloffener SwiftUI-Cleaner) \(freedText) auf meinem Mac freigegeben.
+
+                Warum es mir gefällt:
+                - 100% lokal, Open Source, kein Abo-Zwang
+                - Eingebaute KI erklärt pro Cache/Port/Autostart-Eintrag, ob man es gefahrlos löschen kann
+                - Live-Monitor zeigt genau, welche App gerade SSD oder Netzwerk nutzt
+
+                Über diesen Link kostenlos nutzbar:
+                \(shareURL) (Code: \(code))
+                """
+            case .fr:
+                return """
+                Je viens de récupérer \(freedText) sur mon Mac avec PopMac, un utilitaire natif SwiftUI open source.
+
+                Ce que j'apprécie vraiment :
+                - 100% local, aucun envoi de fichiers, sans abonnement
+                - L'IA explique en un clic si un cache, port ou élément de démarrage peut être supprimé sans danger
+                - Moniteur disque/réseau par application en temps réel + tri de photos similaires
+
+                Lien gratuit pour tester :
+                \(shareURL) (Code : \(code))
+                """
+            case .en, .zhHans, .zhHant:
+                return """
+                Just cleared \(freedText) off my Mac with PopMac — a lightweight, open-source native SwiftUI cleaner (no subscriptions).
+
+                What stood out:
+                - Scans system, browser, messaging & Xcode/Brew/Node caches locally (zero file uploads)
+                - Built-in AI button next to every cache folder, launch item, or open port to explain "is this safe to delete?"
+                - Face-aware 90%+ similar photo finder + double-click live per-app Disk & Network monitor
+
+                Core tools are free to use here:
+                \(shareURL) (Share code: \(code))
+                """
+            }
+        case .threads:
+            switch language {
+            case .ja:
+                return """
+                Mac の容量パンパン問題、PopMac で一発 \(freedText) 空いた✨
+                「これ消していい？」を AI が教えてくれて、しかも完全ローカル＆オープンソースだから安心感すごい。
+
+                ここから無料で使えるよ👇
+                \(shareURL)
+                """
+            case .ko:
+                return """
+                맥북 용량 부족해서 PopMac 돌려봤는데 한 번에 \(freedText) 정리됨✨
+                캐시마다 AI가 지워도 되는지 바로 알려주고 100% 로컬 오픈소스라 안심하고 쓸 수 있어요.
+
+                무료 사용 링크 👇
+                \(shareURL)
+                """
+            case .de:
+                return """
+                Gerade \(freedText) Speicher auf dem Mac mit PopMac freigeräumt ✨
+                Die eingebaute KI sagt dir bei jedem Cache, ob Löschen sicher ist — 100% lokal & Open Source.
+
+                Kostenlos ausprobieren 👇
+                \(shareURL)
+                """
+            case .fr:
+                return """
+                \(freedText) libérés sur mon Mac en un clic avec PopMac ✨
+                L'IA te dit si chaque cache est sûr à supprimer — 100% local et open source.
+
+                Essai gratuit ici 👇
+                \(shareURL)
+                """
+            case .en, .zhHans, .zhHant:
+                return """
+                Freed \(freedText) on my Mac in one scan with PopMac ✨
+                Best part: it has a built-in AI button that tells you if a weird cache or background process is actually safe to delete — 100% local & open source.
+
+                Use it free here 👇
+                \(shareURL)
+                """
+            }
+        case .link:
+            switch language {
+            case .ja:
+                return """
+                ネイティブ Mac クリーナー「PopMac」で \(freedText) 解放しました（完全ローカル・オープンソース・AI 削除判定付き）。
+                無料利用リンク：\(shareURL)（紹介コード：\(code)）
+                """
+            case .ko:
+                return """
+                네이티브 오픈소스 맥 클리너 PopMac으로 \(freedText) 정리했습니다 (100% 로컬 · AI 삭제 안전 설명 지원).
+                무료 사용 링크: \(shareURL) (공유 코드: \(code))
+                """
+            case .de:
+                return """
+                PopMac (nativer Open-Source Mac Cleaner mit KI-Erklärung, 100% lokal) hat gerade \(freedText) auf meinem Mac freigegeben.
+                Kostenlos nutzen: \(shareURL) (Code: \(code))
+                """
+            case .fr:
+                return """
+                PopMac (nettoyeur Mac natif open source avec explication IA, 100% local) vient de libérer \(freedText) sur mon Mac.
+                Utiliser gratuitement : \(shareURL) (Code : \(code))
+                """
+            case .en, .zhHans, .zhHant:
+                return """
+                Freed \(freedText) on my Mac with PopMac — native open-source Mac cleaner with AI "safe to delete?" (100% local, zero uploads).
+                Use it free: \(shareURL) (Code: \(code))
+                """
+            }
         }
     }
 }
@@ -129,14 +347,15 @@ enum PopMacQRGenerator {
 
 struct MemberShareCenterView: View {
     @ObservedObject var viewModel: AppViewModel
+    @ObservedObject private var l10n = L10n.shared
     @Environment(\.dismiss) private var dismiss
 
-    @State private var selectedPlatform: SharePlatform = .wechat
+    @State private var selectedPlatform: SharePlatform = SharePlatform.platforms(for: L10n.shared.language).first ?? .x
     @State private var customCodeInput: String = ""
     @State private var bindCodeInput: String = ""
     @State private var freedOverrideText: String = ""
     @State private var showWithdrawForm: Bool = false
-    @State private var payoutMethod: PopMacPayoutMethod = .alipay
+    @State private var payoutMethod: PopMacPayoutMethod = (L10n.shared.language == .zhHans || L10n.shared.language == .zhHant) ? .alipay : .paypal
     @State private var payoutAccountInput: String = ""
     @State private var payoutNameInput: String = ""
     @State private var copiedLinkFeedback: Bool = false
@@ -214,11 +433,16 @@ struct MemberShareCenterView: View {
         return "14.8 GB"
     }
 
+    private var availablePlatforms: [SharePlatform] {
+        SharePlatform.platforms(for: l10n.language)
+    }
+
     private var generatedCopy: String {
         selectedPlatform.buildCopy(
             freedText: effectiveFreedText,
             code: effectiveCode,
-            shareURL: effectivePosterURL
+            shareURL: effectivePosterURL,
+            language: l10n.language
         )
     }
 
@@ -325,11 +549,15 @@ struct MemberShareCenterView: View {
             }
         }
         .onAppear {
+            syncPlatformAndPayoutForLanguage(l10n.language)
             syncInputFields()
             Task {
                 await viewModel.refreshReferralSummary()
                 syncInputFields()
             }
+        }
+        .onChange(of: l10n.language) { newLang in
+            syncPlatformAndPayoutForLanguage(newLang)
         }
         .onChange(of: viewModel.referralSummary) { _ in
             syncInputFields()
@@ -339,6 +567,14 @@ struct MemberShareCenterView: View {
                 showSheetToast(msg, isError: viewModel.toastIsError)
             }
         }
+    }
+
+    private func syncPlatformAndPayoutForLanguage(_ lang: AppLanguage) {
+        let list = SharePlatform.platforms(for: lang)
+        if !list.contains(selectedPlatform), let first = list.first {
+            selectedPlatform = first
+        }
+        payoutMethod = (lang == .zhHans || lang == .zhHant) ? .alipay : .paypal
     }
 
     private func syncInputFields() {
@@ -646,9 +882,9 @@ struct MemberShareCenterView: View {
                     .foregroundColor(PulseTheme.textMuted)
             }
 
-            // 4 Platform Pill Selector
+            // Region-Adaptive 4 Platform Pill Selector
             HStack(spacing: 6) {
-                ForEach(SharePlatform.allCases) { p in
+                ForEach(availablePlatforms) { p in
                     let active = selectedPlatform == p
                     Button {
                         withAnimation(.easeInOut(duration: 0.15)) {
@@ -744,6 +980,44 @@ struct MemberShareCenterView: View {
                         .padding(.horizontal, 13)
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(red: 0.08, green: 0.11, blue: 0.15)))
+                    }
+                    .buttonStyle(.plain)
+                } else if selectedPlatform == .threads {
+                    Button {
+                        let encoded = generatedCopy.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                        if let url = URL(string: "https://www.threads.net/intent/post?text=\(encoded)") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.up.right.square.fill")
+                                .font(.system(size: 12))
+                            Text(L10n.t("share.postToThreadsBtn"))
+                                .font(.system(size: 12.5, weight: .bold))
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(red: 0.08, green: 0.11, blue: 0.15)))
+                    }
+                    .buttonStyle(.plain)
+                } else if selectedPlatform == .reddit {
+                    Button {
+                        copyStringToPasteboard(generatedCopy, toast: L10n.t("share.copyCopiedToast"))
+                        if let url = URL(string: "https://www.reddit.com/r/macapps/submit") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.up.right.square.fill")
+                                .font(.system(size: 12))
+                            Text(L10n.t("share.openRedditBtn"))
+                                .font(.system(size: 12.5, weight: .bold))
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(red: 0.96, green: 0.27, blue: 0.0)))
                     }
                     .buttonStyle(.plain)
                 }
@@ -956,9 +1230,9 @@ struct MemberShareCenterView: View {
 
     private func previewScale(for platform: SharePlatform) -> CGFloat {
         switch platform {
-        case .wechat, .xiaohongshu: return 0.68
+        case .wechat, .xiaohongshu, .threads: return 0.68
         case .douyin: return 0.60
-        case .x: return 0.50
+        case .x, .reddit, .link: return 0.50
         }
     }
 
@@ -1085,8 +1359,8 @@ struct ShareAchievementPosterView: View {
                 endPoint: .bottomTrailing
             )
 
-            if platform == .x {
-                landscapeXPoster(qrImage: qrImage)
+            if platform.isLandscapePoster {
+                landscapePoster(qrImage: qrImage)
             } else {
                 verticalPoster(qrImage: qrImage)
             }
@@ -1096,6 +1370,7 @@ struct ShareAchievementPosterView: View {
 
     private func verticalPoster(qrImage: NSImage?) -> some View {
         let isDouyin = platform == .douyin
+        let isOverseasVertical = platform == .threads
         return VStack(alignment: .leading, spacing: isDouyin ? 16 : 12) {
             // Brand Header
             HStack(spacing: 10) {
@@ -1104,7 +1379,7 @@ struct ShareAchievementPosterView: View {
                     Text("PopMac AI")
                         .font(.system(size: 18, weight: .heavy))
                         .foregroundColor(.white)
-                    Text("原生 macOS 安全清理 · AI 判断能不能删")
+                    Text(isOverseasVertical ? L10n.t("share.poster.tagline") : "原生 macOS 安全清理 · AI 判断能不能删")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(.white.opacity(0.88))
                 }
@@ -1113,14 +1388,14 @@ struct ShareAchievementPosterView: View {
 
             // Achievement Card
             VStack(alignment: .leading, spacing: isDouyin ? 14 : 10) {
-                Text("✨ Mac 深度体检战绩")
+                Text(isOverseasVertical ? L10n.t("share.poster.badge") : "✨ Mac 深度体检战绩")
                     .font(.system(size: 11.5, weight: .bold))
                     .foregroundColor(PulseTheme.primaryDark)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(Capsule().fill(PulseTheme.primaryTint))
 
-                Text("刚刚成功释放磁盘空间")
+                Text(isOverseasVertical ? L10n.t("share.poster.headline") : "刚刚成功释放磁盘空间")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(PulseTheme.textPrimary)
 
@@ -1131,10 +1406,17 @@ struct ShareAchievementPosterView: View {
                     .minimumScaleFactor(0.6)
 
                 VStack(alignment: .leading, spacing: isDouyin ? 10 : 7) {
-                    posterBullet("智能扫描系统 / 微信 / 钉钉 / Xcode 安全缓存")
-                    posterBullet("90%+ 人脸校验相似照片，绝不误删回忆")
-                    posterBullet("双击查看实时读写磁盘与跑流量进程")
-                    posterBullet("内置 AI 解释能不能删，100% 本地不传文件")
+                    if isOverseasVertical {
+                        posterBullet(L10n.t("share.poster.b1"))
+                        posterBullet(L10n.t("share.poster.b2"))
+                        posterBullet(L10n.t("share.poster.b3"))
+                        posterBullet(L10n.t("share.poster.b4"))
+                    } else {
+                        posterBullet("智能扫描系统 / 微信 / 钉钉 / Xcode 安全缓存")
+                        posterBullet("90%+ 人脸校验相似照片，绝不误删回忆")
+                        posterBullet("双击查看实时读写磁盘与跑流量进程")
+                        posterBullet("内置 AI 解释能不能删，100% 本地不传文件")
+                    }
                 }
                 .padding(.top, 4)
             }
@@ -1144,14 +1426,18 @@ struct ShareAchievementPosterView: View {
 
             Spacer(minLength: 4)
 
-            // Bottom Share Footer (QR for WeChat, Clean Code-only Anti-Shadowban for Xiaohongshu & Douyin)
+            // Bottom Share Footer (QR for WeChat/Threads, Clean Code-only Anti-Shadowban for Xiaohongshu & Douyin)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(platform.includesQRCode ? "✨ 扫码通过此链接免费使用" : "✨ 搜 popmac.app 免费使用")
+                    Text(
+                        isOverseasVertical
+                            ? L10n.t("share.poster.ctaQR")
+                            : (platform.includesQRCode ? "✨ 扫码通过此链接免费使用" : "✨ 搜 popmac.app 免费使用")
+                    )
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.72))
 
-                    Text("专属分享码")
+                    Text(isOverseasVertical ? L10n.t("share.poster.codeLabel") : "专属分享码")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.85))
 
@@ -1191,18 +1477,20 @@ struct ShareAchievementPosterView: View {
         .padding(isDouyin ? 22 : 18)
     }
 
-    private func landscapeXPoster(qrImage: NSImage?) -> some View {
-        HStack(spacing: 16) {
+    private func landscapePoster(qrImage: NSImage?) -> some View {
+        let isChinese = L10n.shared.language == .zhHans || L10n.shared.language == .zhHant
+        let useEnglishForXInCN = isChinese && platform == .x
+        return HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     PopMacAppBadgeView(size: 28, frostedOnGreen: true)
-                    Text("PopMac AI · Native macOS Cleaner")
+                    Text(useEnglishForXInCN ? "PopMac AI · Native macOS Cleaner" : L10n.t("share.poster.landscapeTitle"))
                         .font(.system(size: 14, weight: .heavy))
                         .foregroundColor(.white)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("✨ Disk Space Reclaimed")
+                    Text(useEnglishForXInCN ? "✨ Disk Space Reclaimed" : L10n.t("share.poster.badge"))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(PulseTheme.primaryDark)
                         .padding(.horizontal, 9)
@@ -1214,9 +1502,9 @@ struct ShareAchievementPosterView: View {
                         .foregroundColor(PulseTheme.coral)
                         .lineLimit(1)
 
-                    posterBullet("Smart Scan System, Browser, IM & Dev Caches")
-                    posterBullet("Built-in AI explains what's safe · 100% Local")
-                    posterBullet("90%+ Face-Aware Similar Photos & Live I/O")
+                    posterBullet(useEnglishForXInCN ? "Smart Scan System, Browser, IM & Dev Caches" : L10n.t("share.poster.b1"))
+                    posterBullet(useEnglishForXInCN ? "Built-in AI explains what's safe · 100% Local" : L10n.t("share.poster.b4"))
+                    posterBullet(useEnglishForXInCN ? "90%+ Face-Aware Similar Photos & Live I/O" : L10n.t("share.poster.b2"))
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1232,9 +1520,11 @@ struct ShareAchievementPosterView: View {
                         .padding(8)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
                 }
-                Text("Use PopMac for Free")
+                Text(useEnglishForXInCN ? "Use PopMac for Free" : L10n.t("share.poster.ctaShort"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.72))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(verbatim: referralCode)
                     .font(.system(size: 20, weight: .black, design: .monospaced))
                     .foregroundColor(.white)

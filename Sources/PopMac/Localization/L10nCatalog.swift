@@ -527,16 +527,35 @@ enum L10nCatalog {
             "share.platform.wechat": [.en: "WeChat", .zhHans: "朋友圈", .zhHant: "朋友圈", .ja: "WeChat", .de: "WeChat", .ko: "위챗", .fr: "WeChat"],
             "share.platform.xiaohongshu": [.en: "RED / 小红书", .zhHans: "小红书", .zhHant: "小紅書", .ja: "小紅書", .de: "Xiaohongshu", .ko: "샤오홍슈", .fr: "Xiaohongshu"],
             "share.platform.douyin": [.en: "Douyin", .zhHans: "抖音", .zhHant: "抖音", .ja: "Douyin", .de: "Douyin", .ko: "더우인", .fr: "Douyin"],
-            "share.platform.x": [.en: "X / Twitter", .zhHans: "X", .zhHant: "X", .ja: "X", .de: "X", .ko: "X", .fr: "X"],
+            "share.platform.x": [.en: "X", .zhHans: "X", .zhHant: "X", .ja: "X", .de: "X", .ko: "X", .fr: "X"],
+            "share.platform.reddit": [.en: "Reddit", .zhHans: "Reddit", .zhHant: "Reddit", .ja: "Reddit", .de: "Reddit", .ko: "Reddit", .fr: "Reddit"],
+            "share.platform.threads": [.en: "Threads", .zhHans: "Threads", .zhHant: "Threads", .ja: "Threads", .de: "Threads", .ko: "Threads", .fr: "Threads"],
+            "share.platform.link": [.en: "Short Link", .zhHans: "通用短链", .zhHant: "通用短連結", .ja: "汎用リンク", .de: "Kurzlink", .ko: "공유 링크", .fr: "Lien court"],
             "share.tip.wechat": [.en: "3:4 poster with QR code + direct link. Copy image and paste straight into WeChat Moments.", .zhHans: "3:4 竖版战绩海报带高清二维码与直链，点右侧「复制海报」到微信直接 Cmd+V 发送。", .zhHant: "3:4 豎版戰績海報帶高清 QR 碼與直連，複製圖片後在微信直接貼上發送。", .ja: "QRコード付き3:4ポスター。画像をコピーしてそのまま貼り付け可能。", .de: "3:4-Poster mit QR-Code & Direktlink — einfach kopieren und teilen.", .ko: "QR 코드 포함 3:4 포스터. 이미지 복사 후 바로 붙여넣기 가능.", .fr: "Affiche 3:4 avec QR code et lien direct, prête à coller."],
             "share.tip.xiaohongshu": [.en: "3:4 anti-shadowban cover (no QR code) + hashtag copy so posts get full organic reach.", .zhHans: "小红书严控二维码与正文硬外链，海报已自动去二维码防限流，文案附热门标签与搜索引导。", .zhHant: "小紅書嚴控 QR 碼與硬外連，海報已自動去 QR 碼防限流，文案附熱門標籤。", .ja: "小紅書の制限対策としてQRなし3:4表紙＋ハッシュタグ文を生成します。", .de: "3:4-Cover ohne QR-Code (Anti-Limit) plus Hashtag-Text für optimale Reichweite.", .ko: "노출 제한 방지를 위해 QR 없는 3:4 커버 + 해시태그 문구를 생성합니다.", .fr: "Couverture 3:4 sans QR code (anti-restriction) avec hashtags optimisés."],
             "share.tip.douyin": [.en: "9:16 vertical cover (no QR code) ideal for Douyin photo posts or short-video thumbnails.", .zhHans: "9:16 全屏竖版封面无二维码防限流，适合直接发抖音图文或配 15 秒录屏做视频封面。", .zhHant: "9:16 豎版封面無 QR 碼防限流，適合直接發抖音圖文或當影片封面。", .ja: "9:16縦型カバー（QRなし）。ショート動画の表紙や画像投稿に最適。", .de: "9:16-Hochformat-Cover ohne QR-Code für Kurzvideos & Bild-Posts.", .ko: "9:16 세로 커버(QR 제외). 숏폼 썸네일이나 이미지 게시물에 최적화.", .fr: "Couverture verticale 9:16 sans QR code pour posts photo ou vidéos courtes."],
-            "share.tip.x": [.en: "16:9 timeline card with QR + direct link. Click Post on X to launch composer instantly.", .zhHans: "16:9 横版信息流高清卡片 + 英文推广文案，点下方「一键发推」直接拉起 X 发帖框。", .zhHant: "16:9 橫版卡片 + 英文推廣文案，點下方「一鍵發推」直接開啟 X 發文。", .ja: "16:9横長カード＋英語紹介文。ボタン一つでX投稿画面を開けます。", .de: "16:9-Timeline-Karte mit QR & Link. Direkt in X öffnen und posten.", .ko: "16:9 가로 카드 + 영문 문구. 버튼 클릭으로 X 작성 창 바로 열기.", .fr: "Carte 16:9 avec QR et lien direct. Cliquez pour publier sur X."],
+            "share.tip.x": [.en: "16:9 timeline card with QR + direct link. Click Post on X to launch composer instantly.", .zhHans: "16:9 横版信息流高清卡片 + 英文推广文案，点下方「一键发推」直接拉起 X 发帖框。", .zhHant: "16:9 橫版卡片 + 英文推廣文案，點下方「一鍵發推」直接開啟 X 發文。", .ja: "16:9 横長カード＋日本語紹介文。下のボタンで X 投稿画面をすぐ開けます。", .de: "16:9-Timeline-Karte mit QR & Link. Direkt in X öffnen und posten.", .ko: "16:9 가로 카드 + 한국어 문구. 버튼 클릭으로 X 작성 창을 바로 열 수 있습니다.", .fr: "Carte 16:9 avec QR et lien direct. Cliquez pour publier sur X."],
+            "share.tip.reddit": [.en: "16:9 clean showcase card + authentic community-friendly text for r/macapps, r/mac, or forums.", .zhHans: "16:9 清晰实测卡片 + 社区自然口吻文案，适合发 Reddit r/macapps 或海外技术论坛。", .zhHant: "16:9 實測卡片 + 社群自然口吻文案，適合發 Reddit 或技術論壇。", .ja: "16:9 紹介カード＋コミュニティ向け自然なレビュー文。Reddit や掲示板投稿に最適です。", .de: "16:9-Übersichtskarte + sachlicher Community-Text für r/macapps, r/mac & Foren.", .ko: "16:9 깔끔한 카드 + 커뮤니티 친화 문구. Reddit r/macapps·클리앙 등 포럼 공유에 적합합니다.", .fr: "Carte 16:9 épurée + texte naturel adapté aux communautés Reddit (r/macapps) et forums."],
+            "share.tip.threads": [.en: "3:4 vertical mobile card + punchy short copy. Click Post on Threads to open composer directly.", .zhHans: "3:4 竖版移动卡片 + 精炼短文案，点下方按钮直接拉起 Threads 发帖。", .zhHant: "3:4 豎版卡片 + 精煉短文案，點下方按鈕直接開啟 Threads 發文。", .ja: "3:4 縦型カード＋軽快な短文。ボタン一つで Threads 投稿画面を開けます。", .de: "3:4-Hochformatkarte + kurzer Post-Text. Direkt im Threads-Composer öffnen.", .ko: "3:4 세로 모바일 카드 + 간결한 짧은 문구. 버튼으로 Threads 작성 창 바로 열기.", .fr: "Carte verticale 3:4 + texte court percutant. Ouvrez directement l'éditeur Threads."],
+            "share.tip.link": [.en: "Clean 2-line snippet with your direct referral link — ready for Discord, Slack, Note, LINE, KakaoTalk or email.", .zhHans: "精炼两行直链文案 + 16:9 卡片，适合直接发 Discord / Slack / 邮件 / 博客。", .zhHant: "精煉兩行直連文案 + 16:9 卡片，適合發 Discord / Slack / 郵件。", .ja: "簡潔な2行紹介文＋直リンク。LINE・Discord・Slack・Note・メールにそのまま貼れます。", .de: "Kurzer 2-Zeiler mit Direktlink — ideal für Discord, Slack, E-Mail & Blogs.", .ko: "깔끔한 2줄 요약 + 직링크. 카카오톡·디스코드·슬랙·블로그·이메일 공유에 딱 맞습니다.", .fr: "Texte concis en 2 lignes avec lien direct — idéal pour Discord, Slack, e-mail ou blog."],
             "share.copyCopyBtn": [.en: "Copy Post Text", .zhHans: "一键复制文案", .zhHant: "一鍵複製文案", .ja: "紹介文をコピー", .de: "Text kopieren", .ko: "문구 복사", .fr: "Copier le texte"],
             "share.copiedShort": [.en: "Copied", .zhHans: "已复制", .zhHant: "已複製", .ja: "コピー済", .de: "Kopiert", .ko: "복사됨", .fr: "Copié"],
             "share.copiedCopyBtn": [.en: "Copied!", .zhHans: "已复制文案", .zhHant: "已複製文案", .ja: "コピー完了！", .de: "Text kopiert!", .ko: "문구 복사됨!", .fr: "Texte copié !"],
             "share.copiedPosterBtn": [.en: "Image Copied!", .zhHans: "已复制图片", .zhHant: "已複製圖片", .ja: "画像をコピー済", .de: "Bild kopiert!", .ko: "이미지 복사됨!", .fr: "Image copiée !"],
             "share.postToXBtn": [.en: "Post on X", .zhHans: "一键跳转发推", .zhHant: "一鍵跳轉發推", .ja: "X に投稿", .de: "Auf X posten", .ko: "X에 게시", .fr: "Publier sur X"],
+            "share.postToThreadsBtn": [.en: "Post on Threads", .zhHans: "发到 Threads", .zhHant: "發到 Threads", .ja: "Threads に投稿", .de: "Auf Threads posten", .ko: "Threads에 게시", .fr: "Publier sur Threads"],
+            "share.openRedditBtn": [.en: "Open r/macapps", .zhHans: "前往 Reddit", .zhHant: "前往 Reddit", .ja: "Reddit を開く", .de: "Reddit öffnen", .ko: "Reddit 열기", .fr: "Ouvrir Reddit"],
+            "share.poster.tagline": [.en: "Native macOS Cleaner · AI Safe-to-Delete", .zhHans: "原生 macOS 安全清理 · AI 判断能不能删", .zhHant: "原生 macOS 安全清理 · AI 判斷能不能刪", .ja: "ネイティブ macOS クリーナー・AI 削除判定", .de: "Nativer macOS Cleaner · KI-Löschprüfung", .ko: "네이티브 macOS 클리너 · AI 삭제 안전 판단", .fr: "Nettoyeur macOS natif · IA anti-erreur"],
+            "share.poster.landscapeTitle": [.en: "PopMac AI · Native macOS Cleaner", .zhHans: "PopMac AI · 原生 macOS 安全清理", .zhHant: "PopMac AI · 原生 macOS 安全清理", .ja: "PopMac AI · ネイティブ Mac クリーナー", .de: "PopMac AI · Nativer macOS Cleaner", .ko: "PopMac AI · 네이티브 macOS 클리너", .fr: "PopMac AI · Nettoyeur macOS natif"],
+            "share.poster.badge": [.en: "✨ Disk Space Reclaimed", .zhHans: "✨ Mac 深度体检战绩", .zhHant: "✨ Mac 深度體檢戰績", .ja: "✨ ディスク容量を解放", .de: "✨ Speicherplatz freigegeben", .ko: "✨ 디스크 공간 확보 완료", .fr: "✨ Espace disque libéré"],
+            "share.poster.headline": [.en: "Just freed on my Mac", .zhHans: "刚刚成功释放磁盘空间", .zhHant: "剛剛成功釋放磁碟空間", .ja: "Mac の空き容量を増やしました", .de: "Gerade auf meinem Mac freigegeben", .ko: "방금 맥북 저장 공간을 확보했습니다", .fr: "Libéré à l'instant sur mon Mac"],
+            "share.poster.b1": [.en: "Smart Scan System, Browser, IM & Dev Caches", .zhHans: "智能扫描系统 / 浏览器 / 聊天 / 开发安全缓存", .zhHant: "智慧掃描系統 / 瀏覽器 / 通訊 / 開發安全快取", .ja: "システム・ブラウザ・Xcode 等のキャッシュを一括スキャン", .de: "Scannt System-, Browser-, Messenger- & Dev-Caches", .ko: "시스템·브라우저·메신저·개발 캐시 원클릭 스캔", .fr: "Analyse caches système, navigateurs, messageries & dev"],
+            "share.poster.b2": [.en: "90%+ Face-Aware Similar Photo Finder", .zhHans: "90%+ 人脸校验相似照片，绝不误删回忆", .zhHant: "90%+ 人臉校驗相似照片，絕不誤刪回憶", .ja: "90%+ 顔認識対応の類似写真整理で誤削除を防止", .de: "90%+ ähnliche Fotos mit Gesichtserkennung", .ko: "90%+ 얼굴 인식 유사 사진 정리 (오탐 방지)", .fr: "Photos similaires 90%+ avec détection de visage"],
+            "share.poster.b3": [.en: "Live Per-App Disk I/O & Network Monitor", .zhHans: "双击查看实时读写磁盘与跑流量进程", .zhHant: "雙擊查看即時讀寫磁碟與跑流量程序", .ja: "アプリ別リアルタイム ディスク I/O・通信量監視", .de: "Live-Monitor für App-Festplatte & Netzwerk", .ko: "실시간 앱별 디스크 읽기/쓰기 · 트래픽 모니터링", .fr: "Moniteur disque & réseau par app en temps réel"],
+            "share.poster.b4": [.en: "Built-in AI explains what's safe · 100% Local", .zhHans: "内置 AI 解释能不能删，100% 本地不传文件", .zhHant: "內建 AI 解釋能不能刪，100% 本機不上傳檔案", .ja: "AI が安全性を即解説・完全ローカルで送信なし", .de: "Integrierte KI erklärt Risiken · 100% lokal", .ko: "내장 AI 삭제 안전성 설명 · 100% 로컬 처리", .fr: "L'IA explique ce qui est sûr · 100% local"],
+            "share.poster.ctaQR": [.en: "✨ Scan or use link for free", .zhHans: "✨ 扫码通过此链接免费使用", .zhHant: "✨ 掃碼透過此連結免費使用", .ja: "✨ QR / リンクから無料で利用", .de: "✨ Scannen & kostenlos nutzen", .ko: "✨ QR 또는 링크로 무료 사용", .fr: "✨ Scannez pour utiliser gratuitement"],
+            "share.poster.ctaShort": [.en: "Use PopMac for Free", .zhHans: "免费使用 PopMac", .zhHant: "免費使用 PopMac", .ja: "PopMac を無料で使う", .de: "PopMac kostenlos nutzen", .ko: "PopMac 무료로 사용하기", .fr: "Utiliser PopMac gratuitement"],
+            "share.poster.codeLabel": [.en: "Share Code", .zhHans: "专属分享码", .zhHant: "專屬分享碼", .ja: "専用コード", .de: "Empfehlungscode", .ko: "전용 공유 코드", .fr: "Code de partage"],
             "share.bindCardTitle": [.en: "Enter a Friend's Share Code", .zhHans: "填写好友分享码", .zhHant: "填寫好友分享碼", .ja: "友達の紹介コードを入力", .de: "Empfehlungscode eingeben", .ko: "친구 공유 코드 입력", .fr: "Saisir le code d'un ami"],
             "share.prePayBindTitle": [.en: "Have a friend's share code? Bind before upgrading", .zhHans: "有好友分享码？升级前先绑定（选填）", .zhHant: "有好友分享碼？升級前先綁定（選填）", .ja: "友達の紹介コードをお持ちですか？（任意）", .de: "Empfehlungscode eines Freundes vor dem Upgrade eingeben", .ko: "친구 공유 코드가 있나요? 업그레이드 전 등록 (선택)", .fr: "Un code d'ami ? Associez-le avant de passer Pro"],
             "share.bindCodePh": [.en: "4-char share code (e.g. K7M3)", .zhHans: "输入好友 4 位分享码（如 K7M3）", .zhHant: "輸入好友 4 位分享碼", .ja: "紹介コード（例: K7M3）", .de: "4-stelliger Code (z. B. K7M3)", .ko: "4자리 공유 코드 (예: K7M3)", .fr: "Code à 4 caractères (ex. K7M3)"],
@@ -1120,14 +1139,14 @@ enum L10nCatalog {
             "fda.recheck": [.en: "Re-check Permission", .zhHans: "重新检测权限", .zhHant: "重新檢測權限", .ja: "権限を再確認", .de: "Erneut prüfen", .ko: "권한 다시 확인", .fr: "Vérifier à nouveau"],
             "fda.currentPath": [.en: "Current app path: %@", .zhHans: "当前应用路径：%@", .zhHant: "目前應用路徑：%@", .ja: "現在のアプリ場所：%@", .de: "Aktueller App-Pfad: %@", .ko: "현재 앱 경로: %@", .fr: "Chemin actuel : %@"],
             "fda.dragMe": [.en: "Drag me", .zhHans: "按住拖动我", .zhHant: "按住拖動我", .ja: "ドラッグ", .de: "Zieh mich", .ko: "드래그", .fr: "Glissez-moi"],
-            "fda.dragHintTitle": [.en: "Drag PopMac icon straight into System Settings", .zhHans: "直接把下方 PopMac 图标拖进右侧「完全磁盘访问权限」列表", .zhHant: "直接將下方 PopMac 圖示拖進「完整磁碟存取權限」列表", .ja: "下の PopMac アイコンを「フルディスクアクセス」一覧へ直接ドラッグ", .de: "PopMac-Symbol direkt in die Liste „Festplattenvollzugriff“ ziehen", .ko: "아래 PopMac 아이콘을 '전체 디스크 접근 권한' 목록으로 바로 드래그", .fr: "Glissez l'icône PopMac directement dans la liste Accès complet"],
-            "fda.dragHintSub": [.en: "No need to hunt in Finder — grab the glowing icon below and drop it onto the System Settings list. PopMac will be added and enabled automatically.", .zhHans: "无需手动在访达找目录：点击下方按钮打开系统设置后，本引导会自动靠边置顶不遮挡，直接拖进去验证密码/指纹即可。", .zhHant: "無需在 Finder 找路徑：點下方開啟設定後，此引導會自動靠邊置頂不遮擋，拖入驗證即可。", .ja: "Finder で探す必要はありません。下のボタンで設定を開くと案内が横に固定され、そのままドラッグできます。", .de: "Kein Suchen im Finder nötig: Nach Klick auf Öffnen schwebt diese Hilfe seitlich neben den Einstellungen.", .ko: "Finder에서 찾을 필요 없이 아래 버튼을 누르면 안내 창이 옆에 고정되어 바로 드래그할 수 있습니다.", .fr: "Inutile de chercher dans le Finder : cliquez ci-dessous pour épingler ce guide à côté des Réglages."],
+            "fda.dragHintTitle": [.en: "Drag PopMac icon straight into System Settings", .zhHans: "直接把 PopMac 图标往右拖进「完全磁盘访问权限」列表", .zhHant: "直接將 PopMac 圖示往右拖進「完整磁碟存取權限」列表", .ja: "PopMac アイコンを右の「フルディスクアクセス」一覧へドラッグ", .de: "PopMac-Symbol nach rechts in „Festplattenvollzugriff“ ziehen", .ko: "PopMac 아이콘을 오른쪽 '전체 디스크 접근 권한' 목록으로 드래그", .fr: "Glissez l'icône PopMac dans la liste Accès complet à droite"],
+            "fda.dragHintSub": [.en: "A compact drag card floats right over the left sidebar of System Settings — just drag PopMac straight into the list next to it.", .zhHans: "点击下方按钮打开系统设置后，迷你拖拽卡会自动浮在系统设置左侧栏位置，按住图标往右一拖即可完成授权。", .zhHant: "開啟系統設定後，迷你拖曳卡會自動浮在系統設定左側欄，按住圖示往右拖入列表即可。", .ja: "システム設定の左サイドバー上にミニカードが表示され、右の一覧へすぐドロップできます。", .de: "Eine kompakte Karte erscheint über der linken Seitenleiste der Systemeinstellungen — einfach nach rechts ziehen.", .ko: "시스템 설정 왼쪽 사이드바 위에 미니 카드가 표시되어 바로 오른쪽 목록으로 드래그할 수 있습니다.", .fr: "Une mini-carte s'affiche sur la barre latérale gauche de Réglages Système — glissez simplement vers la droite."],
             "fda.mockSettings": [.en: "Full Disk Access", .zhHans: "完全磁盘访问权限", .zhHant: "完整磁碟存取權限", .ja: "フルディスクアクセス", .de: "Festplattenvollzugriff", .ko: "전체 디스크 접근 권한", .fr: "Accès complet au disque"],
             "fda.autoPolling": [.en: "Auto-detecting permission every 1s...", .zhHans: "正在每秒自动检测授权状态...", .zhHant: "正在每秒自動偵測授權狀態...", .ja: "1秒ごとに権限を自動チェック中...", .de: "Prüfe Berechtigung jede Sekunde...", .ko: "1초마다 권한 상태를 자동 확인 중...", .fr: "Détection automatique chaque seconde..."],
             "fda.grantedTitle": [.en: "Full Disk Access Granted!", .zhHans: "完全磁盘访问权限已开启！", .zhHant: "完整磁碟存取權限已開啟！", .ja: "フルディスクアクセスが有効になりました！", .de: "Festplattenvollzugriff erteilt!", .ko: "전체 디스크 접근 권한이 허용되었습니다!", .fr: "Accès complet au disque accordé !"],
             "fda.grantedSub": [.en: "PopMac can now deeply scan Trash, Safari & protected app caches.", .zhHans: "现在可以深度扫描废纸篓、Safari 及受保护的应用缓存了。", .zhHant: "現在可深度掃描垃圾桶、Safari 與受保護的應用快取。", .ja: "ゴミ箱や Safari などの保護キャッシュも深くスキャンできます。", .de: "PopMac kann jetzt Papierkorb, Safari & geschützte Caches scannen.", .ko: "이제 휴지통, Safari 및 보호된 앱 캐시를 모두 스캔할 수 있습니다.", .fr: "PopMac peut désormais analyser la Corbeille, Safari et les caches protégés."],
-            "fda.companionTitle": [.en: "Drag PopMac to System Settings", .zhHans: "拖拽授权助手（置顶不遮挡）", .zhHant: "拖曳授權助手（置頂不遮擋）", .ja: "ドラッグ権限ガイド（最前面表示）", .de: "Drag-Hilfe (immer im Vordergrund)", .ko: "드래그 권한 도우미 (항상 위)", .fr: "Guide glisser-déposer (épinglé)"],
-            "fda.companionStep": [.en: "Grab the PopMac icon below and drop it onto the Full Disk Access list beside this window.", .zhHans: "按住下方 PopMac 图标，直接拖放到旁边「完全磁盘访问权限」列表中松手即可。", .zhHant: "按住下方 PopMac 圖示，直接拖放到旁邊的「完整磁碟存取權限」列表即可。", .ja: "下の PopMac アイコンを掴み、隣の「フルディスクアクセス」一覧へドロップしてください。", .de: "Ziehen Sie das PopMac-Symbol unten direkt in die Liste neben diesem Fenster.", .ko: "아래 PopMac 아이콘을 잡아 옆의 '전체 디스크 접근 권한' 목록에 놓으세요.", .fr: "Attrapez l'icône PopMac ci-dessous et déposez-la dans la liste à côté."],
+            "fda.companionTitle": [.en: "Drag PopMac Up to System Settings", .zhHans: "拖拽授权助手（向上拖入上方列表）", .zhHant: "拖曳授權助手（向上拖入上方列表）", .ja: "ドラッグ権限ガイド（上の設定へドロップ）", .de: "Drag-Hilfe (nach oben in die Liste ziehen)", .ko: "드래그 권한 도우미 (위쪽 목록으로 드래그)", .fr: "Guide glisser-déposer (vers le haut)"],
+            "fda.companionStep": [.en: "Hold the PopMac icon below and drag it UP into the Full Disk Access list above.", .zhHans: "按住下方 PopMac 图标，直接往上拖入上方「完全磁盘访问权限」列表中松手即可。", .zhHant: "按住下方 PopMac 圖示，直接往上拖入上方的「完整磁碟存取權限」列表即可。", .ja: "下の PopMac アイコンを掴み、真上の「フルディスクアクセス」一覧へドロップしてください。", .de: "Ziehen Sie das PopMac-Symbol unten direkt nach oben in die Liste darüber.", .ko: "아래 PopMac 아이콘을 잡아 바로 위 '전체 디스크 접근 권한' 목록에 놓으세요.", .fr: "Attrapez l'icône PopMac ci-dessous et glissez-la vers le haut dans la liste au-dessus."],
             "fda.relaunch": [.en: "Relaunch PopMac", .zhHans: "已授权？点此重启生效", .zhHant: "已授權？點此重啟生效", .ja: "再起動して反映", .de: "PopMac neu starten", .ko: "재시작하여 적용", .fr: "Relancer PopMac"],
             "fda.openSettingsAgain": [.en: "Reopen Settings", .zhHans: "再次打开设置", .zhHant: "再次開啟設定", .ja: "設定を再度開く", .de: "Einstellungen öffnen", .ko: "설정 다시 열기", .fr: "Rouvrir Réglages"],
             "fda.alreadyOnTitle": [
@@ -1882,6 +1901,341 @@ enum L10nCatalog {
                 .de: "Dieses Konto wurde auf %d Geräten verwendet (Limit: %d); der offizielle KI-Dienst ist vorübergehend eingeschränkt. Bitte kontaktiere den Support zum Entfernen alter Geräte.",
                 .ko: "이 계정은 %d대의 기기에서 사용되어(한도 %d대) 공식 AI 서비스가 일시 제한되었습니다. 기기 변경 시 관리자에게 기존 기기 해제를 요청해 주세요.",
                 .fr: "Ce compte a atteint %d appareils (limite : %d) et l'accès IA officiel est temporairement restreint. Contactez le support pour dissocier d'anciens appareils."
+            ],
+
+            // Home — One-Click Smart Checkup
+            "home.title": [
+                .en: "Smart Checkup",
+                .zhHans: "一键全盘体检",
+                .zhHant: "一鍵全盤體檢",
+                .ja: "スマート診断",
+                .de: "Schnell-Check",
+                .ko: "원클릭 종합 점검",
+                .fr: "Bilan intelligent"
+            ],
+            "home.subtitle": [
+                .en: "Run System Junk, App Junk, and Full Risk & Malware Scan in a single click.",
+                .zhHans: "一次点击，同步完成系统垃圾扫描、应用垃圾扫描与全面风险检测，快速掌握 Mac 状态。",
+                .zhHant: "一次點擊，同步完成系統垃圾掃描、應用垃圾掃描與全面風險檢測，快速掌握 Mac 狀態。",
+                .ja: "システム不要ファイル・アプリ不要ファイル・総合リスク診断をワンクリックで一括実行します。",
+                .de: "Systemmüll, App-Müll und vollständigen Risiko- & Malware-Scan mit einem Klick starten.",
+                .ko: "한 번의 클릭으로 시스템 정크, 앱 정크, 전체 위험·악성코드 검사를 한꺼번에 실행합니다.",
+                .fr: "Lancez nettoyage système, cache d'apps et audit de sécurité complet en un seul clic."
+            ],
+            "home.bigScanBtn": [
+                .en: "Smart Scan",
+                .zhHans: "一键体检",
+                .zhHant: "一鍵體檢",
+                .ja: "一括スキャン",
+                .de: "Jetzt prüfen",
+                .ko: "원클릭 검사",
+                .fr: "Analyser"
+            ],
+            "home.bigScanSub": [
+                .en: "3-in-1 Check",
+                .zhHans: "3 项同步扫描",
+                .zhHant: "3 項同步掃描",
+                .ja: "3項目を同時診断",
+                .de: "3-in-1 Prüfung",
+                .ko: "3가지 동시 점검",
+                .fr: "Contrôle 3-en-1"
+            ],
+            "home.scanningTitle": [
+                .en: "Running 3-in-1 Smart Checkup…",
+                .zhHans: "正在全面体检 Mac…",
+                .zhHant: "正在全面體檢 Mac…",
+                .ja: "Mac を総合スキャン中…",
+                .de: "Mac-Komplettprüfung läuft…",
+                .ko: "Mac 종합 점검 중…",
+                .fr: "Analyse complète en cours…"
+            ],
+            "home.stopBtn": [
+                .en: "Stop Scan",
+                .zhHans: "停止扫描",
+                .zhHant: "停止掃描",
+                .ja: "スキャンを停止",
+                .de: "Scan stoppen",
+                .ko: "검사 중지",
+                .fr: "Arrêter"
+            ],
+            "home.rescanBtn": [
+                .en: "Scan Again",
+                .zhHans: "重新体检",
+                .zhHant: "重新體檢",
+                .ja: "再スキャン",
+                .de: "Erneut prüfen",
+                .ko: "다시 점검",
+                .fr: "Relancer"
+            ],
+            "home.cleanAllBtn": [
+                .en: "Clean Selected (%@)",
+                .zhHans: "清理选中 (%@)",
+                .zhHant: "清理已選 (%@)",
+                .ja: "選択分を削除 (%@)",
+                .de: "Auswahl bereinigen (%@)",
+                .ko: "선택 항목 정리 (%@)",
+                .fr: "Nettoyer la sélection (%@)"
+            ],
+            "home.summaryReadyTitle": [
+                .en: "Checkup Complete · %@ Reclaimable",
+                .zhHans: "体检完成 · 发现可清理垃圾 %@",
+                .zhHant: "體檢完成 · 發現可清理垃圾 %@",
+                .ja: "診断完了 · %@ の空き容量を確保可能",
+                .de: "Prüfung abgeschlossen · %@ freigebbar",
+                .ko: "점검 완료 · %@ 확보 가능",
+                .fr: "Bilan terminé · %@ récupérables"
+            ],
+            "home.summaryHealthyTitle": [
+                .en: "Checkup Complete · Your Mac Looks Clean",
+                .zhHans: "体检完成 · Mac 状态很干净",
+                .zhHant: "體檢完成 · Mac 狀態很乾淨",
+                .ja: "診断完了 · Mac は良好な状態です",
+                .de: "Prüfung abgeschlossen · Dein Mac ist sauber",
+                .ko: "점검 완료 · Mac 상태가 쾌적합니다",
+                .fr: "Bilan terminé · Votre Mac est propre"
+            ],
+            "home.summarySubFmt": [
+                .en: "System Junk %@ · App Junk %@ · Security Score %d/100",
+                .zhHans: "系统垃圾 %@ · 应用垃圾 %@ · 安全评分 %d 分",
+                .zhHant: "系統垃圾 %@ · 應用垃圾 %@ · 安全評分 %d 分",
+                .ja: "システム %@ · アプリ %@ · セキュリティ %d 点",
+                .de: "System %@ · Apps %@ · Sicherheit %d/100",
+                .ko: "시스템 정크 %@ · 앱 정크 %@ · 보안 점수 %d점",
+                .fr: "Système %@ · Apps %@ · Sécurité %d/100"
+            ],
+            "home.card.system.title": [
+                .en: "System Junk",
+                .zhHans: "系统垃圾",
+                .zhHant: "系統垃圾",
+                .ja: "システム不要ファイル",
+                .de: "Systemmüll",
+                .ko: "시스템 정크",
+                .fr: "Fichiers système"
+            ],
+            "home.card.system.desc": [
+                .en: "System caches, logs, Trash & temporary files",
+                .zhHans: "系统缓存、日志、废纸篓与临时文件",
+                .zhHant: "系統快取、日誌、垃圾桶與暫存檔",
+                .ja: "システムキャッシュ・ログ・ゴミ箱・一時ファイル",
+                .de: "Systemcaches, Logs, Papierkorb & Temp-Dateien",
+                .ko: "시스템 캐시, 로그, 휴지통 및 임시 파일",
+                .fr: "Caches système, journaux, Corbeille et temporaires"
+            ],
+            "home.card.app.title": [
+                .en: "App Junk",
+                .zhHans: "应用垃圾",
+                .zhHant: "應用垃圾",
+                .ja: "アプリ不要ファイル",
+                .de: "App-Datenmüll",
+                .ko: "앱 정크",
+                .fr: "Fichiers d'apps"
+            ],
+            "home.card.app.desc": [
+                .en: "Browsers, WeChat/DingTalk, IDE & dev caches",
+                .zhHans: "浏览器、微信/钉钉、桌面应用与开发缓存",
+                .zhHant: "瀏覽器、微信/釘釘、桌面應用與開發快取",
+                .ja: "ブラウザ・SNS・開発ツール等のアプリキャッシュ",
+                .de: "Browser-, Messenger-, Desktop- & Entwickler-Caches",
+                .ko: "브라우저, 메신저, 데스크톱 앱 및 개발 캐시",
+                .fr: "Navigateurs, messageries, apps et caches dév"
+            ],
+            "home.card.risk.title": [
+                .en: "Full Risk Detection",
+                .zhHans: "全面风险检测",
+                .zhHant: "全面風險檢測",
+                .ja: "総合リスク診断",
+                .de: "Vollständige Risikoanalyse",
+                .ko: "전체 위험 정밀 검사",
+                .fr: "Audit complet des risques"
+            ],
+            "home.card.risk.desc": [
+                .en: "System baselines, ports, startup & YARA malware scan",
+                .zhHans: "安全基线、端口、启动项与 YARA 深度木马查杀",
+                .zhHant: "安全基線、連接埠、啟動項與 YARA 深度木馬查殺",
+                .ja: "セキュリティ設定・ポート・起動項目・YARA マルウェア検査",
+                .de: "Sicherheits-Baselines, Ports, Autostart & YARA-Scan",
+                .ko: "보안 설정, 포트, 시작 항목 및 YARA 악성코드 검사",
+                .fr: "Réglages sécurité, ports, démarrage et scan YARA"
+            ],
+            "home.status.ready": [
+                .en: "Ready",
+                .zhHans: "待扫描",
+                .zhHant: "待掃描",
+                .ja: "待機中",
+                .de: "Bereit",
+                .ko: "대기 중",
+                .fr: "Prêt"
+            ],
+            "home.status.scanning": [
+                .en: "Scanning…",
+                .zhHans: "扫描中…",
+                .zhHant: "掃描中…",
+                .ja: "スキャン中…",
+                .de: "Wird geprüft…",
+                .ko: "검사 중…",
+                .fr: "Analyse…"
+            ],
+            "home.status.done": [
+                .en: "Completed",
+                .zhHans: "已完成",
+                .zhHant: "已完成",
+                .ja: "完了",
+                .de: "Fertig",
+                .ko: "완료",
+                .fr: "Terminé"
+            ],
+            "home.status.cancelled": [
+                .en: "Stopped",
+                .zhHans: "已停止",
+                .zhHant: "已停止",
+                .ja: "停止済み",
+                .de: "Gestoppt",
+                .ko: "중지됨",
+                .fr: "Arrêté"
+            ],
+            "home.card.cleanNow": [
+                .en: "Clean Selected",
+                .zhHans: "清理选中",
+                .zhHant: "清理已選",
+                .ja: "選択分を削除",
+                .de: "Auswahl löschen",
+                .ko: "선택 정리",
+                .fr: "Nettoyer sélection"
+            ],
+            "home.card.viewDetails": [
+                .en: "View Details",
+                .zhHans: "查看详情",
+                .zhHant: "檢視詳情",
+                .ja: "詳細を見る",
+                .de: "Details",
+                .ko: "상세 보기",
+                .fr: "Voir détails"
+            ],
+            "home.card.handleRisk": [
+                .en: "Review & Fix",
+                .zhHans: "查看报告",
+                .zhHant: "檢視報告",
+                .ja: "レポートを見る",
+                .de: "Bericht öffnen",
+                .ko: "리포트 보기",
+                .fr: "Voir le rapport"
+            ],
+            "home.card.nothingToClean": [
+                .en: "All clean — no junk found",
+                .zhHans: "非常干净，未发现垃圾",
+                .zhHant: "非常乾淨，未發現垃圾",
+                .ja: "クリーンです（不要ファイルなし）",
+                .de: "Alles sauber — kein Datenmüll",
+                .ko: "깨끗함 — 정크 파일 없음",
+                .fr: "Très propre — aucun fichier inutile"
+            ],
+            "home.card.categoriesFoundFmt": [
+                .en: "%d categories · %d items",
+                .zhHans: "命中 %d 类 · 共 %d 项",
+                .zhHant: "命中 %d 類 · 共 %d 項",
+                .ja: "%d カテゴリ · %d 項目",
+                .de: "%d Kategorien · %d Elemente",
+                .ko: "%d개 분류 · 총 %d개 항목",
+                .fr: "%d catégories · %d éléments"
+            ],
+            "home.card.categoriesSelectedFmt": [
+                .en: "%d categories · %@ selected",
+                .zhHans: "命中 %d 类 · 已选 %@",
+                .zhHant: "命中 %d 類 · 已選 %@",
+                .ja: "%d カテゴリ · %@ 選択中",
+                .de: "%d Kategorien · %@ gewählt",
+                .ko: "%d개 분류 · %@ 선택됨",
+                .fr: "%d catégories · %@ sélectionnés"
+            ],
+            "home.card.scoreSuffix": [
+                .en: "pts",
+                .zhHans: "分",
+                .zhHant: "分",
+                .ja: "点",
+                .de: "Pkt.",
+                .ko: "점",
+                .fr: "pts"
+            ],
+            "home.card.riskSummaryFmt": [
+                .en: "%d findings · %d files checked · %d malware hits",
+                .zhHans: "%d 项风险提示 · 查杀 %d 个文件 · %d 项木马命中",
+                .zhHant: "%d 項風險提示 · 查殺 %d 個檔案 · %d 項木馬命中",
+                .ja: "警告 %d 件 · %d ファイル検査 · 脅威 %d 件",
+                .de: "%d Hinweise · %d Dateien geprüft · %d Treffer",
+                .ko: "위험 %d건 · %d개 파일 검사 · 악성코드 %d건",
+                .fr: "%d alertes · %d fichiers analysés · %d menaces"
+            ],
+            "home.card.riskCleanLine": [
+                .en: "Security baselines & YARA deep scan passed",
+                .zhHans: "安全基线与 YARA 深度木马查杀全部通过",
+                .zhHant: "安全基線與 YARA 深度木馬查殺全部通過",
+                .ja: "セキュリティ基準と YARA 深層スキャンをクリア",
+                .de: "Baselines & YARA-Tiefenscan ohne Befund",
+                .ko: "보안 기준 및 YARA 정밀 검사 모두 통과",
+                .fr: "Réglages de sécurité et scan YARA validés"
+            ],
+            "home.card.malwareHitsBadge": [
+                .en: "%d malware hit(s)",
+                .zhHans: "命中 %d 个可疑样本",
+                .zhHant: "命中 %d 個可疑樣本",
+                .ja: "%d 件の脅威を検出",
+                .de: "%d Malware-Treffer",
+                .ko: "악성 의심 %d건 발견",
+                .fr: "%d menace(s) détectée(s)"
+            ],
+            "home.toastDoneFmt": [
+                .en: "Checkup finished · %@ junk found · Security score %d",
+                .zhHans: "全盘体检完成 · 发现垃圾 %@ · 安全评分 %d 分",
+                .zhHant: "全盤體檢完成 · 發現垃圾 %@ · 安全評分 %d 分",
+                .ja: "総合診断完了 · 不要ファイル %@ · セキュリティ %d 点",
+                .de: "Prüfung fertig · %@ Datenmüll · Sicherheit %d/100",
+                .ko: "종합 점검 완료 · 정크 %@ · 보안 점수 %d점",
+                .fr: "Bilan terminé · %@ trouvés · Score %d/100"
+            ],
+            "home.confirmCleanAllTitle": [
+                .en: "Clean Selected Junk?",
+                .zhHans: "确认清理选中的垃圾？",
+                .zhHant: "確認清理已選的垃圾？",
+                .ja: "選択した不要ファイルを削除しますか？",
+                .de: "Ausgewählten Datenmüll bereinigen?",
+                .ko: "선택한 정크 파일을 정리할까요?",
+                .fr: "Nettoyer les fichiers sélectionnés ?"
+            ],
+            "home.confirmCleanAllMsg": [
+                .en: "Will safely move %d selected items (%@) to Trash. You can inspect details first if needed.",
+                .zhHans: "将安全移入废纸篓共 %d 项（%@），包含已勾选的系统垃圾与应用垃圾。",
+                .zhHant: "將安全移至垃圾桶共 %d 項（%@），包含已勾選的系統垃圾與應用垃圾。",
+                .ja: "選択された %d 項目（%@）を安全にゴミ箱へ移動します。",
+                .de: "%d ausgewählte Elemente (%@) werden sicher in den Papierkorb verschoben.",
+                .ko: "선택된 %d개 항목(%@)을 안전하게 휴지통으로 이동합니다.",
+                .fr: "%d éléments sélectionnés (%@) seront déplacés vers la Corbeille."
+            ],
+            "home.lastCheckupFmt": [
+                .en: "Last checkup: %@",
+                .zhHans: "上次体检：%@",
+                .zhHant: "上次體檢：%@",
+                .ja: "前回診断：%@",
+                .de: "Letzte Prüfung: %@",
+                .ko: "마지막 점검: %@",
+                .fr: "Dernier bilan : %@"
+            ],
+            "settings.followSystem": [
+                .en: "Follow System",
+                .zhHans: "跟随系统语言",
+                .zhHant: "跟隨系統語言",
+                .ja: "システム設定に従う",
+                .de: "Systemsprache",
+                .ko: "시스템 언어 따르기",
+                .fr: "Langue du système"
+            ],
+            "settings.autoBadge": [
+                .en: "AUTO",
+                .zhHans: "自动",
+                .zhHant: "自動",
+                .ja: "自動",
+                .de: "AUTO",
+                .ko: "자동",
+                .fr: "AUTO"
             ]
         ]
     }

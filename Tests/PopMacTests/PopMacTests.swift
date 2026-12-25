@@ -643,26 +643,39 @@ final class PopMacTests: XCTestCase {
         let shareURL = "https://popmac.app/?ref=K7M3"
         let forbiddenSubstrings = ["5 次", "免费 AI", "试用次数", "trial", "trials", "credit", "credits"]
 
-        for platform in SharePlatform.allCases {
-            let text = platform.buildCopy(freedText: "18.6 GB", code: "K7M3", shareURL: shareURL)
-            XCTAssertTrue(text.contains("18.6 GB"), "Copy for \(platform.rawValue) should contain freed size")
+        // Region-adaptive platform routing: Chinese -> WeChat/XHS/Douyin/X; Overseas -> X/Reddit/Threads/ShortLink
+        XCTAssertEqual(SharePlatform.platforms(for: .zhHans), [.wechat, .xiaohongshu, .douyin, .x])
+        XCTAssertEqual(SharePlatform.platforms(for: .zhHant), [.wechat, .xiaohongshu, .douyin, .x])
+        for overseasLang in [AppLanguage.en, .de, .fr, .ja, .ko] {
+            XCTAssertEqual(
+                SharePlatform.platforms(for: overseasLang),
+                [.x, .reddit, .threads, .link],
+                "Overseas language \(overseasLang.rawValue) should expose X, Reddit, Threads, Short Link"
+            )
+        }
 
-            for banned in forbiddenSubstrings {
-                XCTAssertFalse(
-                    text.localizedCaseInsensitiveContains(banned),
-                    "Share copy for \(platform.rawValue) must never mention '\(banned)'"
-                )
-            }
+        for lang in AppLanguage.allCases {
+            for platform in SharePlatform.allCases {
+                let text = platform.buildCopy(freedText: "18.6 GB", code: "K7M3", shareURL: shareURL, language: lang)
+                XCTAssertTrue(text.contains("18.6 GB"), "Copy for \(platform.rawValue) (\(lang.rawValue)) should contain freed size")
 
-            switch platform {
-            case .wechat, .x:
-                XCTAssertTrue(platform.includesQRCode)
-                XCTAssertTrue(text.contains(shareURL))
-            case .xiaohongshu, .douyin:
-                XCTAssertFalse(platform.includesQRCode)
-                XCTAssertFalse(text.contains("https://"))
-                XCTAssertTrue(text.contains("#"))
-                XCTAssertTrue(text.contains("K7M3"))
+                for banned in forbiddenSubstrings {
+                    XCTAssertFalse(
+                        text.localizedCaseInsensitiveContains(banned),
+                        "Share copy for \(platform.rawValue) (\(lang.rawValue)) must never mention '\(banned)'"
+                    )
+                }
+
+                switch platform {
+                case .wechat, .x, .reddit, .threads, .link:
+                    XCTAssertTrue(platform.includesQRCode)
+                    XCTAssertTrue(text.contains(shareURL))
+                case .xiaohongshu, .douyin:
+                    XCTAssertFalse(platform.includesQRCode)
+                    XCTAssertFalse(text.contains("https://"))
+                    XCTAssertTrue(text.contains("#"))
+                    XCTAssertTrue(text.contains("K7M3"))
+                }
             }
         }
 
@@ -841,5 +854,33 @@ final class PopMacTests: XCTestCase {
         PopMacCloudKeychain.clearToken(fileURL: sessionURL)
         XCTAssertNil(PopMacCloudKeychain.loadToken(fileURL: sessionURL))
         XCTAssertFalse(FileManager.default.fileExists(atPath: sessionURL.path))
+    }
+
+    func testQuickCheckNavigationOrderDiskCapacityAndCleanSelectedCopy() {
+        XCTAssertEqual(
+            NavSection.allCases,
+            [.home, .cleaner, .risk, .uninstaller, .resources, .logs, .aiAssistant, .settings]
+        )
+
+        let disk = LiveTelemetryCollector.readDiskCapacity()
+        XCTAssertGreaterThan(disk.total, 0)
+        XCTAssertGreaterThanOrEqual(disk.used, 0)
+
+        let prev = L10n.current
+        defer { L10n.setLanguage(prev) }
+
+        XCTAssertEqual(L10n.t("nav.home", lang: .en), "Quick Check")
+        XCTAssertEqual(L10n.t("nav.home", lang: .zhHans), "一键体检")
+        XCTAssertEqual(L10n.t("nav.home", lang: .zhHant), "一鍵體檢")
+
+        L10n.setLanguage(.zhHans)
+        let cleanBtnZH = L10n.fmt("home.cleanAllBtn", "2.66 GB")
+        XCTAssertEqual(cleanBtnZH, "清理选中 (2.66 GB)")
+        XCTAssertFalse(cleanBtnZH.contains("全部"))
+        XCTAssertEqual(L10n.t("home.card.cleanNow"), "清理选中")
+
+        L10n.setLanguage(.en)
+        XCTAssertEqual(L10n.fmt("home.cleanAllBtn", "2.66 GB"), "Clean Selected (2.66 GB)")
+        XCTAssertEqual(L10n.t("home.card.cleanNow"), "Clean Selected")
     }
 }

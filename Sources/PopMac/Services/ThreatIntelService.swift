@@ -24,7 +24,7 @@ struct ThreatIntelConfig: Codable, Equatable, Sendable {
     }
 }
 
-struct ThreatDatabaseStatus: Sendable {
+struct ThreatDatabaseStatus: Codable, Sendable {
     var xprotectVersion: String? = nil
     var xprotectYARARuleCount: Int = 0
     var builtinIOCFamilyCount: Int = ThreatIntelService.builtinFamilies.count
@@ -80,7 +80,7 @@ struct ParsedYARARule: Codable, Sendable {
 
 // MARK: - Deep Malware Scan Models
 
-enum DeepMalwareScanScope: String, CaseIterable, Sendable {
+enum DeepMalwareScanScope: String, Codable, CaseIterable, Sendable {
     case processes
     case startup
     case applications
@@ -131,7 +131,7 @@ struct DeepMalwareScanProgress: Sendable {
     }
 }
 
-struct DeepMalwareScanHit: Identifiable, Hashable, Sendable {
+struct DeepMalwareScanHit: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let scope: DeepMalwareScanScope
     let displayName: String
@@ -143,7 +143,7 @@ struct DeepMalwareScanHit: Identifiable, Hashable, Sendable {
     let pid: Int32?
 }
 
-struct DeepMalwareScanResult: Sendable {
+struct DeepMalwareScanResult: Codable, Sendable {
     let scannedFiles: Int
     let totalFiles: Int
     let procCount: Int

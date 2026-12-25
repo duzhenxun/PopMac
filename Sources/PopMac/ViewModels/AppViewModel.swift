@@ -5,13 +5,15 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppViewModel: ObservableObject {
-    // Navigation & UI (default to Live Resource Monitor for instant launch)
-    @Published var selectedSection: NavSection = .resources {
+    // Navigation & UI (default to Home Smart Checkup for fastest first-run experience)
+    @Published var selectedSection: NavSection = .home {
         didSet {
             completedUnreadSections.remove(selectedSection)
             syncTelemetryTimerState()
             if selectedSection == .resources && oldValue != .resources {
                 Task { await self.sampleTelemetryOnce(includeProcesses: !self.isProcessListPaused) }
+            } else if (selectedSection == .home || selectedSection == .cleaner) && oldValue != selectedSection {
+                Task { await self.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true) }
             }
         }
     }
@@ -30,9 +32,12 @@ final class AppViewModel: ObservableObject {
         selectedSection = .risk
         activeSecurityTab = tab
     }
+    @Published var followsSystemLanguage: Bool = L10n.shared.followsSystemLanguage
     @Published var language: AppLanguage = L10n.shared.language {
         didSet {
             L10n.setLanguage(language)
+            guard language != oldValue else { return }
+            MainMenuLocalizer.scheduleApply()
             // Clear cached batch AI text written in the previous language so UI stays 100% language-pure
             portAIAnnotations.removeAll()
             startupAIAnnotations.removeAll()
@@ -42,6 +47,28 @@ final class AppViewModel: ObservableObject {
             if riskReport != nil {
                 Task { await self.runRiskScan() }
             }
+        }
+    }
+
+    func selectManualLanguage(_ lang: AppLanguage) {
+        L10n.shared.applyManualLanguage(lang)
+        followsSystemLanguage = false
+        language = lang
+    }
+
+    func selectSystemLanguage() {
+        L10n.shared.applySystemLanguage()
+        followsSystemLanguage = true
+        language = L10n.shared.language
+    }
+
+    func syncSystemLanguageIfNeeded() {
+        guard L10n.shared.followsSystemLanguage else { return }
+        followsSystemLanguage = true
+        if let updated = L10n.shared.refreshIfFollowingSystem() {
+            language = updated
+        } else if language != L10n.shared.language {
+            language = L10n.shared.language
         }
     }
     @Published var hasFullDiskAccess: Bool = false
@@ -151,6 +178,45 @@ final class AppViewModel: ObservableObject {
     @Published var isTestingAI: Bool = false
     @Published var activityLogAIReport: ActivityLogAIReport? = nil
     @Published var isGeneratingLogReport: Bool = false
+
+    // Home One-Click Smart Checkup State
+    @Published var isRunningQuickCheckup: Bool = false
+    @Published var quickCheckupSystemState: QuickCheckupStepState = .idle
+    @Published var quickCheckupAppState: QuickCheckupStepState = .idle
+    @Published var quickCheckupRiskState: QuickCheckupStepState = .idle
+    @Published var quickCheckupCompletedAt: Date? = nil
+
+    var hasCompletedQuickCheckup: Bool { quickCheckupCompletedAt != nil }
+
+    var quickCheckupProgress: Double {
+        let sysFrac: Double = {
+            switch quickCheckupSystemState {
+            case .done: return 1.0
+            case .scanning: return max(0.08, systemJunkScanProgress?.fraction ?? 0.08)
+            default: return 0
+            }
+        }()
+        let appFrac: Double = {
+            switch quickCheckupAppState {
+            case .done: return 1.0
+            case .scanning: return max(0.08, appJunkScanProgress?.fraction ?? 0.08)
+            default: return 0
+            }
+        }()
+        let riskFrac: Double = {
+            switch quickCheckupRiskState {
+            case .done: return 1.0
+            case .scanning:
+                if isDeepMalwareScanning {
+                    return 0.35 + 0.65 * max(0.05, deepMalwareProgress?.fraction ?? 0.05)
+                } else {
+                    return 0.35 * max(0.10, riskScanProgress)
+                }
+            default: return 0
+            }
+        }()
+        return min(1.0, max(0.0, sysFrac * 0.30 + appFrac * 0.30 + riskFrac * 0.40))
+    }
 
     // Junk Cleaner State (System Junk & App Junk scan independently)
     @Published var junkCategories: [JunkCategory] = []
@@ -272,6 +338,7 @@ final class AppViewModel: ObservableObject {
 
     private var telemetryTimer: Timer?
     private var tickCount: Int = 0
+    private var quickCheckupTask: Task<Void, Never>?
     private var smartJunkScanTask: Task<Void, Never>?
     private var systemJunkScanTask: Task<Void, Never>?
     private var appJunkScanTask: Task<Void, Never>?
@@ -302,6 +369,12 @@ final class AppViewModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: "popmac.justUpdatedToVersion")
         }
 
+        let initialDisk = LiveTelemetryCollector.readDiskCapacity()
+        self.telemetry.diskTotalBytes = initialDisk.total
+        self.telemetry.diskAvailableBytes = initialDisk.available
+        self.telemetry.diskUsedBytes = initialDisk.used
+
+        restoreQuickCheckupSnapshotIfAvailable()
         startTelemetryTimer()
         cloudCreditsObserver = NotificationCenter.default.addObserver(
             forName: .popMacCloudCreditsUpdated,
@@ -356,6 +429,7 @@ final class AppViewModel: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.syncSystemLanguageIfNeeded()
                 self.hasFullDiskAccess = PermissionService.hasFullDiskAccess()
                 self.syncTelemetryTimerState()
                 guard let token = PopMacCloudKeychain.loadToken(), !token.isEmpty else { return }
@@ -474,12 +548,14 @@ final class AppViewModel: ObservableObject {
     // MARK: - Bootstrap & Telemetry Timer
 
     func initialLoad() async {
-        await sampleTelemetryOnce(includeProcesses: true)
+        await sampleTelemetryOnce(includeProcesses: true, forceDiskCapacity: true)
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.scanPorts() }
             group.addTask { await self.scanStartupItems() }
         }
-        await runRiskScan()
+        if riskReport == nil {
+            await runRiskScan()
+        }
         startPeriodicUpdateChecker()
         Task { await refreshCloudAccount() }
     }
@@ -590,6 +666,7 @@ final class AppViewModel: ObservableObject {
 
     func isSectionBusy(_ section: NavSection) -> Bool {
         switch section {
+        case .home: return isRunningQuickCheckup
         case .resources: return isAnalyzingProcessesAI
         case .cleaner:
             return isScanningJunk || isCleaningJunk || isAnalyzingJunkDetailAI
@@ -616,10 +693,11 @@ final class AppViewModel: ObservableObject {
     func openFullDiskAccessGuide() {
         refreshPermissionStatus()
         if hasFullDiskAccess {
+            PermissionService.openFullDiskAccessSettings()
             showToast(L10n.t("fda.grantedTitle"))
             return
         }
-        FDACompanionPanelController.shared.openBesideSettings(viewModel: self)
+        FDACompanionPanelController.shared.openInsideSettingsSidebar(viewModel: self)
     }
 
     private var isMonitoringPageActive: Bool {
@@ -690,13 +768,14 @@ final class AppViewModel: ObservableObject {
         let needTemp = onResources || menuBarMetrics.contains(.temperature)
         let needGPU = menuBarMetrics.contains(.gpu)
         let needNet = onResources || menuBarMetrics.contains(.network)
-        let needDisk = onResources || forceDiskCapacity
+        let needForceDisk = forceDiskCapacity || self.telemetry.diskTotalBytes == 0
+        let needDisk = onResources || menuBarMetrics.contains(.disk) || needForceDisk
 
         let snap = await telemetryCollector.sample(
             includeTemp: needTemp,
             includeGPU: needGPU,
             includeDisk: needDisk,
-            forceDiskCapacity: forceDiskCapacity,
+            forceDiskCapacity: needForceDisk,
             includeNetwork: needNet
         )
         self.telemetry = snap
@@ -752,6 +831,327 @@ final class AppViewModel: ObservableObject {
         isSamplingNetworkIO = false
     }
 
+    // MARK: - Home One-Click Smart Checkup & Unified Scan/Clean Result Persistence
+
+    private struct WorkspaceScanCacheSnapshot: Codable {
+        var quickCheckupCompletedAt: Date?
+        var lastSystemJunkScanAt: Date?
+        var lastAppJunkScanAt: Date?
+        var categories: [PersistedJunkCategoryRecord]
+        var riskReport: RiskScanReport?
+        var deepMalwareResult: DeepMalwareScanResult?
+        var largeFileFolderPath: String?
+        var largeFileThreshold: LargeFileThreshold?
+        var largeFiles: [LargeFileItem]?
+        var duplicateFolderPath: String?
+        var duplicateGroups: [DuplicateGroupModel]?
+        var similarPhotoFolderPath: String?
+        var similarPhotoSensitivity: SimilarPhotoSensitivity?
+        var similarPhotoScannedCount: Int?
+        var similarPhotoTruncated: Bool?
+        var similarPhotoGroups: [SimilarPhotoGroup]?
+    }
+
+    private struct LegacyQuickCheckupSnapshot: Codable {
+        let completedAt: Date
+        let categories: [PersistedJunkCategoryRecord]
+        let riskReport: RiskScanReport?
+        let deepMalwareResult: DeepMalwareScanResult?
+    }
+
+    private static var workspaceScanCacheURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let dir = base.appendingPathComponent("PopMac", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("workspace_scan_cache.v1.json")
+    }
+
+    private static var legacyQuickCheckupSnapshotURL: URL {
+        workspaceScanCacheURL.deletingLastPathComponent().appendingPathComponent("quick_checkup_snapshot.v1.json")
+    }
+
+    func saveQuickCheckupSnapshotIfNeeded() {
+        saveWorkspaceScanCache()
+    }
+
+    func saveWorkspaceScanCache() {
+        let snap = WorkspaceScanCacheSnapshot(
+            quickCheckupCompletedAt: quickCheckupCompletedAt,
+            lastSystemJunkScanAt: lastSystemJunkScanAt,
+            lastAppJunkScanAt: lastAppJunkScanAt,
+            categories: JunkCleanerService.serializeCategories(junkCategories),
+            riskReport: riskReport,
+            deepMalwareResult: deepMalwareResult,
+            largeFileFolderPath: largeFileFolder.path,
+            largeFileThreshold: largeFileThreshold,
+            largeFiles: largeFiles,
+            duplicateFolderPath: duplicateFolder.path,
+            duplicateGroups: duplicateGroups,
+            similarPhotoFolderPath: similarPhotoFolder.path,
+            similarPhotoSensitivity: similarPhotoSensitivity,
+            similarPhotoScannedCount: similarPhotoScannedCount,
+            similarPhotoTruncated: similarPhotoTruncated,
+            similarPhotoGroups: similarPhotoGroups
+        )
+        let url = Self.workspaceScanCacheURL
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(snap) {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+    }
+
+    private func restoreQuickCheckupSnapshotIfAvailable() {
+        let url = Self.workspaceScanCacheURL
+        if let data = try? Data(contentsOf: url),
+           let snap = try? JSONDecoder().decode(WorkspaceScanCacheSnapshot.self, from: data) {
+            applyRestoredWorkspaceCache(snap)
+            return
+        }
+
+        // Seamless migration from v1 quick checkup snapshot if present
+        let legacyURL = Self.legacyQuickCheckupSnapshotURL
+        if let data = try? Data(contentsOf: legacyURL),
+           let legacy = try? JSONDecoder().decode(LegacyQuickCheckupSnapshot.self, from: data) {
+            let migrated = WorkspaceScanCacheSnapshot(
+                quickCheckupCompletedAt: legacy.completedAt,
+                lastSystemJunkScanAt: legacy.completedAt,
+                lastAppJunkScanAt: legacy.completedAt,
+                categories: legacy.categories,
+                riskReport: legacy.riskReport,
+                deepMalwareResult: legacy.deepMalwareResult
+            )
+            applyRestoredWorkspaceCache(migrated)
+            saveWorkspaceScanCache()
+        }
+    }
+
+    private func applyRestoredWorkspaceCache(_ snap: WorkspaceScanCacheSnapshot) {
+        let restoredCats = JunkCleanerService.restoreCategories(snap.categories)
+        if !restoredCats.isEmpty {
+            self.junkCategories = restoredCats
+        }
+        self.lastSystemJunkScanAt = snap.lastSystemJunkScanAt
+        self.lastAppJunkScanAt = snap.lastAppJunkScanAt
+
+        if let report = snap.riskReport {
+            self.riskReport = report
+            self.threatDBStatus = report.dbStatus
+            self.lastRiskScanAt = report.scannedAt
+        }
+        if let deep = snap.deepMalwareResult {
+            self.deepMalwareResult = deep
+        }
+
+        if let lfPath = snap.largeFileFolderPath, Darwin.access(lfPath, F_OK) == 0 {
+            self.largeFileFolder = URL(fileURLWithPath: lfPath)
+        }
+        if let threshold = snap.largeFileThreshold {
+            self.largeFileThreshold = threshold
+        }
+        if let savedLF = snap.largeFiles {
+            self.largeFiles = savedLF.filter { Darwin.access($0.url.path, F_OK) == 0 }
+        }
+
+        if let dupPath = snap.duplicateFolderPath, Darwin.access(dupPath, F_OK) == 0 {
+            self.duplicateFolder = URL(fileURLWithPath: dupPath)
+        }
+        if let savedDups = snap.duplicateGroups {
+            self.duplicateGroups = savedDups.compactMap { group in
+                var g = group
+                g.files = g.files.filter { Darwin.access($0.url.path, F_OK) == 0 }
+                guard g.files.count >= 2 else { return nil }
+                if !g.files.contains(where: \.isKeeper) {
+                    g.files[0].isKeeper = true
+                    g.files[0].isSelectedForRemoval = false
+                }
+                return g
+            }
+        }
+
+        if let simPath = snap.similarPhotoFolderPath, Darwin.access(simPath, F_OK) == 0 {
+            self.similarPhotoFolder = URL(fileURLWithPath: simPath)
+        }
+        if let sens = snap.similarPhotoSensitivity {
+            self.similarPhotoSensitivity = sens
+        }
+        if let count = snap.similarPhotoScannedCount {
+            self.similarPhotoScannedCount = count
+        }
+        if let trunc = snap.similarPhotoTruncated {
+            self.similarPhotoTruncated = trunc
+        }
+        if let savedSim = snap.similarPhotoGroups {
+            self.similarPhotoGroups = savedSim.compactMap { group in
+                var g = group
+                g.photos = g.photos.filter { Darwin.access($0.url.path, F_OK) == 0 }
+                guard g.photos.count >= 2 else { return nil }
+                if !g.photos.contains(where: \.isBestKeeper) {
+                    g.photos[0].isBestKeeper = true
+                    g.photos[0].isSelectedForRemoval = false
+                }
+                return g
+            }
+        }
+
+        self.quickCheckupCompletedAt = snap.quickCheckupCompletedAt
+        if snap.quickCheckupCompletedAt != nil {
+            self.quickCheckupSystemState = .done
+            self.quickCheckupAppState = .done
+            self.quickCheckupRiskState = .done
+        } else {
+            if snap.lastSystemJunkScanAt != nil { self.quickCheckupSystemState = .done }
+            if snap.lastAppJunkScanAt != nil { self.quickCheckupAppState = .done }
+            if snap.riskReport != nil && snap.deepMalwareResult != nil { self.quickCheckupRiskState = .done }
+        }
+    }
+
+    func startQuickCheckup() {
+        refreshPermissionStatus()
+        quickCheckupTask?.cancel()
+        smartJunkScanTask?.cancel()
+        systemJunkScanTask?.cancel()
+        appJunkScanTask?.cancel()
+        deepMalwareScanTask?.cancel()
+
+        let exclusions = exclusionPaths
+        isRunningQuickCheckup = true
+        quickCheckupSystemState = .scanning
+        quickCheckupAppState = .idle
+        quickCheckupRiskState = .scanning
+
+        isScanningSystemJunk = true
+        isScanningAppJunk = false
+        systemJunkScanProgress = nil
+        appJunkScanProgress = nil
+
+        quickCheckupTask = Task { [weak self] in
+            guard let self else { return }
+
+            await withTaskGroup(of: Void.self) { group in
+                // Pillar 1 & 2: System Junk first (fast feedback), then App Junk
+                group.addTask { [weak self] in
+                    guard let self else { return }
+                    let sysCats = await self.junkService.scanAll(group: .system, exclusions: exclusions) { [weak self] prog in
+                        Task { @MainActor [weak self] in
+                            self?.systemJunkScanProgress = prog
+                        }
+                    }
+                    if Task.isCancelled { return }
+                    await MainActor.run {
+                        self.mergeScannedCategories(sysCats, for: .system)
+                        self.lastSystemJunkScanAt = Date()
+                        self.isScanningSystemJunk = false
+                        self.systemJunkScanProgress = nil
+                        self.quickCheckupSystemState = .done
+                        self.saveWorkspaceScanCache()
+                        self.quickCheckupAppState = .scanning
+                        self.isScanningAppJunk = true
+                        self.appJunkScanProgress = nil
+                    }
+
+                    let appCats = await self.junkService.scanAll(group: .software, exclusions: exclusions) { [weak self] prog in
+                        Task { @MainActor [weak self] in
+                            self?.appJunkScanProgress = prog
+                        }
+                    }
+                    if Task.isCancelled { return }
+                    await MainActor.run {
+                        self.mergeScannedCategories(appCats, for: .software)
+                        self.lastAppJunkScanAt = Date()
+                        self.isScanningAppJunk = false
+                        self.appJunkScanProgress = nil
+                        self.quickCheckupAppState = .done
+                        self.saveWorkspaceScanCache()
+                    }
+                }
+
+                // Pillar 3: Full Risk Detection (Posture Audit + Elastic YARA / IOC Deep Malware Scan)
+                group.addTask { [weak self] in
+                    guard let self else { return }
+                    // Wait if bootstrap initialLoad() risk scan is currently in flight
+                    while await MainActor.run(body: { self.isScanningRisk }) && !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 100_000_000)
+                    }
+                    if Task.isCancelled { return }
+                    await self.runRiskScan(forceRefresh: true, showFeedback: false)
+                    if Task.isCancelled { return }
+                    await self.runDeepMalwareScanCore(suppressToast: true)
+                    if Task.isCancelled { return }
+                    await MainActor.run {
+                        if self.deepMalwareResult?.wasCancelled == true {
+                            self.quickCheckupRiskState = .cancelled
+                        } else {
+                            self.quickCheckupRiskState = .done
+                        }
+                    }
+                }
+            }
+
+            if Task.isCancelled {
+                self.isRunningQuickCheckup = false
+                self.isScanningSystemJunk = false
+                self.isScanningAppJunk = false
+                self.systemJunkScanProgress = nil
+                self.appJunkScanProgress = nil
+                self.isDeepMalwareScanning = false
+                self.deepMalwareProgress = nil
+                if self.quickCheckupSystemState == .scanning || self.quickCheckupSystemState == .idle {
+                    self.quickCheckupSystemState = .cancelled
+                }
+                if self.quickCheckupAppState == .scanning || self.quickCheckupAppState == .idle {
+                    self.quickCheckupAppState = .cancelled
+                }
+                if self.quickCheckupRiskState == .scanning || self.quickCheckupRiskState == .idle {
+                    self.quickCheckupRiskState = .cancelled
+                }
+                return
+            }
+
+            await self.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
+            self.isRunningQuickCheckup = false
+            self.quickCheckupCompletedAt = Date()
+            self.quickCheckupTask = nil
+            self.saveQuickCheckupSnapshotIfNeeded()
+            self.markSectionCompleted(.home)
+            self.showToast(L10n.fmt(
+                "home.toastDoneFmt",
+                ByteFormatter.string(self.totalJunkFoundBytes),
+                self.riskReport?.score ?? 100
+            ))
+        }
+    }
+
+    func stopQuickCheckup() {
+        quickCheckupTask?.cancel()
+        quickCheckupTask = nil
+        smartJunkScanTask?.cancel()
+        smartJunkScanTask = nil
+        systemJunkScanTask?.cancel()
+        systemJunkScanTask = nil
+        appJunkScanTask?.cancel()
+        appJunkScanTask = nil
+        deepMalwareScanTask?.cancel()
+        deepMalwareScanTask = nil
+        isRunningQuickCheckup = false
+        isScanningSystemJunk = false
+        isScanningAppJunk = false
+        systemJunkScanProgress = nil
+        appJunkScanProgress = nil
+        isDeepMalwareScanning = false
+        deepMalwareProgress = nil
+        if quickCheckupSystemState == .scanning || quickCheckupSystemState == .idle {
+            quickCheckupSystemState = .cancelled
+        }
+        if quickCheckupAppState == .scanning || quickCheckupAppState == .idle {
+            quickCheckupAppState = .cancelled
+        }
+        if quickCheckupRiskState == .scanning || quickCheckupRiskState == .idle {
+            quickCheckupRiskState = .cancelled
+        }
+    }
+
     // MARK: - Junk Cleaner Actions (Unified Smart Scan for System + App Junk, Separate Cleaning per Tab)
 
     private func mergeScannedCategories(_ scanned: [JunkCategory], for group: JunkGroup) {
@@ -795,6 +1195,9 @@ final class AppViewModel: ObservableObject {
                 self.systemJunkScanProgress = nil
                 self.appJunkScanProgress = nil
                 self.smartJunkScanTask = nil
+                self.quickCheckupSystemState = .done
+                self.quickCheckupAppState = .done
+                self.saveWorkspaceScanCache()
                 self.markSectionCompleted(.cleaner)
             }
         }
@@ -820,6 +1223,8 @@ final class AppViewModel: ObservableObject {
                     self.lastSystemJunkScanAt = Date()
                     self.isScanningSystemJunk = false
                     self.systemJunkScanProgress = nil
+                    self.quickCheckupSystemState = .done
+                    self.saveWorkspaceScanCache()
                     self.markSectionCompleted(.cleaner)
                 }
             }
@@ -839,6 +1244,8 @@ final class AppViewModel: ObservableObject {
                     self.lastAppJunkScanAt = Date()
                     self.isScanningAppJunk = false
                     self.appJunkScanProgress = nil
+                    self.quickCheckupAppState = .done
+                    self.saveWorkspaceScanCache()
                     self.markSectionCompleted(.cleaner)
                 }
             }
@@ -931,6 +1338,7 @@ final class AppViewModel: ObservableObject {
             systemJunkScanProgress = nil
             appJunkScanProgress = nil
         }
+        saveWorkspaceScanCache()
         markSectionCompleted(.cleaner)
     }
 
@@ -942,6 +1350,7 @@ final class AppViewModel: ObservableObject {
         for i in junkCategories[idx].items.indices {
             junkCategories[idx].items[i].isSelected = selectAll
         }
+        saveWorkspaceScanCache()
     }
 
     func toggleJunkItemSelection(categoryID: String, itemPath: String) {
@@ -949,6 +1358,7 @@ final class AppViewModel: ObservableObject {
               let itemIdx = junkCategories[catIdx].items.firstIndex(where: { $0.path == itemPath }) else { return }
         junkCategories[catIdx].items[itemIdx].isSelected.toggle()
         junkCategories[catIdx].isSelected = junkCategories[catIdx].items.contains(where: \.isSelected)
+        saveWorkspaceScanCache()
     }
 
     func setAllJunkSelection(selected: Bool) {
@@ -960,6 +1370,7 @@ final class AppViewModel: ObservableObject {
                 }
             }
         }
+        saveWorkspaceScanCache()
     }
 
     func setGroupSelection(group: JunkGroup, selected: Bool) {
@@ -971,6 +1382,7 @@ final class AppViewModel: ObservableObject {
                 }
             }
         }
+        saveWorkspaceScanCache()
     }
 
     func cleanSelectedJunk(group: JunkGroup? = nil) async {
@@ -1014,6 +1426,7 @@ final class AppViewModel: ObservableObject {
         if summary.bytesFreed > 0 {
             lastFreedBytesForShare = summary.bytesFreed
         }
+        saveQuickCheckupSnapshotIfNeeded()
         showToast("Cleaned \(summary.cleanedCount) items · Freed \(ByteFormatter.string(summary.bytesFreed))" + (summary.failedCount > 0 ? " (\(summary.failedCount) skipped)" : ""), isError: false)
         await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
     }
@@ -1077,6 +1490,7 @@ final class AppViewModel: ObservableObject {
         if summary.bytesFreed > 0 {
             lastFreedBytesForShare = summary.bytesFreed
         }
+        saveQuickCheckupSnapshotIfNeeded()
         if summary.cleanedCount > 0 {
             showToast(L10n.fmt("cleaner.detailCleanedBanner", summary.cleanedCount, ByteFormatter.string(summary.bytesFreed)))
             await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
@@ -1430,6 +1844,7 @@ final class AppViewModel: ObservableObject {
         lastRiskScanAt = Date()
         isScanningRisk = false
         riskScanStep = ""
+        saveWorkspaceScanCache()
 
         if showFeedback {
             markSectionCompleted(.risk)
@@ -1522,7 +1937,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    private func runDeepMalwareScanCore() async {
+    private func runDeepMalwareScanCore(suppressToast: Bool = false) async {
         isDeepMalwareScanning = true
         deepMalwareResult = nil
         deepMalwareProgress = DeepMalwareScanProgress(
@@ -1633,6 +2048,10 @@ final class AppViewModel: ObservableObject {
         isDeepMalwareScanning = false
         deepMalwareProgress = nil
         lastRiskScanAt = Date()
+        if !result.wasCancelled {
+            quickCheckupRiskState = .done
+        }
+        saveWorkspaceScanCache()
         markSectionCompleted(.risk)
         logStore.append(
             module: L10n.t("nav.risk"),
@@ -1641,12 +2060,14 @@ final class AppViewModel: ObservableObject {
             bytesFreed: 0,
             succeeded: true
         )
-        if result.wasCancelled {
-            showToast(L10n.t("risk.deep.cancelledTitle"))
-        } else if result.hits.isEmpty {
-            showToast(L10n.fmt("risk.deep.toastClean", result.scannedFiles, result.elapsedSeconds))
-        } else {
-            showToast(L10n.fmt("risk.deep.toastHits", result.hits.count, result.scannedFiles), isError: true)
+        if !suppressToast {
+            if result.wasCancelled {
+                showToast(L10n.t("risk.deep.cancelledTitle"))
+            } else if result.hits.isEmpty {
+                showToast(L10n.fmt("risk.deep.toastClean", result.scannedFiles, result.elapsedSeconds))
+            } else {
+                showToast(L10n.fmt("risk.deep.toastHits", result.hits.count, result.scannedFiles), isError: true)
+            }
         }
     }
 
@@ -1722,6 +2143,7 @@ final class AppViewModel: ObservableObject {
             note: trimmedNote
         )
         showToast(L10n.fmt("risk.wl.addedToast", finding.title))
+        saveWorkspaceScanCache()
     }
 
     func updateRiskWhitelistNote(id: String, note: String) {
@@ -1863,6 +2285,7 @@ final class AppViewModel: ObservableObject {
                 self.largeFiles = found
                 self.isScanningLargeFiles = false
                 self.largeFileProgress = nil
+                self.saveWorkspaceScanCache()
                 self.markSectionCompleted(.cleaner)
             }
         }
@@ -1910,7 +2333,8 @@ final class AppViewModel: ObservableObject {
         showToast("Moved \(res.trashed) large files to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) failed)" : ""))
         let trashedSet = Set(res.details.filter(\.ok).map(\.path))
         largeFiles.removeAll { trashedSet.contains($0.id) }
-        await sampleTelemetryOnce(includeProcesses: false)
+        saveWorkspaceScanCache()
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
     }
 
     // MARK: - App Uninstaller Actions
@@ -2015,6 +2439,7 @@ final class AppViewModel: ObservableObject {
                 self.duplicateGroups = groups
                 self.isScanningDuplicates = false
                 self.duplicateProgress = nil
+                self.saveWorkspaceScanCache()
                 self.markSectionCompleted(.cleaner)
             }
         }
@@ -2070,8 +2495,16 @@ final class AppViewModel: ObservableObject {
         if result.freedBytes > 0 {
             lastFreedBytesForShare = result.freedBytes
         }
+        let trashedDupPaths = Set(result.paths)
+        if !trashedDupPaths.isEmpty {
+            for idx in duplicateGroups.indices {
+                duplicateGroups[idx].files.removeAll { trashedDupPaths.contains($0.url.path) }
+            }
+            duplicateGroups.removeAll { $0.files.count < 2 }
+        }
+        saveWorkspaceScanCache()
         showToast("Moved \(result.trashed) duplicate copies to Trash · Freed \(ByteFormatter.string(result.freedBytes))")
-        startDuplicateScan()
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
     }
 
     // MARK: - Similar Photos Actions
@@ -2111,6 +2544,7 @@ final class AppViewModel: ObservableObject {
                 self.similarPhotoTruncated = result.truncatedAtLimit
                 self.isScanningSimilarPhotos = false
                 self.similarPhotoProgress = nil
+                self.saveWorkspaceScanCache()
                 self.markSectionCompleted(.cleaner)
             }
         }
@@ -2178,8 +2612,9 @@ final class AppViewModel: ObservableObject {
             similarPhotoGroups.removeAll { $0.photos.count < 2 }
         }
 
+        saveWorkspaceScanCache()
         showToast(L10n.fmt("sim.trashDoneToast", res.trashed, ByteFormatter.string(res.freedBytes)))
-        await sampleTelemetryOnce(includeProcesses: false)
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
     }
 
     // MARK: - AI Assistant & "能不能删" Actions

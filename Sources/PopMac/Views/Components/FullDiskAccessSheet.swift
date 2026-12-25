@@ -118,7 +118,209 @@ final class DraggableAppIconNSView: NSView, NSDraggingSource {
     }
 }
 
-// MARK: - Looping Interactive Drag Animation Stage
+// MARK: - Compact Mini Overlay Drag Card (floats inside System Settings's left sidebar, pointing >>> into the real list)
+
+private struct FDAMiniSidebarDragCard: View {
+    @ObservedObject var viewModel: AppViewModel
+    let appURL: URL
+    let onDroppedOutside: () -> Void
+    let onClose: () -> Void
+
+    @State private var phase: Int = 0
+    @State private var isUserDragging: Bool = false
+    @State private var closeHovered: Bool = false
+
+    private var appIcon: NSImage {
+        NSWorkspace.shared.icon(forFile: appURL.path)
+    }
+
+    private var showGhost: Bool {
+        !isUserDragging && phase == 1
+    }
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            if viewModel.hasFullDiskAccess {
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundColor(PulseTheme.primary)
+                    Text(L10n.t("fda.grantedTitle"))
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(PulseTheme.primaryDark)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+                .padding(14)
+                .frame(width: FDACompanionPanelController.panelSize.width, height: FDACompanionPanelController.panelSize.height)
+            } else {
+                ZStack {
+                    HStack(spacing: 10) {
+                        // Left: Dashed Emerald Box + Real Draggable PopMac Icon + "按住拖动我" Pill
+                        VStack(spacing: 6) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(Color.white.opacity(0.65))
+                                    .frame(width: 68, height: 68)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                            .stroke(
+                                                PulseTheme.primary.opacity(isUserDragging ? 0.95 : 0.65),
+                                                style: StrokeStyle(lineWidth: 1.4, dash: [5, 3])
+                                            )
+                                    )
+                                    .scaleEffect(phase == 0 && !isUserDragging ? 1.03 : 1.0)
+                                    .animation(.easeInOut(duration: 0.55), value: phase)
+
+                                DraggableAppIconView(
+                                    appURL: appURL,
+                                    iconSize: 48,
+                                    onDragStateChanged: { dragging in
+                                        withAnimation(.easeOut(duration: 0.15)) {
+                                            isUserDragging = dragging
+                                        }
+                                    },
+                                    onDroppedOutside: onDroppedOutside
+                                )
+                                .frame(width: 50, height: 50)
+                            }
+
+                            HStack(spacing: 3) {
+                                Image(systemName: "hand.draw.fill")
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text(L10n.t("fda.dragMe"))
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3.5)
+                            .background(Capsule().fill(PulseTheme.primary))
+                        }
+
+                        // Right: Animated >>> Chevrons + PopMac.app pointing directly into the real list on the right
+                        VStack(spacing: 5) {
+                            HStack(spacing: 3) {
+                                ForEach(0..<3, id: \.self) { idx in
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11.5, weight: .bold))
+                                        .foregroundColor(PulseTheme.primary.opacity(arrowOpacity(index: idx)))
+                                        .animation(.easeInOut(duration: 0.32), value: phase)
+                                }
+                            }
+                            Text("PopMac.app")
+                                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .foregroundColor(PulseTheme.textSecondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.trailing, 2)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .frame(
+                        width: FDACompanionPanelController.panelSize.width,
+                        height: FDACompanionPanelController.panelSize.height
+                    )
+
+                    // Subtle ghost icon gliding from the left box toward the right edge (>>>)
+                    if showGhost {
+                        ZStack(alignment: .bottomTrailing) {
+                            Image(nsImage: appIcon)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 26, height: 26)
+                                .shadow(color: PulseTheme.primary.opacity(0.32), radius: 5, y: 2)
+                            Image(systemName: "hand.point.up.left.fill")
+                                .font(.system(size: 12))
+                                .foregroundColor(PulseTheme.textPrimary)
+                                .background(Circle().fill(Color.white.opacity(0.9)).padding(-1.5))
+                                .offset(x: 5, y: 5)
+                        }
+                        .opacity(0.88)
+                        .offset(x: phase == 1 ? 46 : -36, y: -8)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                    }
+                }
+            }
+
+            // Tiny unobtrusive close button in top-right corner
+            Button {
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundColor(closeHovered ? PulseTheme.textPrimary : PulseTheme.textMuted)
+                    .frame(width: 17, height: 17)
+                    .background(
+                        Circle()
+                            .fill(closeHovered ? Color.black.opacity(0.08) : Color.black.opacity(0.04))
+                    )
+            }
+            .buttonStyle(.plain)
+            .onHover { closeHovered = $0 }
+            .padding(6)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.91, green: 0.99, blue: 0.95),
+                            Color(red: 0.97, green: 1.00, blue: 0.99)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .stroke(Color(red: 0.30, green: 0.72, blue: 0.96).opacity(0.65), lineWidth: 1.3)
+        )
+        .shadow(color: Color(red: 0.16, green: 0.52, blue: 0.95).opacity(0.22), radius: 10, y: 3)
+        .padding(8) // room for soft outer glow shadow inside transparent borderless panel
+        .preferredColorScheme(.light)
+        .task {
+            while !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.45)) { phase = 0 }
+                try? await Task.sleep(nanoseconds: 750_000_000)
+                if Task.isCancelled { break }
+                withAnimation(.easeInOut(duration: 0.85)) { phase = 1 }
+                try? await Task.sleep(nanoseconds: 950_000_000)
+                if Task.isCancelled { break }
+                withAnimation(.easeInOut(duration: 0.35)) { phase = 2 }
+                try? await Task.sleep(nanoseconds: 450_000_000)
+            }
+        }
+        .task {
+            // Auto-poll permission every 1s while card is open
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { break }
+                viewModel.refreshPermissionStatus()
+                if viewModel.hasFullDiskAccess {
+                    Task { await viewModel.scanJunk() }
+                    try? await Task.sleep(nanoseconds: 1_400_000_000)
+                    if !Task.isCancelled {
+                        onClose()
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    private func arrowOpacity(index: Int) -> Double {
+        switch phase {
+        case 0: return index == 0 ? 0.92 : 0.32
+        case 1: return index <= 1 ? 0.95 : 0.65
+        default: return index == 2 ? 0.98 : 0.45
+        }
+    }
+}
+
+// MARK: - Standalone Sheet Drag Stage (kept for FullDiskAccessSheet modal)
 
 struct FDADragAnimationStage: View {
     let appURL: URL
@@ -127,233 +329,87 @@ struct FDADragAnimationStage: View {
     @State private var phase: Int = 0
     @State private var isUserDragging: Bool = false
 
-    private var appIcon: NSImage {
-        NSWorkspace.shared.icon(forFile: appURL.path)
-    }
-
-    // phase 0: rest on left | phase 1: glide to right | phase 2: toggle turns ON | phase 3: hold success
-    private var ghostMovingRight: Bool { phase == 1 || phase == 2 }
-    private var mockToggleOn: Bool { phase == 2 || phase == 3 }
-    private var showGhost: Bool { !isUserDragging && (phase == 0 || phase == 1) }
-
     var body: some View {
-        ZStack {
-            HStack(spacing: compact ? 10 : 18) {
-                // LEFT: Real Interactive Draggable PopMac Icon Card
-                VStack(spacing: 6) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(PulseTheme.primaryTint.opacity(isUserDragging ? 0.9 : (phase == 0 ? 0.72 : 0.42)))
-                            .frame(width: compact ? 74 : 84, height: compact ? 74 : 84)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(
-                                        PulseTheme.primary.opacity(isUserDragging ? 0.95 : 0.65),
-                                        style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])
-                                    )
-                            )
-                            .scaleEffect(phase == 0 && !isUserDragging ? 1.04 : 1.0)
-                            .animation(.easeInOut(duration: 0.6), value: phase)
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(PulseTheme.primaryTint.opacity(0.8))
+                    .frame(width: 72, height: 72)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .stroke(PulseTheme.primary.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                    )
 
-                        DraggableAppIconView(
-                            appURL: appURL,
-                            iconSize: compact ? 50 : 58,
-                            onDragStateChanged: { dragging in
-                                withAnimation(.easeOut(duration: 0.15)) {
-                                    isUserDragging = dragging
-                                }
-                            },
-                            onDroppedOutside: onDroppedOutside
-                        )
-                        .frame(width: compact ? 54 : 62, height: compact ? 54 : 62)
-                    }
+                DraggableAppIconView(
+                    appURL: appURL,
+                    iconSize: 50,
+                    onDragStateChanged: { isUserDragging = $0 },
+                    onDroppedOutside: onDroppedOutside
+                )
+                .frame(width: 52, height: 52)
+            }
 
-                    HStack(spacing: 3) {
-                        Image(systemName: "hand.draw.fill")
-                            .font(.system(size: 9.5, weight: .semibold))
-                        Text(L10n.t("fda.dragMe"))
-                            .font(.system(size: 10.5, weight: .bold))
-                            .lineLimit(1)
-                    }
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(PulseTheme.primary))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    Image(systemName: "hand.draw.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(L10n.t("fda.dragMe"))
+                        .font(.system(size: 11, weight: .bold))
                 }
-                .frame(width: compact ? 92 : 112)
+                .foregroundColor(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(PulseTheme.primary))
 
-                // CENTER: Flowing animated arrows
-                VStack(spacing: 4) {
-                    HStack(spacing: 3) {
-                        ForEach(0..<3, id: \.self) { idx in
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: compact ? 11 : 13, weight: .bold))
-                                .foregroundColor(PulseTheme.primary.opacity(arrowOpacity(index: idx)))
-                                .animation(.easeInOut(duration: 0.4), value: phase)
-                        }
+                HStack(spacing: 4) {
+                    ForEach(0..<3, id: \.self) { idx in
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(PulseTheme.primary.opacity(phase == idx ? 1.0 : 0.35))
                     }
                     Text("PopMac.app")
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                        .foregroundColor(PulseTheme.textMuted)
-                        .lineLimit(1)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(PulseTheme.textSecondary)
                 }
-
-                // RIGHT: Mini macOS System Settings -> Full Disk Access Mockup
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color(red: 1.0, green: 0.37, blue: 0.34)).frame(width: 6, height: 6)
-                        Circle().fill(Color(red: 1.0, green: 0.74, blue: 0.18)).frame(width: 6, height: 6)
-                        Circle().fill(Color(red: 0.16, green: 0.79, blue: 0.25)).frame(width: 6, height: 6)
-                        Text(L10n.t("fda.mockSettings"))
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundColor(PulseTheme.textSecondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-
-                    Divider().opacity(0.6)
-
-                    // Mock existing row
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(PulseTheme.canvasBg)
-                            .frame(width: 16, height: 16)
-                            .overlay(
-                                Image(systemName: "terminal.fill")
-                                    .font(.system(size: 8.5))
-                                    .foregroundColor(PulseTheme.textMuted)
-                            )
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(PulseTheme.canvasBg)
-                            .frame(width: compact ? 52 : 76, height: 7)
-                        Spacer(minLength: 0)
-                        Capsule()
-                            .fill(Color.gray.opacity(0.25))
-                            .frame(width: 24, height: 13)
-                    }
-                    .opacity(0.65)
-
-                    // Drop-zone PopMac row that lights up and toggles ON
-                    HStack(spacing: 5) {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 16, height: 16)
-                            .opacity(mockToggleOn ? 1.0 : 0.28)
-                            .scaleEffect(mockToggleOn ? 1.0 : 0.82)
-
-                        Text("PopMac")
-                            .font(.system(size: compact ? 10.5 : 11, weight: .bold))
-                            .foregroundColor(mockToggleOn ? PulseTheme.textPrimary : PulseTheme.textMuted)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-
-                        Spacer(minLength: 2)
-
-                        // Animated macOS Toggle Switch
-                        ZStack(alignment: mockToggleOn ? .trailing : .leading) {
-                            Capsule()
-                                .fill(mockToggleOn ? PulseTheme.primary : Color.gray.opacity(0.28))
-                                .frame(width: 24, height: 13)
-                            Circle()
-                                .fill(Color.white)
-                                .shadow(color: .black.opacity(0.16), radius: 1, y: 0.5)
-                                .frame(width: 10, height: 10)
-                                .padding(1.5)
-                        }
-                        .animation(.spring(response: 0.35, dampingFraction: 0.72), value: mockToggleOn)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(mockToggleOn ? PulseTheme.primaryTint : PulseTheme.canvasBg.opacity(0.85))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .stroke(
-                                mockToggleOn ? PulseTheme.primary : PulseTheme.primary.opacity(0.4),
-                                style: StrokeStyle(lineWidth: 1, dash: mockToggleOn ? [] : [4, 2.5])
-                            )
-                    )
-                    .animation(.easeInOut(duration: 0.25), value: mockToggleOn)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
-                .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
             }
-            .padding(compact ? 12 : 16)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(PulseTheme.heroGradient)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(PulseTheme.primaryBorder.opacity(0.65), lineWidth: 1)
-            )
-
-            // Non-interactive animated ghost cursor & icon gliding from left to right
-            if showGhost {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(nsImage: appIcon)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: compact ? 30 : 34, height: compact ? 30 : 34)
-                        .shadow(color: PulseTheme.primary.opacity(0.35), radius: 6, y: 3)
-                    Image(systemName: "hand.point.up.left.fill")
-                        .font(.system(size: compact ? 13 : 15))
-                        .foregroundColor(PulseTheme.textPrimary)
-                        .background(Circle().fill(Color.white.opacity(0.9)).padding(-2))
-                        .offset(x: 6, y: 6)
-                }
-                .opacity(phase == 1 ? 0.92 : 0.0)
-                .offset(
-                    x: ghostMovingRight ? (compact ? 64 : 118) : (compact ? -92 : -156),
-                    y: ghostMovingRight ? 12 : -8
-                )
-                .animation(.easeInOut(duration: 0.95), value: phase)
-                .allowsHitTesting(false)
-            }
+            Spacer(minLength: 0)
         }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(PulseTheme.heroGradient))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(PulseTheme.primaryBorder.opacity(0.6), lineWidth: 1))
         .task {
             while !Task.isCancelled {
-                phase = 0
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                if Task.isCancelled { break }
-                phase = 1
-                try? await Task.sleep(nanoseconds: 1_050_000_000)
-                if Task.isCancelled { break }
-                phase = 2
-                try? await Task.sleep(nanoseconds: 1_100_000_000)
-                if Task.isCancelled { break }
-                phase = 3
-                try? await Task.sleep(nanoseconds: 550_000_000)
+                for step in 0..<3 {
+                    withAnimation(.easeInOut(duration: 0.35)) { phase = step }
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    if Task.isCancelled { return }
+                }
             }
         }
-    }
-
-    private func arrowOpacity(index: Int) -> Double {
-        if phase == 1 { return 0.95 }
-        if phase == 0 && index == 0 { return 0.85 }
-        if phase == 2 && index == 2 { return 0.9 }
-        return 0.3
     }
 }
 
-// MARK: - Floating Non-Obstructing Companion Guide Panel (stays visible beside System Settings)
+// MARK: - Floating Borderless Mini Card Controller (docks inside System Settings's left sidebar per user's mockup)
 
 @MainActor
 final class FDACompanionPanelController: NSObject, NSWindowDelegate {
     static let shared = FDACompanionPanelController()
+    /// Inner card size (matches the System Settings ~215pt left sidebar width cleanly without overlapping the right list)
+    static let panelSize = NSSize(width: 184, height: 122)
+    /// Outer panel size includes 8pt transparent margin around the card for the soft glow shadow
+    private static let windowSize = NSSize(width: 200, height: 138)
+
     private var panel: NSPanel?
+    private var followTask: Task<Void, Never>?
 
     func openBesideSettings(viewModel: AppViewModel) {
+        openInsideSettingsSidebar(viewModel: viewModel)
+    }
+
+    func openInsideSettingsSidebar(viewModel: AppViewModel) {
         PermissionService.openFullDiskAccessSettings()
 
-        // Slight delay so System Settings finishes opening/positioning, then dock neatly beside it
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak viewModel] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self, weak viewModel] in
             Task { @MainActor [weak self, weak viewModel] in
                 guard let self, let viewModel else { return }
                 self.showPanel(viewModel: viewModel)
@@ -362,7 +418,7 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
     }
 
     func handleDroppedIntoSettings(viewModel: AppViewModel) {
-        // Close the floating drag guide immediately so macOS's password / Touch ID prompt is 100% unobstructed
+        // Dismiss immediately so macOS's Touch ID / password sheet is 100% unobstructed
         close()
 
         // Silently poll for up to 25 seconds so PopMac updates its permission badge automatically once password is entered
@@ -379,25 +435,31 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
     }
 
     func close() {
+        followTask?.cancel()
+        followTask = nil
         panel?.orderOut(nil)
         panel = nil
     }
 
     func windowWillClose(_ notification: Notification) {
+        followTask?.cancel()
+        followTask = nil
         panel = nil
     }
 
     private func showPanel(viewModel: AppViewModel) {
-        let size = NSSize(width: 386, height: 326)
+        let size = Self.windowSize
         if let existing = panel {
             existing.level = .floating
-            positionSafelyBesideSettings(panel: existing, size: size)
+            positionOverSettingsSidebar(panel: existing, size: size)
             existing.orderFrontRegardless()
+            startFollowingSettingsWindow()
             return
         }
 
-        let rootView = FDACompanionDragView(
+        let rootView = FDAMiniSidebarDragCard(
             viewModel: viewModel,
+            appURL: PermissionService.currentAppBundleURL(),
             onDroppedOutside: { [weak self, weak viewModel] in
                 guard let self, let viewModel else { return }
                 self.handleDroppedIntoSettings(viewModel: viewModel)
@@ -411,12 +473,14 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
 
         let p = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         p.delegate = self
-        p.title = L10n.t("fda.companionTitle")
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = false
         p.isFloatingPanel = true
         p.level = .floating
         p.hidesOnDeactivate = false
@@ -424,45 +488,78 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
         p.isMovableByWindowBackground = true
         p.contentView = hosting
 
-        positionSafelyBesideSettings(panel: p, size: size)
+        positionOverSettingsSidebar(panel: p, size: size)
         p.orderFrontRegardless()
         self.panel = p
+        startFollowingSettingsWindow()
     }
 
-    /// Places the drag guide cleanly beside System Settings on the same display (preferring the side with more free room)
-    /// so neither System Settings nor its password authentication sheet is ever covered.
-    private func positionSafelyBesideSettings(panel: NSPanel, size: NSSize) {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? (NSScreen.main?.frame.height ?? 900)
-        let gap: CGFloat = 16
+    private func startFollowingSettingsWindow() {
+        followTask?.cancel()
+        followTask = Task { @MainActor [weak self] in
+            // Re-snap over System Settings's left sidebar as System Settings finishes launching or moves,
+            // and hide automatically if the user closes System Settings.
+            var missingTicks = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 280_000_000)
+                if Task.isCancelled { break }
+                guard let self, let p = self.panel else { break }
 
-        if let settingsRect = findSystemSettingsWindowRect(primaryScreenHeight: primaryHeight) {
-            let center = NSPoint(x: settingsRect.midX, y: settingsRect.midY)
-            let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? NSScreen.main ?? NSScreen.screens.first
-            if let vf = targetScreen?.visibleFrame {
-                let spaceRight = vf.maxX - settingsRect.maxX
-                let spaceLeft = settingsRect.minX - vf.minX
-                let targetY = min(max(vf.minY + 24, settingsRect.maxY - size.height), vf.maxY - size.height - 16)
-
-                if spaceRight >= size.width + gap {
-                    panel.setFrameOrigin(NSPoint(x: settingsRect.maxX + gap, y: targetY))
-                    return
-                } else if spaceLeft >= size.width + gap {
-                    panel.setFrameOrigin(NSPoint(x: settingsRect.minX - size.width - gap, y: targetY))
-                    return
+                let primaryHeight = NSScreen.screens.first?.frame.height ?? (NSScreen.main?.frame.height ?? 900)
+                if let rect = self.findSystemSettingsWindowRect(primaryScreenHeight: primaryHeight) {
+                    missingTicks = 0
+                    let targetOrigin = self.sidebarOverlayOrigin(for: rect, panelSize: Self.windowSize)
+                    let cur = p.frame.origin
+                    if hypot(cur.x - targetOrigin.x, cur.y - targetOrigin.y) > 2 {
+                        p.setFrameOrigin(targetOrigin)
+                    }
                 } else {
-                    // If System Settings is very wide, snap to the outer edge with more space
-                    let x = spaceRight >= spaceLeft ? (vf.maxX - size.width - 16) : (vf.minX + 16)
-                    panel.setFrameOrigin(NSPoint(x: x, y: targetY))
-                    return
+                    missingTicks += 1
+                    // If System Settings was closed by user after opening, dismiss the overlay card too
+                    if missingTicks >= 8 {
+                        let settingsRunning = NSWorkspace.shared.runningApplications.contains {
+                            $0.bundleIdentifier == "com.apple.systempreferences"
+                        }
+                        if !settingsRunning {
+                            self.close()
+                            break
+                        }
+                    }
                 }
             }
         }
+    }
 
-        // Fallback: dock cleanly to top-right edge of the active screen
+    /// Computes the exact left-sidebar overlay position inside System Settings matching the user's Image 2 mockup:
+    /// horizontally tucked inside the ~215pt left navigation sidebar (`minX + 20`, leaving the right Full Disk Access
+    /// list 100% uncovered), and vertically centered just below the middle of the sidebar.
+    private func sidebarOverlayOrigin(for settingsRect: NSRect, panelSize: NSSize) -> NSPoint {
+        let center = NSPoint(x: settingsRect.midX, y: settingsRect.midY)
+        let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? NSScreen.main ?? NSScreen.screens.first
+        // Place at x = settingsRect.minX + 20 (with 8pt shadow padding -> visual card starts at +28 inside the ~215pt sidebar)
+        var targetX = settingsRect.minX + 20
+        // Vertically place slightly below midpoint (46% from bottom) matching Image 2
+        var targetY = settingsRect.minY + (settingsRect.height - panelSize.height) * 0.46
+
+        if let vf = targetScreen?.visibleFrame {
+            targetX = min(max(vf.minX + 4, targetX), vf.maxX - panelSize.width - 4)
+            targetY = min(max(vf.minY + 4, targetY), vf.maxY - panelSize.height - 4)
+        }
+        return NSPoint(x: round(targetX), y: round(targetY))
+    }
+
+    private func positionOverSettingsSidebar(panel: NSPanel, size: NSSize) {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? (NSScreen.main?.frame.height ?? 900)
+        if let settingsRect = findSystemSettingsWindowRect(primaryScreenHeight: primaryHeight) {
+            panel.setFrameOrigin(sidebarOverlayOrigin(for: settingsRect, panelSize: size))
+            return
+        }
+
+        // Fallback while System Settings is still cold-starting (will auto-snap onto sidebar within 0.3s via followTask)
         if let vf = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
             panel.setFrameOrigin(NSPoint(
-                x: vf.maxX - size.width - 24,
-                y: vf.maxY - size.height - 44
+                x: round(vf.midX - 330),
+                y: round(vf.midY - size.height * 0.5)
             ))
         }
     }
@@ -501,108 +598,6 @@ final class FDACompanionPanelController: NSObject, NSWindowDelegate {
     }
 }
 
-private struct FDACompanionDragView: View {
-    @ObservedObject var viewModel: AppViewModel
-    let onDroppedOutside: () -> Void
-    let onClose: () -> Void
-    @State private var pulseDot = false
-
-    private var appURL: URL {
-        PermissionService.currentAppBundleURL()
-    }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            if viewModel.hasFullDiskAccess {
-                VStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(PulseTheme.primaryTint)
-                            .frame(width: 64, height: 64)
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundColor(PulseTheme.primary)
-                    }
-                    Text(L10n.t("fda.grantedTitle"))
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(PulseTheme.textPrimary)
-                    Text(L10n.t("fda.grantedSub"))
-                        .font(.system(size: 12.5))
-                        .foregroundColor(PulseTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                    PrimaryGreenButton(title: L10n.t("common.close"), icon: "checkmark") {
-                        onClose()
-                    }
-                    .padding(.top, 4)
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                Text(L10n.t("fda.companionStep"))
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(PulseTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                FDADragAnimationStage(
-                    appURL: appURL,
-                    compact: true,
-                    onDroppedOutside: onDroppedOutside
-                )
-
-                // Live 1s Auto-Polling Status Strip
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(PulseTheme.primary)
-                        .frame(width: 7, height: 7)
-                        .opacity(pulseDot ? 1.0 : 0.3)
-                        .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulseDot)
-                    Text(L10n.t("fda.autoPolling"))
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(PulseTheme.primaryDark)
-                    Spacer()
-                }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(PulseTheme.primaryTint.opacity(0.65)))
-
-                Spacer(minLength: 0)
-
-                HStack(spacing: 8) {
-                    SecondaryOutlineButton(title: L10n.t("fda.openSettingsAgain"), icon: "gearshape") {
-                        PermissionService.openFullDiskAccessSettings()
-                    }
-                    Spacer()
-                    SecondaryOutlineButton(title: L10n.t("fda.relaunch"), icon: "arrow.triangle.2.circlepath") {
-                        PermissionService.relaunchCurrentApp()
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .frame(width: 386, height: 326)
-        .background(PulseTheme.canvasBg)
-        .preferredColorScheme(.light)
-        .onAppear { pulseDot = true }
-        .task {
-            // Auto-poll permission every 1 second while companion panel is open
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if Task.isCancelled { break }
-                viewModel.refreshPermissionStatus()
-                if viewModel.hasFullDiskAccess {
-                    Task { await viewModel.scanJunk() }
-                    try? await Task.sleep(nanoseconds: 1_800_000_000)
-                    if !Task.isCancelled {
-                        onClose()
-                    }
-                    break
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Main Full Disk Access Modal Sheet
 
 struct FullDiskAccessSheet: View {
@@ -622,7 +617,6 @@ struct FullDiskAccessSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
             HStack(spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -681,10 +675,8 @@ struct FullDiskAccessSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        // Interactive Looping Drag Demo + Real Draggable PopMac Icon
                         FDADragAnimationStage(appURL: appURL, compact: false)
 
-                        // Auto-polling indicator
                         HStack(spacing: 7) {
                             Circle()
                                 .fill(PulseTheme.primary)
@@ -706,7 +698,6 @@ struct FullDiskAccessSheet: View {
                         .padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(PulseTheme.primaryTint.opacity(0.55)))
 
-                        // Troubleshooting note for stale macOS TCC entries after app updates
                         HStack(alignment: .top, spacing: 9) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.system(size: 13.5))
@@ -728,7 +719,6 @@ struct FullDiskAccessSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.amber.opacity(0.35), lineWidth: 1))
                     }
 
-                    // Path & Optional Helper Actions
                     Text(L10n.fmt("fda.currentPath", appPath))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(PulseTheme.textMuted)
@@ -774,11 +764,9 @@ struct FullDiskAccessSheet: View {
                     }
                 }
                 Spacer()
-                if !viewModel.hasFullDiskAccess {
-                    PrimaryGreenButton(title: L10n.t("fda.openSettings"), icon: "gearshape.fill") {
-                        dismiss()
-                        FDACompanionPanelController.shared.openBesideSettings(viewModel: viewModel)
-                    }
+                PrimaryGreenButton(title: L10n.t("fda.openSettings"), icon: "gearshape.fill") {
+                    dismiss()
+                    FDACompanionPanelController.shared.openInsideSettingsSidebar(viewModel: viewModel)
                 }
             }
             .padding(14)
@@ -787,7 +775,6 @@ struct FullDiskAccessSheet: View {
         .frame(width: 600, height: 548)
         .onAppear { pulseDot = true }
         .task {
-            // Auto-poll permission every 1 second while sheet is visible
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if Task.isCancelled { break }

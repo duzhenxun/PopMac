@@ -3,32 +3,47 @@ import Darwin
 import Foundation
 
 enum PermissionService {
-    /// Checks whether the process truly has Full Disk Access by directly probing
-    /// TCC-protected files/directories with POSIX open/opendir (never triggers a consent popup,
-    /// and avoids false negatives on Macs that never used Apple Mail or Safari).
+    /// Checks whether the process truly has Full Disk Access by probing the system TCC database
+    /// with POSIX `open` + 1-byte `read` (never triggers a consent popup, and immediately returns
+    /// `false` on `EPERM`/`EACCES` so empty user directories never cause false positives).
     static func hasFullDiskAccess() -> Bool {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let fileProbes = [
-            "/Library/Application Support/com.apple.TCC/TCC.db",
-            "\(home)/Library/Safari/Bookmarks.plist",
-            "\(home)/Library/Safari/CloudTabs.db"
-        ]
-        for path in fileProbes {
-            let fd = Darwin.open(path, O_RDONLY)
-            if fd >= 0 {
-                Darwin.close(fd)
+        let systemTCC = "/Library/Application Support/com.apple.TCC/TCC.db"
+        let fd = Darwin.open(systemTCC, O_RDONLY)
+        if fd >= 0 {
+            var byte: UInt8 = 0
+            let n = Darwin.read(fd, &byte, 1)
+            Darwin.close(fd)
+            if n >= 0 {
                 return true
             }
+        } else {
+            let err = Darwin.errno
+            if err == EPERM || err == EACCES {
+                return false
+            }
         }
-        let dirProbes = [
-            "\(home)/Library/Mail",
-            "\(home)/Library/Messages",
-            "\(home)/Library/Application Support/com.apple.TCC"
+
+        // Fallback only if system TCC.db returned ENOENT (e.g. non-standard volume layout)
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let fallbackFiles = [
+            "\(home)/Library/Application Support/com.apple.TCC/TCC.db",
+            "\(home)/Library/Safari/CloudTabs.db",
+            "\(home)/Library/Safari/Bookmarks.plist"
         ]
-        for path in dirProbes {
-            if let dir = Darwin.opendir(path) {
-                Darwin.closedir(dir)
-                return true
+        for path in fallbackFiles {
+            let f = Darwin.open(path, O_RDONLY)
+            if f >= 0 {
+                var byte: UInt8 = 0
+                let n = Darwin.read(f, &byte, 1)
+                Darwin.close(f)
+                if n >= 0 {
+                    return true
+                }
+            } else {
+                let err = Darwin.errno
+                if err == EPERM || err == EACCES {
+                    return false
+                }
             }
         }
         return false

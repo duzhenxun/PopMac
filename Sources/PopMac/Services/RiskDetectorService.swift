@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-struct TCCPrivacyEntry: Identifiable, Hashable, Sendable {
+struct TCCPrivacyEntry: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let service: String
     let serviceTitle: String
@@ -55,7 +55,7 @@ struct RiskWhitelistEntry: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
-struct RiskScanReport: Sendable {
+struct RiskScanReport: Codable, Sendable {
     let score: Int
     let baselines: [SecurityBaselineItem]
     let findings: [RiskFinding]

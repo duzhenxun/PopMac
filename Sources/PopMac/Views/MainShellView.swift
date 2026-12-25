@@ -366,8 +366,43 @@ struct MainShellView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 2)
 
+            let isAuto = viewModel.followsSystemLanguage
+            HStack(spacing: 9) {
+                Text(L10n.t("settings.autoBadge"))
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundColor(isAuto ? .white : PulseTheme.textSecondary)
+                    .frame(width: 34, height: 19)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(isAuto ? PulseTheme.primary : PulseTheme.canvasBg)
+                    )
+                Text(L10n.t("settings.followSystem"))
+                    .font(.system(size: 13, weight: isAuto ? .bold : .medium))
+                    .foregroundColor(isAuto ? PulseTheme.primaryDark : PulseTheme.textPrimary)
+                Spacer()
+                if isAuto {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(PulseTheme.primary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isAuto ? PulseTheme.primaryTint : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .onTapGesture {
+                viewModel.selectSystemLanguage()
+                showLanguagePopover = false
+            }
+
+            Divider()
+                .padding(.vertical, 2)
+
             ForEach(AppLanguage.allCases) { lang in
-                let active = viewModel.language == lang
+                let active = !viewModel.followsSystemLanguage && viewModel.language == lang
                 HStack(spacing: 9) {
                     Text(lang.shortBadge)
                         .font(.system(size: 9.5, weight: .bold, design: .rounded))
@@ -395,13 +430,13 @@ struct MainShellView: View {
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .onTapGesture {
-                    viewModel.language = lang
+                    viewModel.selectManualLanguage(lang)
                     showLanguagePopover = false
                 }
             }
         }
         .padding(8)
-        .frame(width: 190)
+        .frame(width: 204)
         .background(Color.white)
         .preferredColorScheme(.light)
     }
@@ -522,6 +557,8 @@ struct MainShellView: View {
     @ViewBuilder
     private var contentView: some View {
         switch viewModel.selectedSection {
+        case .home:
+            HomeView(viewModel: viewModel)
         case .cleaner:
             StorageCleanerHubView(viewModel: viewModel)
         case .uninstaller:

@@ -53,7 +53,8 @@ actor JunkCleanerService {
         onProgress: (@Sendable (JunkScanProgress) -> Void)? = nil
     ) async -> [JunkCategory] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let allSpecs = buildSpecs(home: home)
+        let hasFDA = PermissionService.hasFullDiskAccess()
+        let allSpecs = Self.buildSpecs(home: home, hasFDA: hasFDA)
         let specs = group.map { targetGroup in allSpecs.filter { $0.group == targetGroup } } ?? allSpecs
         let totalSpecs = max(1, specs.count)
         var results: [JunkCategory] = []
@@ -78,6 +79,7 @@ actor JunkCleanerService {
 
             let category = scanCategory(
                 spec: spec,
+                hasFDA: hasFDA,
                 exclusions: exclusions,
                 onSubPath: { subPath, subFraction, deltaBytes, deltaItems in
                     runningBytes += deltaBytes
@@ -243,7 +245,7 @@ actor JunkCleanerService {
 
     /// Discovers strictly rebuildable cache, log, and cloud-media folders across major IM / chat apps
     /// (DingTalk, Telegram, WeChat Temp, WeCom, Lark/Feishu, WhatsApp) while NEVER touching chat databases.
-    private nonisolated static func discoverIMSafeCachePaths(home: String) -> [String] {
+    private nonisolated static func discoverIMSafeCachePaths(home: String, hasFDA: Bool) -> [String] {
         let fm = FileManager.default
         var paths: [String] = []
         var seen = Set<String>()
@@ -255,14 +257,14 @@ actor JunkCleanerService {
         }
 
         // 1. DingTalk (modern sandboxed + legacy)
-        let dingTalkRoots = [
-            "\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Application Support/DingTalkMac",
-            "\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/Library/Application Support/DingTalkMac",
-            "\(home)/Library/Application Support/DingTalkMac"
-        ]
-        addIfExists("\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/tmp")
-        addIfExists("\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/WebKit")
-        addIfExists("\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/tmp")
+        var dingTalkRoots = ["\(home)/Library/Application Support/DingTalkMac"]
+        if hasFDA {
+            dingTalkRoots.insert("\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/Library/Application Support/DingTalkMac", at: 0)
+            dingTalkRoots.insert("\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Application Support/DingTalkMac", at: 0)
+            addIfExists("\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/tmp")
+            addIfExists("\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/WebKit")
+            addIfExists("\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/tmp")
+        }
         let dingTopSafe = ["log", "holmeslogs", "image_translate_cache"]
         let dingAcctSafe = ["resource_cache", "EAppFiles", "ImageFiles", "VideoFiles", "theme_cache", "BILogStorage"]
         for root in dingTalkRoots {
@@ -279,34 +281,36 @@ actor JunkCleanerService {
             }
         }
 
-        // 2. Telegram macOS (App Store & Direct builds): cloud-synced media cache + logs
-        let tgRoot = "\(home)/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram"
-        for channel in ["appstore", "stable", "beta"] {
-            let base = "\(tgRoot)/\(channel)"
-            addIfExists("\(base)/logs")
-            if let entries = try? fm.contentsOfDirectory(atPath: base) {
-                for entry in entries where entry.hasPrefix("account-") {
-                    addIfExists("\(base)/\(entry)/postbox/media")
-                    addIfExists("\(base)/\(entry)/postbox/temp")
-                }
-            }
-        }
-
-        // 3. WeChat / WeCom temp & logs (never touches Message/*.db)
-        let wechatAppSup = "\(home)/Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat"
-        if let vers = try? fm.contentsOfDirectory(atPath: wechatAppSup) {
-            for v in vers where !v.hasPrefix(".") {
-                let vDir = "\(wechatAppSup)/\(v)"
-                if let accts = try? fm.contentsOfDirectory(atPath: vDir) {
-                    for acct in accts where acct.count >= 16 {
-                        addIfExists("\(vDir)/\(acct)/Temp")
-                        addIfExists("\(vDir)/\(acct)/Message/MessageTemp")
+        if hasFDA {
+            // 2. Telegram macOS (App Store & Direct builds): cloud-synced media cache + logs
+            let tgRoot = "\(home)/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram"
+            for channel in ["appstore", "stable", "beta"] {
+                let base = "\(tgRoot)/\(channel)"
+                addIfExists("\(base)/logs")
+                if let entries = try? fm.contentsOfDirectory(atPath: base) {
+                    for entry in entries where entry.hasPrefix("account-") {
+                        addIfExists("\(base)/\(entry)/postbox/media")
+                        addIfExists("\(base)/\(entry)/postbox/temp")
                     }
                 }
             }
+
+            // 3. WeChat / WeCom temp & logs (never touches Message/*.db)
+            let wechatAppSup = "\(home)/Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat"
+            if let vers = try? fm.contentsOfDirectory(atPath: wechatAppSup) {
+                for v in vers where !v.hasPrefix(".") {
+                    let vDir = "\(wechatAppSup)/\(v)"
+                    if let accts = try? fm.contentsOfDirectory(atPath: vDir) {
+                        for acct in accts where acct.count >= 16 {
+                            addIfExists("\(vDir)/\(acct)/Temp")
+                            addIfExists("\(vDir)/\(acct)/Message/MessageTemp")
+                        }
+                    }
+                }
+            }
+            addIfExists("\(home)/Library/Containers/com.tencent.WeWorkMac/Data/Library/Application Support/WXWork/Temp")
+            addIfExists("\(home)/Library/Containers/com.tencent.WeWorkMac/Data/Library/Application Support/WXWork/Log")
         }
-        addIfExists("\(home)/Library/Containers/com.tencent.WeWorkMac/Data/Library/Application Support/WXWork/Temp")
-        addIfExists("\(home)/Library/Containers/com.tencent.WeWorkMac/Data/Library/Application Support/WXWork/Log")
 
         // 4. Lark / Feishu & WhatsApp caches/logs
         for larkName in ["LarkShell", "Feishu", "Lark"] {
@@ -315,8 +319,10 @@ actor JunkCleanerService {
                 addIfExists("\(larkDir)/\(sub)")
             }
         }
-        addIfExists("\(home)/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Logs")
-        addIfExists("\(home)/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Library/Caches")
+        if hasFDA {
+            addIfExists("\(home)/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Logs")
+            addIfExists("\(home)/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Library/Caches")
+        }
 
         return paths
     }
@@ -350,7 +356,7 @@ actor JunkCleanerService {
 
     /// Discovers creative & video editor rebuildable caches (JianyingPro / CapCut Cache, CEF, Log — never Projects;
     /// Adobe Media Cache / Common Caches; OBS / Insta360 logs).
-    private nonisolated static func discoverCreativeMediaCaches(home: String) -> [String] {
+    private nonisolated static func discoverCreativeMediaCaches(home: String, hasFDA: Bool) -> [String] {
         let fm = FileManager.default
         var paths: [String] = []
         var seen = Set<String>()
@@ -362,13 +368,15 @@ actor JunkCleanerService {
             }
         }
 
-        // JianyingPro & CapCut (direct + App Store container) — strictly skips `Projects` user drafts!
-        let jyRoots = [
+        // JianyingPro & CapCut (direct + App Store container when FDA is granted) — strictly skips `Projects` user drafts!
+        var jyRoots = [
             "\(home)/Movies/JianyingPro/User Data",
-            "\(home)/Movies/CapCut/User Data",
-            "\(home)/Library/Containers/com.lemon.lvpro/Data/Movies/JianyingPro/User Data",
-            "\(home)/Library/Containers/com.lemon.lvoverseas/Data/Movies/CapCut/User Data"
+            "\(home)/Movies/CapCut/User Data"
         ]
+        if hasFDA {
+            jyRoots.append("\(home)/Library/Containers/com.lemon.lvpro/Data/Movies/JianyingPro/User Data")
+            jyRoots.append("\(home)/Library/Containers/com.lemon.lvoverseas/Data/Movies/CapCut/User Data")
+        }
         for root in jyRoots {
             for sub in ["Cache", "CEF", "Log", "Logs", "Temp"] {
                 addIfDir("\(root)/\(sub)")
@@ -395,7 +403,7 @@ actor JunkCleanerService {
     /// desktop apps & IDEs (`~/Library/Application Support/<App>/...`, JetBrains, Electron Partitions,
     /// `Service Worker/CacheStorage`, updater download caches, sandbox `Containers/*/Data/Library/Caches`,
     /// and third-party `Group Containers`). Never touches Apple system containers, databases, cookies, or configs.
-    private nonisolated static func discoverThirdPartyAppCachePaths(home: String) -> [String] {
+    private nonisolated static func discoverThirdPartyAppCachePaths(home: String, hasFDA: Bool) -> [String] {
         let fm = FileManager.default
         var paths: [String] = []
         var seen = Set<String>()
@@ -467,35 +475,37 @@ actor JunkCleanerService {
             }
         }
 
-        // 3. Third-party sandboxed app caches, tmp, WebKit & Logs in ~/Library/Containers/<id>/Data/...
-        let containersRoot = "\(home)/Library/Containers"
-        let excludedContainers: Set<String> = [
-            "com.tencent.xinwechat",
-            "com.tencent.weworkmac",
-            "com.tencent.qq",
-            "5zsl2cju2t.com.dingtalk.mac",
-            "com.alibaba.dingtalkmac",
-            "com.popmac.app"
-        ]
-        if let containers = try? fm.contentsOfDirectory(atPath: containersRoot) {
-            for container in containers {
-                let lower = container.lowercased()
-                if container.hasPrefix(".") || lower.hasPrefix("com.apple.") || excludedContainers.contains(lower) {
-                    continue
+        // 3. Third-party sandboxed app caches, tmp, WebKit & Logs in ~/Library/Containers/<id>/Data/... (requires FDA to avoid per-container macOS 15 TCC popups)
+        if hasFDA {
+            let containersRoot = "\(home)/Library/Containers"
+            let excludedContainers: Set<String> = [
+                "com.tencent.xinwechat",
+                "com.tencent.weworkmac",
+                "com.tencent.qq",
+                "5zsl2cju2t.com.dingtalk.mac",
+                "com.alibaba.dingtalkmac",
+                "com.popmac.app"
+            ]
+            if let containers = try? fm.contentsOfDirectory(atPath: containersRoot) {
+                for container in containers {
+                    let lower = container.lowercased()
+                    if container.hasPrefix(".") || lower.hasPrefix("com.apple.") || excludedContainers.contains(lower) {
+                        continue
+                    }
+                    let dataRoot = "\(containersRoot)/\(container)/Data"
+                    addIfDirExists("\(dataRoot)/Library/Caches")
+                    addIfDirExists("\(dataRoot)/tmp")
+                    addIfDirExists("\(dataRoot)/Library/WebKit")
+                    addIfDirExists("\(dataRoot)/Library/Logs")
                 }
-                let dataRoot = "\(containersRoot)/\(container)/Data"
-                addIfDirExists("\(dataRoot)/Library/Caches")
-                addIfDirExists("\(dataRoot)/tmp")
-                addIfDirExists("\(dataRoot)/Library/WebKit")
-                addIfDirExists("\(dataRoot)/Library/Logs")
             }
-        }
 
-        // WPS Office sandbox caches/logs (never touches user documents)
-        let wpsKingsoft = "\(home)/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/office6"
-        addIfDirExists("\(wpsKingsoft)/logs")
-        addIfDirExists("\(wpsKingsoft)/cache")
-        addIfDirExists("\(wpsKingsoft)/res/cache")
+            // WPS Office sandbox caches/logs (never touches user documents)
+            let wpsKingsoft = "\(home)/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/office6"
+            addIfDirExists("\(wpsKingsoft)/logs")
+            addIfDirExists("\(wpsKingsoft)/cache")
+            addIfDirExists("\(wpsKingsoft)/res/cache")
+        }
 
         // 4. Third-party ~/Library/WebKit/* and ~/Library/HTTPStorages/* (excluding Apple system bundles)
         for libBucket in ["WebKit", "HTTPStorages"] {
@@ -511,17 +521,19 @@ actor JunkCleanerService {
             }
         }
 
-        // 5. Third-party Group Containers Caches / Logs (excluding Apple & already-covered IM groups)
-        let groupRoot = "\(home)/Library/Group Containers"
-        if let groups = try? fm.contentsOfDirectory(atPath: groupRoot) {
-            for grp in groups {
-                let lower = grp.lowercased()
-                if grp.hasPrefix(".") || lower.contains("com.apple.") || lower.hasPrefix("apple.")
-                    || lower.contains("telegram") || lower.contains("whatsapp") {
-                    continue
+        // 5. Third-party Group Containers Caches / Logs (requires FDA to avoid macOS group-container TCC popups)
+        if hasFDA {
+            let groupRoot = "\(home)/Library/Group Containers"
+            if let groups = try? fm.contentsOfDirectory(atPath: groupRoot) {
+                for grp in groups {
+                    let lower = grp.lowercased()
+                    if grp.hasPrefix(".") || lower.contains("com.apple.") || lower.hasPrefix("apple.")
+                        || lower.contains("telegram") || lower.contains("whatsapp") {
+                        continue
+                    }
+                    addIfDirExists("\(groupRoot)/\(grp)/Library/Caches")
+                    addIfDirExists("\(groupRoot)/\(grp)/Logs")
                 }
-                addIfDirExists("\(groupRoot)/\(grp)/Library/Caches")
-                addIfDirExists("\(groupRoot)/\(grp)/Logs")
             }
         }
 
@@ -555,7 +567,7 @@ actor JunkCleanerService {
         return paths
     }
 
-    private func buildSpecs(home: String) -> [CategorySpec] {
+    private nonisolated static func buildSpecs(home: String, hasFDA: Bool) -> [CategorySpec] {
         [
             CategorySpec(
                 id: "user_caches",
@@ -618,7 +630,7 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.coralTint,
                 safety: .userData,
                 requiresFDA: true,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: ["\(home)/.Trash"],
                 directPaths: [],
                 fileExtensionsFilter: nil,
@@ -650,7 +662,7 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.blueTint,
                 safety: .caution,
                 requiresFDA: true,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: [
                     "\(home)/Library/Mail Downloads",
                     "\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"
@@ -675,9 +687,9 @@ actor JunkCleanerService {
                     "\(home)/Library/iTunes/iPhone Software Updates",
                     "\(home)/Library/iTunes/iPad Software Updates"
                 ],
-                directPaths: [
+                directPaths: hasFDA ? [
                     "\(home)/Pictures/iPod Photo Cache"
-                ],
+                ] : [],
                 fileExtensionsFilter: nil,
                 minAgeDays: nil
             ),
@@ -717,9 +729,9 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.blueTint,
                 safety: .safe,
                 requiresFDA: false,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: [],
-                directPaths: Self.discoverThirdPartyAppCachePaths(home: home),
+                directPaths: Self.discoverThirdPartyAppCachePaths(home: home, hasFDA: hasFDA),
                 fileExtensionsFilter: nil,
                 minAgeDays: nil
             ),
@@ -733,9 +745,9 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.purpleTint,
                 safety: .safe,
                 requiresFDA: false,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: [],
-                directPaths: Self.discoverCreativeMediaCaches(home: home),
+                directPaths: Self.discoverCreativeMediaCaches(home: home, hasFDA: hasFDA),
                 fileExtensionsFilter: nil,
                 minAgeDays: nil
             ),
@@ -749,17 +761,18 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.primaryTint,
                 safety: .caution,
                 requiresFDA: true,
-                defaultSelected: false,
-                childScanRoots: [
+                defaultSelected: true,
+                childScanRoots: (hasFDA ? [
                     "\(home)/Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
                     "\(home)/Library/Containers/com.tencent.WeWorkMac/Data/Library/Caches",
                     "\(home)/Library/Containers/com.tencent.qq/Data/Library/Caches",
                     "\(home)/Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Caches",
-                    "\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/Library/Caches",
+                    "\(home)/Library/Containers/com.alibaba.DingTalkMac/Data/Library/Caches"
+                ] : []) + [
                     "\(home)/Library/Caches/com.alibaba.DingTalkMac",
                     "\(home)/Library/Caches/com.electron.lark"
                 ],
-                directPaths: Self.discoverIMSafeCachePaths(home: home),
+                directPaths: Self.discoverIMSafeCachePaths(home: home, hasFDA: hasFDA),
                 fileExtensionsFilter: nil,
                 minAgeDays: nil
             ),
@@ -832,7 +845,7 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.purpleTint,
                 safety: .safe,
                 requiresFDA: false,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: [
                     "\(home)/Library/Caches/pip",
                     "\(home)/Library/Caches/uv",
@@ -868,18 +881,19 @@ actor JunkCleanerService {
                 iconBg: PulseTheme.coralTint,
                 safety: .caution,
                 requiresFDA: false,
-                defaultSelected: false,
+                defaultSelected: true,
                 childScanRoots: [
                     "\(home)/Library/Caches/ms-playwright",
                     "\(home)/Library/Caches/electron",
                     "\(home)/Library/Caches/electron-builder",
                     "\(home)/Library/Caches/node-gyp"
                 ],
-                directPaths: Self.discoverSafeDotCachePaths(home: home) + [
+                directPaths: Self.discoverSafeDotCachePaths(home: home) + (hasFDA ? [
                     "\(home)/Library/Containers/com.docker.docker/Data/cache",
                     "\(home)/Library/Containers/com.docker.docker/Data/log",
                     "\(home)/Library/Containers/com.docker.docker/Data/tmp",
-                    "\(home)/Library/Group Containers/group.com.docker/Caches",
+                    "\(home)/Library/Group Containers/group.com.docker/Caches"
+                ] : []) + [
                     "\(home)/.docker/cli-plugins/.cache",
                     "\(home)/.docker/buildx/cache",
                     "\(home)/.orbstack/log",
@@ -895,13 +909,77 @@ actor JunkCleanerService {
         ]
     }
 
+    nonisolated static func serializeCategories(_ categories: [JunkCategory]) -> [PersistedJunkCategoryRecord] {
+        categories.map { cat in
+            PersistedJunkCategoryRecord(
+                id: cat.id,
+                isSelected: cat.isSelected,
+                items: cat.items,
+                accessDenied: cat.accessDenied
+            )
+        }
+    }
+
+    nonisolated static func restoreCategories(_ records: [PersistedJunkCategoryRecord]) -> [JunkCategory] {
+        guard !records.isEmpty else { return [] }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let hasFDA = PermissionService.hasFullDiskAccess()
+        let specsByID = Dictionary(
+            uniqueKeysWithValues: buildSpecs(home: home, hasFDA: hasFDA).map { ($0.id, $0) }
+        )
+        var restored: [JunkCategory] = []
+        restored.reserveCapacity(records.count)
+
+        for rec in records {
+            guard let spec = specsByID[rec.id] else { continue }
+            let liveItems = rec.items.filter { Darwin.access($0.path, F_OK) == 0 }
+            let total = liveItems.reduce(0) { $0 + $1.size }
+            let hasSelected = rec.isSelected && liveItems.contains(where: \.isSelected)
+            restored.append(JunkCategory(
+                id: spec.id,
+                title: spec.title,
+                subtitle: spec.subtitle,
+                group: spec.group,
+                icon: spec.icon,
+                iconColor: spec.iconColor,
+                iconBg: spec.iconBg,
+                safety: spec.safety,
+                requiresFDA: spec.requiresFDA,
+                isSelected: hasSelected,
+                items: liveItems,
+                totalSize: total,
+                accessDenied: rec.accessDenied && liveItems.isEmpty
+            ))
+        }
+        return restored
+    }
+
     // MARK: - Scanner
 
     private func scanCategory(
         spec: CategorySpec,
+        hasFDA: Bool,
         exclusions: [String],
         onSubPath: ((String, Double, Int64, Int) -> Void)? = nil
     ) -> JunkCategory {
+        // Without Full Disk Access, skip probing TCC-gated Trash / Mail / iOS Backup roots so macOS never bombards with popups
+        if !hasFDA && spec.requiresFDA && spec.id != "wechat_im_caches" {
+            return JunkCategory(
+                id: spec.id,
+                title: spec.title,
+                subtitle: spec.subtitle,
+                group: spec.group,
+                icon: spec.icon,
+                iconColor: spec.iconColor,
+                iconBg: spec.iconBg,
+                safety: spec.safety,
+                requiresFDA: true,
+                isSelected: false,
+                items: [],
+                totalSize: 0,
+                accessDenied: true
+            )
+        }
         let fm = FileManager.default
         var items: [JunkItem] = []
         var accessDenied = false
@@ -1009,7 +1087,7 @@ actor JunkCleanerService {
             isSelected: defaultSelected,
             items: items,
             totalSize: total,
-            accessDenied: accessDenied && items.isEmpty
+            accessDenied: (accessDenied || (!hasFDA && spec.requiresFDA)) && items.isEmpty
         )
     }
 

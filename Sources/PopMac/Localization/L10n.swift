@@ -100,30 +100,59 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
 
 final class L10n: ObservableObject {
     static let shared = L10n()
-    private static let storageKey = "popmac.language.v1"
+    private static let legacyStorageKey = "popmac.language.v1"
+    private static let manualOverrideKey = "popmac.language.manual.v2"
 
     /// Thread-safe snapshot for background actors/services.
     nonisolated(unsafe) static var current: AppLanguage = AppLanguage.detectSystemLanguage()
 
+    /// True by default: automatically follows macOS system language unless user explicitly overrides.
+    @Published private(set) var followsSystemLanguage: Bool
+
     @Published var language: AppLanguage {
         didSet {
             Self.current = language
-            UserDefaults.standard.set(language.rawValue, forKey: Self.storageKey)
         }
     }
 
     private init() {
-        if let raw = UserDefaults.standard.string(forKey: Self.storageKey),
+        // Remove legacy v1 key which locked first-launch system language permanently
+        UserDefaults.standard.removeObject(forKey: Self.legacyStorageKey)
+
+        if let raw = UserDefaults.standard.string(forKey: Self.manualOverrideKey),
            let saved = AppLanguage(rawValue: raw) {
+            self.followsSystemLanguage = false
             self.language = saved
             Self.current = saved
         } else {
-            // First launch: follow macOS system preferred language, fallback to English.
             let detected = AppLanguage.detectSystemLanguage()
+            self.followsSystemLanguage = true
             self.language = detected
             Self.current = detected
-            UserDefaults.standard.set(detected.rawValue, forKey: Self.storageKey)
         }
+    }
+
+    func applyManualLanguage(_ lang: AppLanguage) {
+        followsSystemLanguage = false
+        UserDefaults.standard.set(lang.rawValue, forKey: Self.manualOverrideKey)
+        language = lang
+    }
+
+    func applySystemLanguage() {
+        followsSystemLanguage = true
+        UserDefaults.standard.removeObject(forKey: Self.manualOverrideKey)
+        language = AppLanguage.detectSystemLanguage()
+    }
+
+    @discardableResult
+    func refreshIfFollowingSystem() -> AppLanguage? {
+        guard followsSystemLanguage else { return nil }
+        let detected = AppLanguage.detectSystemLanguage()
+        if language != detected {
+            language = detected
+            return detected
+        }
+        return nil
     }
 
     static func setLanguage(_ lang: AppLanguage) {
@@ -380,6 +409,9 @@ final class L10n: ObservableObject {
         ],
 
         // Navigation Items
+        "nav.home": [
+            .en: "Quick Check", .zhHans: "一键体检", .zhHant: "一鍵體檢", .ja: "一括診断", .de: "Schnell-Check", .ko: "원클릭 점검", .fr: "Bilan rapide"
+        ],
         "nav.cleaner": [
             .en: "Space Cleaner", .zhHans: "空间清理", .zhHant: "空間清理", .ja: "ストレージ整理", .de: "Speicherbereinigung", .ko: "공간 정리", .fr: "Nettoyage"
         ],

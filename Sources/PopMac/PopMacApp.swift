@@ -264,11 +264,13 @@ private struct PopMacMenuCommands: Commands {
 
         // Features menu: direct access to every tool and sub-tab
         CommandMenu(L10n.t("menu.features")) {
-            Button(L10n.t("nav.resources")) {
+            Button(L10n.t("nav.home")) {
                 PopMacWindowRouter.bringMainWindowToFront()
-                viewModel.selectedSection = .resources
+                viewModel.selectedSection = .home
             }
             .keyboardShortcut("1", modifiers: .command)
+
+            Divider()
 
             Button(L10n.t("nav.cleaner")) {
                 PopMacWindowRouter.bringMainWindowToFront()
@@ -295,17 +297,11 @@ private struct PopMacMenuCommands: Commands {
 
             Divider()
 
-            Button(L10n.t("nav.uninstaller")) {
-                PopMacWindowRouter.bringMainWindowToFront()
-                viewModel.selectedSection = .uninstaller
-            }
-            .keyboardShortcut("3", modifiers: .command)
-
             Button(L10n.t("nav.risk")) {
                 PopMacWindowRouter.bringMainWindowToFront()
                 viewModel.openSecurityTab(.risk)
             }
-            .keyboardShortcut("4", modifiers: .command)
+            .keyboardShortcut("3", modifiers: .command)
 
             Button(L10n.t("security.tab.privacy")) {
                 PopMacWindowRouter.bringMainWindowToFront()
@@ -322,17 +318,31 @@ private struct PopMacMenuCommands: Commands {
 
             Divider()
 
-            Button(L10n.t("nav.aiAssistant")) {
+            Button(L10n.t("nav.uninstaller")) {
                 PopMacWindowRouter.bringMainWindowToFront()
-                viewModel.selectedSection = .aiAssistant
+                viewModel.selectedSection = .uninstaller
+            }
+            .keyboardShortcut("4", modifiers: .command)
+
+            Button(L10n.t("nav.resources")) {
+                PopMacWindowRouter.bringMainWindowToFront()
+                viewModel.selectedSection = .resources
             }
             .keyboardShortcut("5", modifiers: .command)
+
+            Divider()
 
             Button(L10n.t("nav.logs")) {
                 PopMacWindowRouter.bringMainWindowToFront()
                 viewModel.selectedSection = .logs
             }
             .keyboardShortcut("6", modifiers: .command)
+
+            Button(L10n.t("nav.aiAssistant")) {
+                PopMacWindowRouter.bringMainWindowToFront()
+                viewModel.selectedSection = .aiAssistant
+            }
+            .keyboardShortcut("7", modifiers: .command)
         }
 
         // Monitors & Quick Actions menu
@@ -387,12 +397,22 @@ private struct PopMacMenuCommands: Commands {
 
     @ViewBuilder
     private var languageButtons: some View {
+        Button {
+            viewModel.selectSystemLanguage()
+            MainMenuLocalizer.scheduleApply()
+        } label: {
+            let prefix = l10n.followsSystemLanguage ? "✓ " : "    "
+            Text("\(prefix)🌐 \(L10n.t("settings.followSystem"))")
+        }
+
+        Divider()
+
         ForEach(AppLanguage.allCases) { lang in
             Button {
-                L10n.setLanguage(lang)
+                viewModel.selectManualLanguage(lang)
                 MainMenuLocalizer.scheduleApply()
             } label: {
-                let prefix = l10n.language == lang ? "✓ " : "    "
+                let prefix = (!l10n.followsSystemLanguage && l10n.language == lang) ? "✓ " : "    "
                 Text("\(prefix)\(lang.flagEmoji) \(lang.nativeName)")
             }
         }

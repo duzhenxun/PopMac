@@ -7,7 +7,7 @@ import Vision
 
 // MARK: - Similar Photo Models
 
-enum SimilarPhotoSensitivity: String, CaseIterable, Identifiable, Sendable {
+enum SimilarPhotoSensitivity: String, Codable, CaseIterable, Identifiable, Sendable {
     case strict
     case balanced
     case loose
@@ -82,7 +82,7 @@ enum SimilarPhotoSensitivity: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct SimilarPhotoItem: Identifiable, Hashable, Sendable {
+struct SimilarPhotoItem: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let url: URL
     let name: String
@@ -105,7 +105,7 @@ struct SimilarPhotoItem: Identifiable, Hashable, Sendable {
     }
 }
 
-struct SimilarPhotoGroup: Identifiable, Hashable, Sendable {
+struct SimilarPhotoGroup: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var photos: [SimilarPhotoItem]
     let averageSimilarityPercent: Int

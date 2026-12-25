@@ -169,11 +169,12 @@ actor LiveTelemetryCollector {
 
         // 4. Disk capacity (cached 10s unless forced) + Real-Time Disk I/O throughput (sampled every tick)
         let nowUptime = ProcessInfo.processInfo.systemUptime
-        if forceDiskCapacity || (includeDisk && (nowUptime - lastDiskCapacitySampleAt >= 10.0 || snap.diskTotalBytes == 0)) {
-            let cap = sampleDiskCapacity()
+        // 4. Disk capacity + I/O
+        if forceDiskCapacity || snap.diskTotalBytes == 0 || (includeDisk && nowUptime - lastDiskCapacitySampleAt >= 10.0) {
+            let cap = Self.readDiskCapacity()
             snap.diskTotalBytes = cap.total
             snap.diskAvailableBytes = cap.available
-            snap.diskUsedBytes = max(0, cap.total - cap.available)
+            snap.diskUsedBytes = cap.used
             lastDiskCapacitySampleAt = nowUptime
         }
         if includeDisk {
@@ -384,15 +385,20 @@ actor LiveTelemetryCollector {
 
     // MARK: Disk Capacity + Real-Time I/O via IOBlockStorageDriver
 
-    private func sampleDiskCapacity() -> (total: Int64, available: Int64) {
+    nonisolated static func readDiskCapacity() -> (total: Int64, available: Int64, used: Int64) {
         var totalCap: Int64 = 0
         var availCap: Int64 = 0
         let url = URL(fileURLWithPath: NSHomeDirectory())
-        if let vals = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]) {
+        if let vals = try? url.resourceValues(forKeys: [
+            .volumeTotalCapacityKey,
+            .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey
+        ]) {
             totalCap = Int64(vals.volumeTotalCapacity ?? 0)
-            availCap = vals.volumeAvailableCapacityForImportantUsage ?? 0
+            let important = vals.volumeAvailableCapacityForImportantUsage ?? 0
+            availCap = important > 0 ? important : Int64(vals.volumeAvailableCapacity ?? 0)
         }
-        return (totalCap, availCap)
+        return (totalCap, availCap, max(0, totalCap - availCap))
     }
 
     private func sampleDiskIO() -> (readMBps: Double, writeMBps: Double) {
