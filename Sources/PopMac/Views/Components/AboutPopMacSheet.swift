@@ -116,6 +116,13 @@ struct AboutPopMacSheet: View {
             statusPill(icon: "checkmark.shield", text: L10n.t("update.verifying"), tint: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
         case .installing:
             statusPill(icon: "shippingbox", text: L10n.t("update.installing"), tint: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
+        case .readyToRestart:
+            PrimaryGreenButton(
+                title: L10n.t("update.pill.clickToRestart"),
+                icon: "arrow.down.circle.fill"
+            ) {
+                viewModel.confirmRestartToApplyUpdate()
+            }
         case .relaunching:
             statusPill(icon: "arrow.clockwise", text: L10n.t("update.relaunching"), tint: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
         case .idle:

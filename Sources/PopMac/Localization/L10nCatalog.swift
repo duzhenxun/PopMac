@@ -2236,6 +2236,271 @@ enum L10nCatalog {
                 .de: "AUTO",
                 .ko: "자동",
                 .fr: "AUTO"
+            ],
+
+            // Top-Bar Staged Update Pill & Changelog Popover
+            "update.pill.clickToRestart": [
+                .en: "Click to Restart & Update",
+                .zhHans: "点击重启以更新",
+                .zhHant: "點擊重啟以更新",
+                .ja: "クリックして再起動・更新",
+                .de: "Neu starten & aktualisieren",
+                .ko: "클릭하여 재시작 및 업데이트",
+                .fr: "Redémarrer pour mettre à jour"
+            ],
+            "update.pill.downloadingFmt": [
+                .en: "Preparing update %d%%",
+                .zhHans: "正在准备更新 %d%%",
+                .zhHant: "正在準備更新 %d%%",
+                .ja: "更新を準備中 %d%%",
+                .de: "Update wird geladen %d%%",
+                .ko: "업데이트 준비 중 %d%%",
+                .fr: "Préparation %d%%"
+            ],
+            "update.pill.current": [
+                .en: "current",
+                .zhHans: "当前",
+                .zhHant: "目前",
+                .ja: "現在",
+                .de: "aktuell",
+                .ko: "현재",
+                .fr: "actuel"
+            ],
+            "update.pill.latest": [
+                .en: "latest",
+                .zhHans: "最新",
+                .zhHant: "最新",
+                .ja: "最新",
+                .de: "neu",
+                .ko: "최신",
+                .fr: "nouveau"
+            ],
+            "update.pill.publishedFmt": [
+                .en: "Published on %@",
+                .zhHans: "发布于 %@",
+                .zhHant: "發佈於 %@",
+                .ja: "%@ 公開",
+                .de: "Veröffentlicht am %@",
+                .ko: "%@ 배포",
+                .fr: "Publié le %@"
+            ],
+            "update.pill.summaryHeader": [
+                .en: "What's New · Top 3 Highlights",
+                .zhHans: "更新摘要 · 最多 3 条",
+                .zhHant: "更新摘要 · 最多 3 條",
+                .ja: "主な更新内容（最大3件）",
+                .de: "Neuigkeiten · Top 3",
+                .ko: "업데이트 요약 · 최대 3개",
+                .fr: "Nouveautés · 3 points clés"
+            ],
+            "update.pill.viewFullNotes": [
+                .en: "View full release notes",
+                .zhHans: "查看完整更新说明",
+                .zhHant: "檢視完整更新說明",
+                .ja: "リリースノート全文を見る",
+                .de: "Vollständige Versionshinweise",
+                .ko: "전체 릴리스 노트 보기",
+                .fr: "Voir les notes complètes"
+            ],
+            "update.pill.restartNowBtn": [
+                .en: "Restart Now",
+                .zhHans: "立即重启",
+                .zhHant: "立即重啟",
+                .ja: "今すぐ再起動",
+                .de: "Jetzt neu starten",
+                .ko: "지금 재시작",
+                .fr: "Redémarrer"
+            ],
+            "update.sidebar.readySubFmt": [
+                .en: "Version v%@ is ready",
+                .zhHans: "新版本 v%@ 已就绪",
+                .zhHant: "新版本 v%@ 已就緒",
+                .ja: "新バージョン v%@ 準備完了",
+                .de: "Version v%@ ist bereit",
+                .ko: "새 버전 v%@ 준비 완료",
+                .fr: "Version v%@ prête"
+            ],
+            "update.sidebar.downloadingSubFmt": [
+                .en: "Downloading v%@ in background",
+                .zhHans: "正在后台下载 v%@",
+                .zhHant: "正在背景下載 v%@",
+                .ja: "バックグラウンドで v%@ を取得中",
+                .de: "v%@ wird im Hintergrund geladen",
+                .ko: "백그라운드에서 v%@ 다운로드 중",
+                .fr: "Téléchargement de v%@"
+            ],
+            "update.popover.readyTitle": [
+                .en: "New Update Ready to Install",
+                .zhHans: "新版本已准备就绪",
+                .zhHant: "新版本已準備就緒",
+                .ja: "新しい更新の準備が完了しました",
+                .de: "Neues Update ist bereit",
+                .ko: "새 업데이트 설치 준비 완료",
+                .fr: "Mise à jour prête à installer"
+            ],
+            "update.readyToastFmt": [
+                .en: "PopMac v%@ is ready — click 'Click to Restart & Update' at top-right anytime.",
+                .zhHans: "新版本 v%@ 已在后台准备就绪，随时点击右上角「点击重启以更新」即可生效",
+                .zhHant: "新版本 v%@ 已在背景準備就緒，點擊右上角「點擊重啟以更新」即可生效",
+                .ja: "新バージョン v%@ の準備が完了しました。右上のボタンから再起動して更新できます。",
+                .de: "Version v%@ ist bereit — oben rechts klicken, um neu zu starten.",
+                .ko: "새 버전 v%@ 준비 완료 — 우측 상단 버튼을 눌러 재시작하세요.",
+                .fr: "La v%@ est prête — cliquez en haut à droite pour redémarrer."
+            ],
+
+            // TCC Ghost Residuals & Startup Overview in Risk Detection & Quick Check
+            "risk.tcc.ghostFindingTitleFmt": [
+                .en: "%d uninstalled apps still hold ghost entries in TCC privacy database",
+                .zhHans: "检测到 %d 款已卸载应用的隐私权限数据库幽灵残留",
+                .zhHant: "偵測到 %d 款已解除安裝應用的隱私權限資料庫幽靈殘留",
+                .ja: "削除済みアプリ %d 件の権限レコードが TCC DB に残存",
+                .de: "%d deinstallierte Apps haben verwaiste Einträge in der TCC-Datenbank",
+                .ko: "삭제된 앱 %d개의 권한 레코드가 TCC DB에 유령 잔류 중",
+                .fr: "%d apps désinstallées ont encore des entrées fantômes dans TCC.db"
+            ],
+            "risk.tcc.ghostFindingAdvice": [
+                .en: "Open Privacy Permissions → Ghost DB Residuals to reset stale TCC entries.",
+                .zhHans: "前往「隐私权限 → 数据库幽灵残留」一键清理已卸载软件残留记录。",
+                .zhHant: "前往「隱私權限 → 資料庫幽靈殘留」一鍵清理已卸載軟體殘留紀錄。",
+                .ja: "「プライバシー権限 → DB残存レコード」から一括リセットできます。",
+                .de: "Unter „Datenschutz → Verwaiste DB-Einträge“ bereinigen.",
+                .ko: "'개인정보 권한 → DB 유령 잔류'에서 일괄 초기화하세요.",
+                .fr: "Ouvrez Confidentialité → Entrées fantômes pour nettoyer TCC.db."
+            ],
+            "risk.gotoPrivacyGhosts": [
+                .en: "Clean Ghost Entries",
+                .zhHans: "去清理幽灵残留",
+                .zhHant: "去清理幽靈殘留",
+                .ja: "残存レコードを整理",
+                .de: "Einträge bereinigen",
+                .ko: "유령 잔류 정리",
+                .fr: "Nettoyer les résidus"
+            ],
+            "risk.startup.orphanFindingTitleFmt": [
+                .en: "%d orphan LaunchAgent startup plists point to missing binaries",
+                .zhHans: "检测到 %d 项已卸载软件遗留的失效开机启动配置",
+                .zhHant: "偵測到 %d 項已解除安裝軟體遺留的失效開機啟動設定",
+                .ja: "実行ファイルが失われた孤立起動設定（LaunchAgent）が %d 件残存",
+                .de: "%d verwaiste Autostart-Plists verweisen auf fehlende Programme",
+                .ko: "실행 파일이 없는 고아 시작 항목(LaunchAgent) %d개 발견",
+                .fr: "%d fichiers LaunchAgent orphelins pointent vers des binaires absents"
+            ],
+            "risk.startup.orphanFindingAdvice": [
+                .en: "Open Startup Items to remove leftover orphan LaunchAgent configurations in one click.",
+                .zhHans: "前往「开机启动」可一键清理失效的残留启动项配置。",
+                .zhHant: "前往「開機啟動」可一鍵清理失效的殘留啟動項設定。",
+                .ja: "「起動項目」タブから孤立した起動設定を一括削除できます。",
+                .de: "Unter „Autostart“ verwaiste Einträge mit einem Klick entfernen.",
+                .ko: "'시작 항목' 탭에서 잔류 설정을 한 번에 정리할 수 있습니다.",
+                .fr: "Ouvrez Démarrage pour supprimer ces configurations orphelines."
+            ],
+            "risk.overview.privacyCardTitle": [
+                .en: "Privacy & Ghost DB Residuals",
+                .zhHans: "隐私权限与数据库幽灵残留",
+                .zhHant: "隱私權限與資料庫幽靈殘留",
+                .ja: "プライバシー権限と DB 残存レコード",
+                .de: "Datenschutz & Verwaiste TCC-Einträge",
+                .ko: "개인정보 권한 및 DB 유령 잔류",
+                .fr: "Confidentialité et résidus TCC.db"
+            ],
+            "risk.overview.activeAppsFmt": [
+                .en: "Active Apps %d",
+                .zhHans: "生效中应用 %d",
+                .zhHant: "生效中應用 %d",
+                .ja: "有効アプリ %d",
+                .de: "Aktive Apps %d",
+                .ko: "활성 앱 %d",
+                .fr: "Apps actives %d"
+            ],
+            "risk.overview.ghostAppsFmt": [
+                .en: "Ghost DB Residuals %d",
+                .zhHans: "数据库幽灵残留 %d",
+                .zhHant: "資料庫幽靈殘留 %d",
+                .ja: "DB残存レコード %d",
+                .de: "DB-Geistereinträge %d",
+                .ko: "DB 유령 잔류 %d",
+                .fr: "Résidus fantômes %d"
+            ],
+            "risk.overview.privacyCleanLine": [
+                .en: "No uninstalled ghost TCC records found",
+                .zhHans: "未发现已卸载软件的 TCC 幽灵残留记录",
+                .zhHant: "未發現已卸載軟體的 TCC 幽靈殘留紀錄",
+                .ja: "削除済みアプリの残存 TCC レコードはありません",
+                .de: "Keine verwaisten TCC-Einträge gefunden",
+                .ko: "삭제된 앱의 유령 TCC 레코드가 없습니다",
+                .fr: "Aucun résidu TCC fantôme détecté"
+            ],
+            "risk.overview.viewPrivacyBtn": [
+                .en: "Manage Privacy",
+                .zhHans: "查看隐私权限",
+                .zhHant: "檢視隱私權限",
+                .ja: "権限を管理",
+                .de: "Datenschutz prüfen",
+                .ko: "권한 관리",
+                .fr: "Gérer"
+            ],
+            "risk.overview.startupCardTitle": [
+                .en: "Startup & Background Items",
+                .zhHans: "开机启动与后台常驻项",
+                .zhHant: "開機啟動與背景常駐項",
+                .ja: "起動項目・バックグラウンド常駐",
+                .de: "Autostart & Hintergrunddienste",
+                .ko: "시작 항목 및 백그라운드 상주",
+                .fr: "Éléments de démarrage"
+            ],
+            "risk.overview.startupStatsFmt": [
+                .en: "Total %d · Enabled %d · Running %d",
+                .zhHans: "共 %d 项 · 已启用 %d · 运行中 %d",
+                .zhHant: "共 %d 項 · 已啟用 %d · 執行中 %d",
+                .ja: "計 %d 件 · 有効 %d · 実行中 %d",
+                .de: "Gesamt %d · Aktiv %d · Laufend %d",
+                .ko: "총 %d개 · 활성화 %d · 실행 중 %d",
+                .fr: "Total %d · Activés %d · En cours %d"
+            ],
+            "risk.overview.startupOrphanBadgeFmt": [
+                .en: "%d Orphan",
+                .zhHans: "失效残留 %d",
+                .zhHant: "失效殘留 %d",
+                .ja: "孤立残存 %d",
+                .de: "%d Verwaist",
+                .ko: "잔류 %d",
+                .fr: "%d Orphelin(s)"
+            ],
+            "risk.overview.startupUnsignedBadgeFmt": [
+                .en: "%d Unsigned",
+                .zhHans: "未签名 %d",
+                .zhHant: "未簽名 %d",
+                .ja: "未署名 %d",
+                .de: "%d Unsigniert",
+                .ko: "미서명 %d",
+                .fr: "%d Non signé(s)"
+            ],
+            "risk.overview.manageStartupBtn": [
+                .en: "Manage Startup",
+                .zhHans: "管理开机启动",
+                .zhHant: "管理開機啟動",
+                .ja: "起動項目を管理",
+                .de: "Autostart verwalten",
+                .ko: "시작 항목 관리",
+                .fr: "Gérer le démarrage"
+            ],
+            "home.risk.ghostPillFmt": [
+                .en: "Ghost TCC %d",
+                .zhHans: "幽灵残留 %d",
+                .zhHant: "幽靈殘留 %d",
+                .ja: "権限残存 %d",
+                .de: "TCC-Reste %d",
+                .ko: "유령 권한 %d",
+                .fr: "Résidus TCC %d"
+            ],
+            "home.risk.startupPillFmt": [
+                .en: "Startup %d",
+                .zhHans: "开机启动 %d",
+                .zhHant: "開機啟動 %d",
+                .ja: "起動項目 %d",
+                .de: "Autostart %d",
+                .ko: "시작 항목 %d",
+                .fr: "Démarrage %d"
             ]
         ]
     }

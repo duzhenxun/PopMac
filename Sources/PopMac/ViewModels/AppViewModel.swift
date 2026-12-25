@@ -19,6 +19,7 @@ final class AppViewModel: ObservableObject {
     }
     @Published var activeCleanupTab: StorageCleanupTab = .junk
     @Published var activeSecurityTab: SecurityCenterTab = .risk
+    @Published var preferredTCCFilter: String? = nil
     @Published var completedUnreadSections: Set<NavSection> = []
     @Published var showAboutSheet: Bool = false
     @Published var justUpdatedBannerVersion: String? = nil
@@ -31,6 +32,12 @@ final class AppViewModel: ObservableObject {
     func openSecurityTab(_ tab: SecurityCenterTab) {
         selectedSection = .risk
         activeSecurityTab = tab
+    }
+
+    func openPrivacyGhostResiduals() {
+        preferredTCCFilter = "uninstalled"
+        activeSecurityTab = .privacy
+        selectedSection = .risk
     }
     @Published var followsSystemLanguage: Bool = L10n.shared.followsSystemLanguage
     @Published var language: AppLanguage = L10n.shared.language {
@@ -157,9 +164,14 @@ final class AppViewModel: ObservableObject {
         switch updatePhase {
         case .downloading, .verifying, .installing, .relaunching:
             return true
-        case .idle, .checking:
+        case .idle, .checking, .readyToRestart:
             return false
         }
+    }
+
+    var tccGhostAppCount: Int {
+        guard let entries = riskReport?.tccEntries else { return 0 }
+        return Set(entries.filter { !$0.isInstalled }.map(\.client)).count
     }
 
     // AI Assistant & Configuration State
@@ -553,7 +565,14 @@ final class AppViewModel: ObservableObject {
             group.addTask { await self.scanPorts() }
             group.addTask { await self.scanStartupItems() }
         }
-        if riskReport == nil {
+        let needsGhostMigrationRefresh: Bool = {
+            guard let rep = riskReport else { return true }
+            let hasGhostEntries = rep.tccEntries.contains { !$0.isInstalled }
+            let hasGhostFinding = rep.findings.contains { $0.id == "tcc:ghost_residuals" }
+            let hasWhitelistedGhost = riskWhitelist.contains { $0.findingID == "tcc:ghost_residuals" }
+            return hasGhostEntries && !hasGhostFinding && !hasWhitelistedGhost
+        }()
+        if needsGhostMigrationRefresh {
             await runRiskScan()
         }
         startPeriodicUpdateChecker()
@@ -592,10 +611,18 @@ final class AppViewModel: ObservableObject {
         case .success(let release):
             availableUpdate = release
             if let release {
+                if case .readyToRestart(let staged) = updatePhase,
+                   staged.version == release.version,
+                   FileManager.default.fileExists(atPath: staged.stagedAppPath) {
+                    if manual {
+                        showToast(L10n.fmt("update.readyToastFmt", release.version))
+                    }
+                    return
+                }
                 if manual {
                     showToast(L10n.fmt("update.foundToast", release.version))
                 }
-                // Automatically download & install new versions in background
+                // Silently download & stage new version in background; user clicks top-right pill to restart anytime
                 await startAutoUpgrade(silent: !manual)
             } else if manual {
                 showToast(L10n.fmt("update.upToDateToast", L10n.appVersion))
@@ -611,24 +638,24 @@ final class AppViewModel: ObservableObject {
         guard let release = availableUpdate, !isUpdatingApp else { return }
         updatePhase = .downloading(progress: 0, receivedBytes: 0, totalBytes: release.sizeBytes)
 
-        let result = await updateService.downloadAndInstall(release) { [weak self] phase in
+        let result = await updateService.downloadAndStage(release) { [weak self] phase in
             Task { @MainActor in
                 self?.updatePhase = phase
             }
         }
 
         switch result {
-        case .success(.relaunchingApp(let targetPath)):
-            UserDefaults.standard.set(release.version, forKey: "popmac.justUpdatedToVersion")
+        case .success(.staged(let staged)):
+            updatePhase = .readyToRestart(staged)
             logStore.append(
                 module: "Updater",
-                action: "Auto Upgrade",
-                target: "v\(L10n.appVersion) -> v\(release.version) (\(targetPath))",
+                action: "Update Staged & Ready",
+                target: "v\(L10n.appVersion) -> v\(release.version)",
                 succeeded: true
             )
-            showToast(L10n.fmt("update.relaunchingToast", release.version))
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            NSApp.terminate(nil)
+            if !silent {
+                showToast(L10n.fmt("update.readyToastFmt", release.version))
+            }
         case .success(.openedInstallerDMG(let dmgPath)):
             updatePhase = .idle
             logStore.append(
@@ -650,6 +677,34 @@ final class AppViewModel: ObservableObject {
                 note: error.localizedDescription
             )
             if !silent {
+                showToast(L10n.fmt("update.failedToast", error.localizedDescription), isError: true)
+            }
+        }
+    }
+
+    func confirmRestartToApplyUpdate() {
+        guard case .readyToRestart(let staged) = updatePhase else {
+            if availableUpdate != nil && !isUpdatingApp {
+                Task { await startAutoUpgrade(silent: false) }
+            }
+            return
+        }
+        updatePhase = .relaunching
+        Task {
+            do {
+                UserDefaults.standard.set(staged.version, forKey: "popmac.justUpdatedToVersion")
+                try await updateService.relaunchIntoStagedUpdate(staged)
+                logStore.append(
+                    module: "Updater",
+                    action: "Restart & Apply Update",
+                    target: "v\(L10n.appVersion) -> v\(staged.version) (\(staged.targetAppPath))",
+                    succeeded: true
+                )
+                showToast(L10n.fmt("update.relaunchingToast", staged.version))
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                NSApp.terminate(nil)
+            } catch {
+                updatePhase = .idle
                 showToast(L10n.fmt("update.failedToast", error.localizedDescription), isError: true)
             }
         }

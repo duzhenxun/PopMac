@@ -350,6 +350,44 @@ actor RiskDetectorService {
         findings.append(contentsOf: proxyFindings)
         findings.append(contentsOf: sshFindings)
 
+        // 7. TCC Privacy Database Ghost Residuals (uninstalled apps still lingering in macOS TCC.db)
+        let ghostEntries = tccEntries.filter { !$0.isInstalled }
+        let ghostByClient = Dictionary(grouping: ghostEntries, by: \.client)
+        if !ghostByClient.isEmpty {
+            let ghostNames = ghostByClient.values
+                .compactMap { $0.first?.appName }
+                .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            let preview = ghostNames.prefix(6).joined(separator: ", ")
+            let suffix = ghostNames.count > 6 ? " +\(ghostNames.count - 6)" : ""
+            findings.append(RiskFinding(
+                id: "tcc:ghost_residuals",
+                category: L10n.t("security.tab.privacy"),
+                title: L10n.fmt("risk.tcc.ghostFindingTitleFmt", ghostByClient.count),
+                detail: "\(preview)\(suffix)",
+                targetPath: nil,
+                relatedPID: nil,
+                severity: ghostByClient.count >= 10 ? .medium : .low,
+                suggestion: L10n.t("risk.tcc.ghostFindingAdvice")
+            ))
+        }
+
+        // 8. Orphan Startup LaunchAgents left behind by uninstalled apps
+        let orphanStartups = startupItems.filter { StartupManagerService.isSafeOrphanPlist($0) }
+        if !orphanStartups.isEmpty {
+            let preview = orphanStartups.prefix(5).map(\.effectiveTitle).joined(separator: ", ")
+            let suffix = orphanStartups.count > 5 ? " +\(orphanStartups.count - 5)" : ""
+            findings.append(RiskFinding(
+                id: "startup:orphan_plists",
+                category: startupCat,
+                title: L10n.fmt("risk.startup.orphanFindingTitleFmt", orphanStartups.count),
+                detail: "\(preview)\(suffix)",
+                targetPath: nil,
+                relatedPID: nil,
+                severity: .low,
+                suggestion: L10n.t("risk.startup.orphanFindingAdvice")
+            ))
+        }
+
         // Filter out user-whitelisted trusted items so they no longer alert or penalize score
         if !whitelist.isEmpty {
             findings.removeAll { finding in

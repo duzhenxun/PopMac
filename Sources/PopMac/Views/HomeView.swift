@@ -652,7 +652,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .frame(height: 128, alignment: .topLeading)
+            .frame(height: 142, alignment: .topLeading)
             .clipped()
 
             HStack(spacing: 8) {
@@ -779,7 +779,10 @@ struct HomeView: View {
                     .padding(.top, 4)
 
                 case .done, .cancelled:
-                    VStack(alignment: .leading, spacing: 8) {
+                    let ghostCount = viewModel.tccGhostAppCount
+                    let startupCount = viewModel.startupItems.count
+
+                    VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(securityScore)")
                                 .font(.system(size: 26, weight: .bold, design: .rounded))
@@ -789,7 +792,7 @@ struct HomeView: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundColor(scoreColor)
 
-                            Spacer()
+                            Spacer(minLength: 4)
 
                             if malwareHitsCount > 0 {
                                 Text(L10n.fmt("home.card.malwareHitsBadge", malwareHitsCount))
@@ -801,10 +804,34 @@ struct HomeView: View {
                             }
                         }
 
-                        Text(L10n.fmt("home.card.riskSummaryFmt", riskFindings.count, malwareScannedFiles, malwareHitsCount))
-                            .font(.system(size: 12))
-                            .foregroundColor(PulseTheme.textSecondary)
-                            .lineLimit(1)
+                        // Quick interactive badges for Ghost TCC Residuals & Startup Items
+                        HStack(spacing: 6) {
+                            if ghostCount > 0 {
+                                Button {
+                                    viewModel.openPrivacyGhostResiduals()
+                                } label: {
+                                    Text(L10n.fmt("home.risk.ghostPillFmt", ghostCount))
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .padding(.horizontal, 7.5)
+                                        .padding(.vertical, 2.5)
+                                        .background(Capsule().fill(Color(red: 0.36, green: 0.42, blue: 0.50)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            Button {
+                                viewModel.openSecurityTab(.startup)
+                            } label: {
+                                Text(L10n.fmt("home.risk.startupPillFmt", startupCount))
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(PulseTheme.blue)
+                                    .padding(.horizontal, 7.5)
+                                    .padding(.vertical, 2.5)
+                                    .background(Capsule().fill(PulseTheme.blueTint))
+                            }
+                            .buttonStyle(.plain)
+                        }
 
                         if riskFindings.isEmpty && malwareHitsCount == 0 {
                             HStack(spacing: 6) {
@@ -849,7 +876,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .frame(height: 128, alignment: .topLeading)
+            .frame(height: 142, alignment: .topLeading)
             .clipped()
 
             HStack {

@@ -238,6 +238,9 @@ struct MainShellView: View {
 
             Spacer(minLength: 8)
 
+            // Background Auto-Update Ready / Downloading Card (sits right above User Account card)
+            SidebarUpdateCardView(viewModel: viewModel)
+
             // User Account & Membership Card (only item at sidebar bottom)
             sidebarAccountCard
                 .padding(.horizontal, 12)

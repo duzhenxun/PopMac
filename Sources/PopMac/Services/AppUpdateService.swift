@@ -13,6 +13,14 @@ struct AppReleaseInfo: Sendable, Equatable {
     let sha256: String?
     let publishedAt: String?
     let notarized: Bool
+    var releaseNotes: String? = nil
+}
+
+struct StagedAppUpdate: Sendable, Equatable {
+    let version: String
+    let stagedAppPath: String
+    let targetAppPath: String
+    let workDirPath: String
 }
 
 enum AppUpdatePhase: Equatable, Sendable {
@@ -21,7 +29,13 @@ enum AppUpdatePhase: Equatable, Sendable {
     case downloading(progress: Double, receivedBytes: Int64, totalBytes: Int64)
     case verifying
     case installing
+    case readyToRestart(StagedAppUpdate)
     case relaunching
+}
+
+enum AppUpdateStageOutcome: Sendable {
+    case staged(StagedAppUpdate)
+    case openedInstallerDMG(dmgPath: String)
 }
 
 enum AppUpdateInstallOutcome: Sendable {
@@ -97,6 +111,7 @@ actor AppUpdateService {
         let sha = (json["sha256"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let publishedAt = json["publishedAt"] as? String
         let notarized = (json["notarized"] as? Bool) ?? false
+        let notes = (json["releaseNotes"] as? String) ?? (json["notes"] as? String)
 
         return AppReleaseInfo(
             version: version,
@@ -106,7 +121,8 @@ actor AppUpdateService {
             sizeBytes: sizeBytes,
             sha256: (sha?.count == 64) ? sha : nil,
             publishedAt: publishedAt,
-            notarized: notarized
+            notarized: notarized,
+            releaseNotes: notes
         )
     }
 
@@ -138,6 +154,7 @@ actor AppUpdateService {
         let sizeBytes = (asset["size"] as? NSNumber)?.int64Value ?? 0
         let pageURL = ((json["html_url"] as? String).flatMap(URL.init(string:))) ?? defaultReleasePageURL
         let publishedAt = json["published_at"] as? String
+        let body = json["body"] as? String
 
         return AppReleaseInfo(
             version: version,
@@ -147,8 +164,107 @@ actor AppUpdateService {
             sizeBytes: sizeBytes,
             sha256: nil,
             publishedAt: publishedAt,
-            notarized: false
+            notarized: false,
+            releaseNotes: body
         )
+    }
+
+    /// Formats ISO-8601 date strings (e.g. `2026-12-25T03:28:19Z`) to `YYYY-MM-DD`.
+    nonisolated static func formatPublishedDate(_ raw: String?) -> String? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        if raw.count >= 10 {
+            let prefix10 = String(raw.prefix(10))
+            let parts = prefix10.split(separator: "-")
+            if parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2 {
+                return prefix10
+            }
+        }
+        return raw
+    }
+
+    /// Extracts up to `maxItems` clean changelog bullet lines from GitHub Release Markdown notes,
+    /// automatically preferring localized Chinese segments on Chinese UI and English on other UIs.
+    nonisolated static func extractTopHighlights(
+        from markdown: String?,
+        language: AppLanguage,
+        maxItems: Int = 3
+    ) -> (items: [String], hasMore: Bool) {
+        guard let markdown, !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return ([], false)
+        }
+        let isChinese = (language == .zhHans || language == .zhHant)
+        let lines = markdown.components(separatedBy: .newlines)
+        var bullets: [String] = []
+        var stopReached = false
+
+        for rawLine in lines {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("### ") {
+                let lower = trimmed.lowercased()
+                if lower.contains("install") || lower.contains("安装") || lower.contains("sha-256") || lower.contains("checksum") {
+                    stopReached = true
+                }
+                continue
+            }
+            if stopReached { break }
+
+            // Only pick top-level or primary highlight bullets
+            let isIndentedSubBullet = rawLine.hasPrefix("  -") || rawLine.hasPrefix("  *") || rawLine.hasPrefix("    ")
+            let bulletContent: String? = {
+                if trimmed.hasPrefix("- ") { return String(trimmed.dropFirst(2)) }
+                if trimmed.hasPrefix("* ") { return String(trimmed.dropFirst(2)) }
+                if trimmed.hasPrefix("• ") { return String(trimmed.dropFirst(2)) }
+                return nil
+            }()
+            guard let content = bulletContent else { continue }
+            if isIndentedSubBullet && !bullets.isEmpty {
+                // Append concise sub-bullet detail if parent bullet only had a heading
+                let cleanedSub = cleanMarkdownInline(content)
+                if bullets[bullets.count - 1].count < 28 && !cleanedSub.isEmpty {
+                    bullets[bullets.count - 1] += " — " + localizeBilingualSegment(cleanedSub, preferChinese: isChinese)
+                }
+                continue
+            }
+
+            let cleaned = cleanMarkdownInline(content).trimmingCharacters(in: CharacterSet(charactersIn: "：: "))
+            guard !cleaned.isEmpty else { continue }
+            bullets.append(localizeBilingualSegment(cleaned, preferChinese: isChinese))
+        }
+
+        let hasMore = bullets.count > maxItems
+        return (Array(bullets.prefix(maxItems)), hasMore)
+    }
+
+    private nonisolated static func cleanMarkdownInline(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "**", with: "")
+            .replacingOccurrences(of: "`", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private nonisolated static func localizeBilingualSegment(_ text: String, preferChinese: Bool) -> String {
+        // Handle bilingual "English Heading / 中文标题：中文说明" format cleanly
+        if let slashRange = text.range(of: " / ") {
+            let left = String(text[..<slashRange.lowerBound]).trimmingCharacters(in: .whitespaces)
+            let right = String(text[slashRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+            let rightHasCJK = right.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
+            if rightHasCJK {
+                if preferChinese {
+                    return right
+                } else {
+                    // Keep English heading; if right side has colon + CJK only, return clean English heading
+                    if let colonIdx = right.firstIndex(where: { $0 == "：" || $0 == ":" }) {
+                        let afterColon = String(right[right.index(after: colonIdx)...]).trimmingCharacters(in: .whitespaces)
+                        let afterIsMostlyASCII = afterColon.unicodeScalars.filter({ $0.isASCII }).count > afterColon.count / 2
+                        return afterIsMostlyASCII && !afterColon.isEmpty ? "\(left): \(afterColon)" : left
+                    }
+                    return left
+                }
+            }
+        }
+        return text
     }
 
     // MARK: - Check for Updates
@@ -165,8 +281,16 @@ actor AppUpdateService {
 
             let (data, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
-               let info = Self.parseOfficialManifest(data) {
-                return .success(Self.isNewerVersion(info.version, than: currentVersion) ? info : nil)
+               var info = Self.parseOfficialManifest(data) {
+                guard Self.isNewerVersion(info.version, than: currentVersion) else {
+                    return .success(nil)
+                }
+                if (info.releaseNotes ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if let notes = await fetchGitHubReleaseNotes(tag: info.tag, currentVersion: currentVersion) {
+                        info.releaseNotes = notes
+                    }
+                }
+                return .success(info)
             }
         } catch {
             lastError = error
@@ -200,7 +324,114 @@ actor AppUpdateService {
         }
     }
 
-    // MARK: - Download, Verify, Mount & Auto-Upgrade
+    private func fetchGitHubReleaseNotes(tag: String, currentVersion: String) async -> String? {
+        let encodedTag = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
+        guard let url = URL(string: "https://api.github.com/repos/duzhenxun/PopMac/releases/tags/\(encodedTag)") else {
+            return nil
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 4.5
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("PopMac/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let body = json["body"] as? String, !body.isEmpty else {
+            return nil
+        }
+        return body
+    }
+
+    // MARK: - Download, Verify, Stage & On-Click Restart
+
+    func downloadAndStage(
+        _ release: AppReleaseInfo,
+        onPhase: @escaping @Sendable (AppUpdatePhase) -> Void
+    ) async -> Result<AppUpdateStageOutcome, Error> {
+        let fm = FileManager.default
+        let workDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("PopMacUpdate-\(UUID().uuidString)", isDirectory: true)
+
+        do {
+            try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+            let dmgFileName = release.downloadURL.lastPathComponent.hasSuffix(".dmg")
+                ? release.downloadURL.lastPathComponent
+                : "PopMac-\(release.version).dmg"
+            let dmgURL = workDir.appendingPathComponent(dmgFileName)
+
+            onPhase(.downloading(progress: 0, receivedBytes: 0, totalBytes: release.sizeBytes))
+            try await downloadFile(from: release.downloadURL, to: dmgURL, expectedTotal: release.sizeBytes) { progress, received, total in
+                onPhase(.downloading(progress: progress, receivedBytes: received, totalBytes: total))
+            }
+
+            onPhase(.verifying)
+            if let expectedSHA = release.sha256 {
+                guard let actualSHA = Self.computeSHA256(url: dmgURL) else {
+                    throw NSError(domain: "PopMac.Update", code: 500, userInfo: [NSLocalizedDescriptionKey: "Failed to compute SHA-256 of downloaded DMG"])
+                }
+                guard actualSHA.lowercased() == expectedSHA.lowercased() else {
+                    try? fm.removeItem(at: workDir)
+                    throw NSError(domain: "PopMac.Update", code: 422, userInfo: [NSLocalizedDescriptionKey: "SHA-256 verification failed"])
+                }
+            }
+
+            onPhase(.installing)
+            let mountPoint = try await attachDMG(at: dmgURL.path)
+            defer {
+                Task.detached(priority: .utility) {
+                    _ = Self.runSync("/usr/bin/hdiutil", ["detach", mountPoint, "-force"])
+                }
+            }
+
+            let mountedAppURL = URL(fileURLWithPath: mountPoint).appendingPathComponent("PopMac.app")
+            let execPath = mountedAppURL.appendingPathComponent("Contents/MacOS/PopMac").path
+            guard fm.fileExists(atPath: execPath),
+                  Bundle(url: mountedAppURL)?.bundleIdentifier == "com.popmac.app" else {
+                throw NSError(domain: "PopMac.Update", code: 500, userInfo: [NSLocalizedDescriptionKey: "Downloaded DMG does not contain a valid PopMac.app"])
+            }
+
+            let stagedAppURL = workDir.appendingPathComponent("PopMac.app")
+            if fm.fileExists(atPath: stagedAppURL.path) {
+                try fm.removeItem(at: stagedAppURL)
+            }
+            try fm.copyItem(at: mountedAppURL, to: stagedAppURL)
+            _ = Self.runSync("/usr/bin/hdiutil", ["detach", mountPoint, "-force"])
+            _ = Self.runSync("/usr/bin/xattr", ["-cr", stagedAppURL.path])
+
+            let targetAppPath = resolveInstallTargetPath()
+            let targetParent = URL(fileURLWithPath: targetAppPath).deletingLastPathComponent().path
+
+            guard fm.isWritableFile(atPath: targetParent) else {
+                await MainActor.run {
+                    _ = NSWorkspace.shared.open(dmgURL)
+                }
+                return .success(.openedInstallerDMG(dmgPath: dmgURL.path))
+            }
+
+            let staged = StagedAppUpdate(
+                version: release.version,
+                stagedAppPath: stagedAppURL.path,
+                targetAppPath: targetAppPath,
+                workDirPath: workDir.path
+            )
+            onPhase(.readyToRestart(staged))
+            return .success(.staged(staged))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func relaunchIntoStagedUpdate(_ staged: StagedAppUpdate) throws {
+        guard FileManager.default.fileExists(atPath: staged.stagedAppPath) else {
+            throw NSError(domain: "PopMac.Update", code: 404, userInfo: [NSLocalizedDescriptionKey: "Staged update bundle no longer exists"])
+        }
+        try launchAtomicSwapAndRelaunch(
+            stagedAppPath: staged.stagedAppPath,
+            targetAppPath: staged.targetAppPath,
+            workDirPath: staged.workDirPath
+        )
+    }
 
     func downloadAndInstall(
         _ release: AppReleaseInfo,

@@ -103,6 +103,20 @@ struct RiskDetectionView: View {
                                 privacyFDACompactBanner
                             }
                             tccAuditCard(tcc)
+                                .onAppear {
+                                    if let pref = viewModel.preferredTCCFilter {
+                                        selectedTCCFilter = pref
+                                        showTCCExpanded = true
+                                        viewModel.preferredTCCFilter = nil
+                                    }
+                                }
+                                .onChange(of: viewModel.preferredTCCFilter) { pref in
+                                    if let pref {
+                                        selectedTCCFilter = pref
+                                        showTCCExpanded = true
+                                        viewModel.preferredTCCFilter = nil
+                                    }
+                                }
                         } else if viewModel.isScanningRisk {
                             VStack(spacing: 12) {
                                 ProgressView().controlSize(.regular)
@@ -261,6 +275,9 @@ struct RiskDetectionView: View {
                     .padding(18)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+
+                    // 3.5 Privacy Ghost Residuals & Startup Items Live Overview Grid
+                    privacyAndStartupOverviewGrid(tccEntries: report?.tccEntries ?? [])
 
                     // 4. macOS Security Baselines (4 equal-height cards)
                     if let baselines = report?.baselines, !baselines.isEmpty {
@@ -1460,6 +1477,13 @@ struct RiskDetectionView: View {
                         SecondaryOutlineButton(title: L10n.t("risk.fw.openSettings"), icon: "gearshape") {
                             viewModel.openFirewallSettings()
                         }
+                    } else if finding.id == "tcc:ghost_residuals" {
+                        PrimaryGreenButton(
+                            title: L10n.t("risk.gotoPrivacyGhosts"),
+                            icon: "hand.raised.fill"
+                        ) {
+                            viewModel.openPrivacyGhostResiduals()
+                        }
                     } else if let path = finding.targetPath, !path.isEmpty {
                         SecondaryOutlineButton(title: L10n.t("common.reveal"), icon: "folder") {
                             PermissionService.revealInFinder(path)
@@ -1481,6 +1505,204 @@ struct RiskDetectionView: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(finding.severity.bg.opacity(0.42)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(finding.severity.color.opacity(0.25), lineWidth: 1))
+    }
+
+    private func privacyAndStartupOverviewGrid(tccEntries: [TCCPrivacyEntry]) -> some View {
+        let allApps = aggregateTCCApps(tccEntries)
+        let activeApps = allApps.filter(\.isInstalled)
+        let ghostApps = allApps.filter { !$0.isInstalled }
+        let startups = viewModel.startupItems
+        let enabledStartups = startups.filter(\.isEnabled)
+        let runningStartups = startups.filter(\.isRunning)
+        let orphanStartups = startups.filter { StartupManagerService.isSafeOrphanPlist($0) }
+        let unsignedStartups = enabledStartups.filter { $0.codeSign == .unsigned || $0.codeSign == .invalid }
+
+        let cols = [
+            GridItem(.flexible(minimum: 280), spacing: 14, alignment: .top),
+            GridItem(.flexible(minimum: 280), spacing: 14, alignment: .top)
+        ]
+
+        return LazyVGrid(columns: cols, spacing: 14) {
+            // Card 1: Privacy & TCC Database Ghost Residuals
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(ghostApps.isEmpty ? PulseTheme.primaryTint : PulseTheme.amberTint)
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "hand.raised.fill")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundColor(ghostApps.isEmpty ? PulseTheme.primary : PulseTheme.amber)
+                    }
+                    Text(L10n.t("risk.overview.privacyCardTitle"))
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 6)
+
+                    if !ghostApps.isEmpty {
+                        PrimaryGreenButton(
+                            title: L10n.t("risk.gotoPrivacyGhosts"),
+                            icon: "trash",
+                            tint: PulseTheme.amber
+                        ) {
+                            viewModel.openPrivacyGhostResiduals()
+                        }
+                    } else {
+                        SecondaryOutlineButton(title: L10n.t("risk.overview.viewPrivacyBtn"), icon: "arrow.right") {
+                            viewModel.openSecurityTab(.privacy)
+                        }
+                    }
+                }
+
+                HStack(spacing: 7) {
+                    BadgePill(
+                        text: L10n.fmt("risk.overview.activeAppsFmt", activeApps.count),
+                        fg: PulseTheme.primaryDark,
+                        bg: PulseTheme.primaryTint
+                    )
+
+                    Button {
+                        viewModel.openPrivacyGhostResiduals()
+                    } label: {
+                        BadgePill(
+                            text: L10n.fmt("risk.overview.ghostAppsFmt", ghostApps.count),
+                            fg: ghostApps.isEmpty ? PulseTheme.textSecondary : .white,
+                            bg: ghostApps.isEmpty ? PulseTheme.canvasBg : Color(red: 0.36, green: 0.42, blue: 0.50)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Divider()
+
+                if ghostApps.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(PulseTheme.primary)
+                        Text(L10n.t("risk.overview.privacyCleanLine"))
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(PulseTheme.primaryDark)
+                    }
+                    .frame(minHeight: 72, alignment: .topLeading)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(ghostApps.prefix(4)) { ghost in
+                            HStack(spacing: 7) {
+                                Circle()
+                                    .fill(PulseTheme.coral)
+                                    .frame(width: 5.5, height: 5.5)
+                                Text(ghost.appName)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(PulseTheme.textPrimary)
+                                    .lineLimit(1)
+                                BadgePill(
+                                    text: L10n.t("risk.tcc.uninstalledTag"),
+                                    fg: PulseTheme.coral,
+                                    bg: PulseTheme.coralTint
+                                )
+                                Spacer(minLength: 4)
+                                Text(ghost.services.map { tccServiceStyle($0).label }.joined(separator: " · "))
+                                    .font(.system(size: 11))
+                                    .foregroundColor(PulseTheme.textSecondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .frame(minHeight: 72, alignment: .topLeading)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+
+            // Card 2: Startup & Background Items Data Overview
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(PulseTheme.blueTint)
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundColor(PulseTheme.blue)
+                    }
+                    Text(L10n.t("risk.overview.startupCardTitle"))
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 6)
+
+                    SecondaryOutlineButton(title: L10n.t("risk.overview.manageStartupBtn"), icon: "arrow.right") {
+                        viewModel.openSecurityTab(.startup)
+                    }
+                }
+
+                HStack(spacing: 7) {
+                    BadgePill(
+                        text: L10n.fmt("risk.overview.startupStatsFmt", startups.count, enabledStartups.count, runningStartups.count),
+                        fg: PulseTheme.blue,
+                        bg: PulseTheme.blueTint
+                    )
+                    if !orphanStartups.isEmpty {
+                        BadgePill(
+                            text: L10n.fmt("risk.overview.startupOrphanBadgeFmt", orphanStartups.count),
+                            fg: PulseTheme.amber,
+                            bg: PulseTheme.amberTint
+                        )
+                    }
+                    if !unsignedStartups.isEmpty {
+                        BadgePill(
+                            text: L10n.fmt("risk.overview.startupUnsignedBadgeFmt", unsignedStartups.count),
+                            fg: PulseTheme.coral,
+                            bg: PulseTheme.coralTint
+                        )
+                    }
+                }
+
+                Divider()
+
+                let notableStartups = startups.sorted { a, b in
+                    if a.codeSign.isRisky != b.codeSign.isRisky { return a.codeSign.isRisky }
+                    if a.isRunning != b.isRunning { return a.isRunning }
+                    if a.isEnabled != b.isEnabled { return a.isEnabled }
+                    return a.effectiveTitle.localizedCaseInsensitiveCompare(b.effectiveTitle) == .orderedAscending
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(notableStartups.prefix(4)) { item in
+                        HStack(spacing: 7) {
+                            Circle()
+                                .fill(item.isRunning ? PulseTheme.primary : (item.isEnabled ? PulseTheme.blue : PulseTheme.textMuted))
+                                .frame(width: 5.5, height: 5.5)
+                            Text(item.effectiveTitle)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(PulseTheme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(item.domain.localizedTitle)
+                                .font(.system(size: 10.5))
+                                .foregroundColor(PulseTheme.textSecondary)
+                                .lineLimit(1)
+                            BadgePill(
+                                text: item.codeSign.localizedTitle,
+                                fg: item.codeSign.color,
+                                bg: item.codeSign.bg
+                            )
+                        }
+                    }
+                }
+                .frame(minHeight: 72, alignment: .topLeading)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+        }
     }
 
     private var riskWhitelistListSection: some View {

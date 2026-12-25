@@ -111,7 +111,11 @@ struct SecurityHubView: View {
             let total = viewModel.riskReport?.findings.count ?? 0
             return total > 0 ? ("\(total)", false) : nil
         case .privacy:
+            let ghost = viewModel.tccGhostAppCount
             let c = activePrivacyAppCount
+            if ghost > 0 {
+                return ("\(c)+\(ghost)", true)
+            }
             return c > 0 ? ("\(c)", false) : nil
         case .ports:
             let c = viewModel.listeningPortCount

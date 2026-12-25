@@ -9,7 +9,7 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Français](README.fr.md)
 
 [![Official Website](https://img.shields.io/badge/Website-popmac.app-08b873?style=flat-square)](https://popmac.app/)
-[![Download DMG](https://img.shields.io/badge/Download-PopMac%20v1.0.5%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-PopMac%20v1.0.6%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
 [![macOS](https://img.shields.io/badge/macOS-13%20Ventura%20%E2%80%93%2015%20Sequoia-1c242e?style=flat-square&logo=apple)](https://github.com/duzhenxun/PopMac/releases)
 [![Apple Silicon & Intel](https://img.shields.io/badge/Arch-M1%E2%80%93M4%20%26%20Intel-2985f2?style=flat-square)](https://popmac.app/)
 
@@ -20,7 +20,7 @@
 ## Download & Quick Launch
 
 1. **Download Universal DMG** (Apple Silicon M1–M4 & Intel, ~7 MB):
-   👉 **[Download PopMac v1.0.5](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [Official Website](https://popmac.app/)
+   👉 **[Download PopMac v1.0.6](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [Official Website](https://popmac.app/)
 2. Open the DMG and drag **PopMac.app** into **Applications**.
 3. **One-line launch command** (if macOS Gatekeeper warns on first launch, run this in Terminal):
 

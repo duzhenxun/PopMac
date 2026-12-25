@@ -883,4 +883,33 @@ final class PopMacTests: XCTestCase {
         XCTAssertEqual(L10n.fmt("home.cleanAllBtn", "2.66 GB"), "Clean Selected (2.66 GB)")
         XCTAssertEqual(L10n.t("home.card.cleanNow"), "Clean Selected")
     }
+
+    func testUpdateHighlightsExtractorCapsAtThreeAndLocalizesBilingualNotes() {
+        let sampleNotes = """
+        ## PopMac v1.0.6 (macOS Universal)
+
+        ### Highlights / 本次更新亮点
+
+        - **3-in-1 Quick Check / 全新一键体检首页**：一次点击并发执行三项核心扫描。
+        - **Persistent Cache / 扫描结果持久化回显**：重开应用直接回显上次扫描或清理后结果。
+        - **Top-Bar Restart Pill / 顶栏重启更新胶囊**：后台静默准备更新，悬停展示最多3条摘要。
+        - **Extra Item / 第四条更新说明**：超过三条时显示省略号。
+
+        ### Installation / 安装说明
+        1. Drag PopMac.app into Applications.
+        """
+
+        XCTAssertEqual(AppUpdateService.formatPublishedDate("2026-12-25T03:28:19Z"), "2026-12-25")
+
+        let zh = AppUpdateService.extractTopHighlights(from: sampleNotes, language: .zhHans, maxItems: 3)
+        XCTAssertEqual(zh.items.count, 3)
+        XCTAssertTrue(zh.hasMore)
+        XCTAssertTrue(zh.items[0].contains("全新一键体检首页"))
+        XCTAssertFalse(zh.items[0].contains("3-in-1 Quick Check"))
+
+        let en = AppUpdateService.extractTopHighlights(from: sampleNotes, language: .en, maxItems: 3)
+        XCTAssertEqual(en.items.count, 3)
+        XCTAssertTrue(en.hasMore)
+        XCTAssertEqual(en.items[0], "3-in-1 Quick Check")
+    }
 }
