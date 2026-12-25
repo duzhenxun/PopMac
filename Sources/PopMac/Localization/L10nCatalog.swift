@@ -14,7 +14,9 @@ enum L10nCatalog {
             riskAndStartupBlock(),
             aiAndSettingsBlock(),
             logsToastsAndFDABlock(),
-            uninstallerBlock()
+            uninstallerBlock(),
+            resourceOptimizerCoreBlock(),
+            resourceOptimizerUIBlock()
         ] {
             for (k, v) in part {
                 result[k] = v
@@ -1008,6 +1010,49 @@ enum L10nCatalog {
             "startup.orphan.confirmMsg": [.en: "Move %d broken LaunchAgent plist(s) to Trash? You can restore them from Trash anytime.", .zhHans: "将把 %d 个原程序已缺失的启动项 plist 移入废纸篓并停止加载（可随时从废纸篓恢复）。", .zhHant: "將把 %d 個失效啟動項 plist 移至垃圾桶（可隨時還原）。", .ja: "%d 件の無効な LaunchAgent plist をゴミ箱へ移動します（いつでも復元可能）。", .de: "%d defekte LaunchAgent-Datei(en) in den Papierkorb verschieben?", .ko: "무효 LaunchAgent plist %d개를 휴지통으로 이동할까요?", .fr: "Déplacer %d fichier(s) LaunchAgent orphelin(s) vers la Corbeille ?"],
             "startup.orphan.confirmMsgAdmin": [.en: "Move %d broken plist(s) to Trash? Includes system-level /Library items, so macOS will ask for Touch ID / password once.", .zhHans: "将把 %d 个失效启动项 plist 移入废纸篓。其中包含 /Library 系统级残留（如 ToDesk 守护进程），macOS 会弹出一次指纹/密码授权。", .zhHant: "將把 %d 個失效 plist 移至垃圾桶（含系統級項目，需驗證一次管理員密碼）。", .ja: "%d 件の無効 plist をゴミ箱へ移動します。/Library 項目を含むため管理者認証が1回表示されます。", .de: "%d defekte plist(s) verschieben? Enthält /Library-Einträge, daher einmalige Admin-Abfrage.", .ko: "%d개의 무효 plist를 이동합니다. /Library 시스템 항목이 포함되어 관리자 인증이 1회 필요합니다.", .fr: "Déplacer %d fichier(s) .plist ? Inclut des éléments /Library (authentification admin requise une fois)."],
             "startup.orphan.doneToast": [.en: "Moved %d broken startup plist(s) to Trash", .zhHans: "已将 %d 个失效启动项安全移入废纸篓", .zhHant: "已將 %d 個失效啟動項移至垃圾桶", .ja: "%d 件の無効な起動項目をゴミ箱へ移動しました", .de: "%d verwaiste Autostart-Einträge in den Papierkorb verschoben", .ko: "무효 시작 항목 %d개를 휴지통으로 이동했습니다", .fr: "%d élément(s) orphelin(s) déplacé(s) vers la Corbeille"],
+            "startup.adminRequiredBadge": [.en: "Admin Auth", .zhHans: "需系统授权 · 可开关/删除", .zhHant: "需系統授權 · 可開關/刪除", .ja: "管理者認証で操作可", .de: "Admin-Auth zum Ändern", .ko: "관리자 인증으로 변경 가능", .fr: "Auth. admin requise"],
+            "startup.adminRequiredHelp": [
+                .en: "System-wide launch items in /Library require a single Touch ID / administrator password prompt to toggle or move to Trash.",
+                .zhHans: "/Library 目录下的全局启动项与后台守护进程需要一次 Touch ID / 管理员密码授权即可安全禁用、启用或移入废纸篓。",
+                .zhHant: "/Library 目錄下的全域啟動項與背景守護程序需要一次 Touch ID / 管理員密碼授權即可安全停用、啟用或移至垃圾桶。",
+                .ja: "/Library 配下の起動項目は Touch ID または管理者パスワードで有効・無効切替やゴミ箱移動が可能です。",
+                .de: "Systemweite Startobjekte in /Library lassen sich per Touch ID / Admin-Passwort umschalten oder entfernen.",
+                .ko: "/Library의 전역 시작 항목과 데몬은 Touch ID 또는 관리자 암호 인증으로 끄기/켜기 및 휴지통 이동이 가능합니다.",
+                .fr: "Les éléments dans /Library nécessitent une autorisation Touch ID / administrateur pour être modifiés ou supprimés."
+            ],
+            "startup.adminCanceled": [
+                .en: "Administrator authorization was canceled.",
+                .zhHans: "已取消系统管理员授权。",
+                .zhHant: "已取消系統管理員授權。",
+                .ja: "管理者認証がキャンセルされました。",
+                .de: "Administrator-Authentifizierung abgebrochen.",
+                .ko: "관리자 인증이 취소되었습니다.",
+                .fr: "Autorisation administrateur annulée."
+            ],
+            "startup.toastEnabled": [.en: "Enabled: %@", .zhHans: "已开启：%@", .zhHant: "已開啟：%@", .ja: "有効にしました：%@", .de: "Aktiviert: %@", .ko: "활성화됨: %@", .fr: "Activé : %@"],
+            "startup.toastDisabled": [.en: "Disabled: %@", .zhHans: "已禁用：%@", .zhHant: "已停用：%@", .ja: "無効にしました：%@", .de: "Deaktiviert: %@", .ko: "비활성화됨: %@", .fr: "Désactivé : %@"],
+            "startup.trashOneTooltip": [.en: "Unload and move this launch plist to Trash", .zhHans: "停止并移入废纸篓（可从废纸篓恢复）", .zhHant: "停止並移至垃圾桶（可從垃圾桶恢復）", .ja: "停止してゴミ箱へ移動（復元可能）", .de: "Entladen und in den Papierkorb verschieben", .ko: "중지 후 휴지통으로 이동(복구 가능)", .fr: "Arrêter et déplacer vers la Corbeille"],
+            "startup.trashOneConfirmTitle": [.en: "Move Startup Item to Trash?", .zhHans: "确认将该启动项移入废纸篓？", .zhHant: "確認將該啟動項移至垃圾桶？", .ja: "この起動項目をゴミ箱へ移動しますか？", .de: "Startobjekt in den Papierkorb verschieben?", .ko: "이 시작 항목을 휴지통으로 이동할까요?", .fr: "Déplacer cet élément vers la Corbeille ?"],
+            "startup.trashOneConfirmMsg": [
+                .en: "Will stop \"%@\" and move its plist (%@) safely to Trash. You can restore it from Trash anytime.",
+                .zhHans: "将停止「%@」并把配置文件（%@）安全移入废纸篓，随时可从废纸篓放回恢复。",
+                .zhHant: "將停止「%@」並把設定檔（%@）安全移至垃圾桶，隨時可從垃圾桶還原。",
+                .ja: "「%@」を停止し、設定ファイル（%@）をゴミ箱へ移動します。いつでも復元できます。",
+                .de: "„%@“ wird gestoppt und seine Plist (%@) in den Papierkorb verschoben.",
+                .ko: "'%@' 항목을 중지하고 plist(%@)를 휴지통으로 이동합니다. 언제든 복구할 수 있습니다.",
+                .fr: "« %@ » sera arrêté et son fichier plist (%@) déplacé vers la Corbeille."
+            ],
+            "startup.trashOneConfirmMsgAdmin": [
+                .en: "Will request Touch ID / administrator password once to unload \"%@\" from launchd and move (%@) safely to Trash.",
+                .zhHans: "将请求一次系统 Touch ID / 管理员密码，从后台卸载「%@」并把配置文件（%@）安全移入废纸篓。",
+                .zhHant: "將請求一次系統 Touch ID / 管理員密碼，從背景卸載「%@」並把設定檔（%@）安全移至垃圾桶。",
+                .ja: "Touch ID または管理者パスワードで「%@」を停止し、設定ファイル（%@）をゴミ箱へ移動します。",
+                .de: "Fragt einmalig Touch ID / Admin-Passwort ab, um „%@“ zu entladen und (%@) in den Papierkorb zu verschieben.",
+                .ko: "Touch ID 또는 관리자 암호를 한 번 확인한 뒤 '%@'을(를) 중지하고 (%@)을(를) 휴지통으로 이동합니다.",
+                .fr: "Une autorisation Touch ID / admin sera demandée pour décharger « %@ » et déplacer (%@) vers la Corbeille."
+            ],
+            "startup.trashOneDoneToast": [.en: "Moved \"%@\" startup plist to Trash", .zhHans: "已将「%@」移入废纸篓并停止后台运行", .zhHant: "已將「%@」移至垃圾桶並停止背景執行", .ja: "「%@」をゴミ箱へ移動し停止しました", .de: "„%@“ in den Papierkorb verschoben", .ko: "'%@' 시작 항목을 휴지통으로 이동했습니다", .fr: "« %@ » déplacé vers la Corbeille"],
+            "startup.unknownApp": [.en: "Unknown App", .zhHans: "未知应用", .zhHant: "未知應用", .ja: "不明なアプリ", .de: "Unbekannte App", .ko: "알 수 없는 앱", .fr: "Application inconnue"],
             "startup.sign.apple": [.en: "Apple Signed", .zhHans: "Apple 官方", .zhHant: "Apple 官方", .ja: "Apple 署名", .de: "Apple-Signatur", .ko: "Apple 공식", .fr: "Signé Apple"],
             "startup.sign.valid": [.en: "Signed", .zhHans: "已签名", .zhHant: "已簽章", .ja: "署名済", .de: "Signiert", .ko: "서명됨", .fr: "Signé"],
             "startup.sign.adhoc": [.en: "Ad-Hoc", .zhHans: "自签名", .zhHant: "自簽章", .ja: "自己署名", .de: "Ad-Hoc", .ko: "자체 서명", .fr: "Auto-signé"],
@@ -1200,6 +1245,16 @@ enum L10nCatalog {
             "uninst.sortSize": [.en: "Size", .zhHans: "按大小", .zhHant: "按大小", .ja: "サイズ順", .de: "Größe", .ko: "크기순", .fr: "Taille"],
             "uninst.appsCount": [.en: "%d Installed Apps", .zhHans: "已安装 %d 款应用", .zhHant: "已安裝 %d 款應用", .ja: "%d 個のアプリ", .de: "%d installierte Apps", .ko: "설치된 앱 %d개", .fr: "%d apps installées"],
             "uninst.running": [.en: "Running", .zhHans: "运行中", .zhHant: "運行中", .ja: "実行中", .de: "Aktiv", .ko: "실행 중", .fr: "Actif"],
+            "uninst.requiresAdminBadge": [.en: "Admin Auth", .zhHans: "需系统授权", .zhHant: "需系統授權", .ja: "管理者認証", .de: "Admin-Auth", .ko: "시스템 인증 필요", .fr: "Auth. admin"],
+            "uninst.requiresAdminHelp": [
+                .en: "Installed by root or Mac App Store. Uninstalling will prompt for Touch ID / administrator password once to move it safely to Trash.",
+                .zhHans: "该应用由 root 或 Mac App Store 安装，卸载时将弹出一次系统 Touch ID / 密码授权框安全移入废纸篓。",
+                .zhHant: "該應用由 root 或 Mac App Store 安裝，解除安裝時將彈出一次系統 Touch ID / 密碼授權框安全移至垃圾桶。",
+                .ja: "root または Mac App Store 経由でインストールされています。削除時に管理者認証（Touch ID／パスワード）が1回表示されます。",
+                .de: "Über root oder den Mac App Store installiert. Beim Entfernen wird einmalig nach Touch ID / Admin-Passwort gefragt.",
+                .ko: "root 또는 Mac App Store를 통해 설치된 앱입니다. 제거 시 Touch ID 또는 관리자 암호 인증 창이 한 번 표시됩니다.",
+                .fr: "Installé par root ou le Mac App Store. La désinstallation demandera une autorisation Touch ID / administrateur."
+            ],
             "uninst.selectAppTitle": [.en: "Select an App to Inspect", .zhHans: "选择左侧应用查看残留", .zhHant: "選擇左側應用檢視殘留", .ja: "左からアプリを選択してください", .de: "App links auswählen", .ko: "왼쪽에서 앱을 선택하세요", .fr: "Sélectionnez une app à gauche"],
             "uninst.selectAppSub": [.en: "PopMac scans Application Support, Caches, Preferences, Containers, Logs & LaunchAgents so you can uninstall cleanly to Trash.", .zhHans: "自动扫描应用本体及 ~/Library 下的偏好设置、缓存、容器、日志与启动项，勾选后安全移入废纸篓。", .zhHant: "自動掃描應用本體及 ~/Library 下的快取、偏好設定、容器與日誌，安全移至垃圾桶。", .ja: "アプリ本体と Library 内の設定・キャッシュ・コンテナ・ログを検出し、安全にゴミ箱へ移動します。", .de: "Findet App-Bundle sowie Caches, Einstellungen, Container & Logs zum rückstandsfreien Entfernen.", .ko: "앱 본체와 Library 내 캐시, 설정, 컨테이너, 로그를 모두 찾아 안전하게 휴지통으로 제거합니다.", .fr: "Détecte l'app ainsi que ses caches, préférences, conteneurs et journaux pour une suppression propre."],
             "uninst.relatedHeader": [.en: "App & Related Files (%d items · Selected %@)", .zhHans: "应用本体与关联残留（共 %d 项 · 已选 %@）", .zhHant: "應用本體與關聯殘留（共 %d 項 · 已選 %@）", .ja: "本体と関連ファイル（%d 件 · 選択 %@）", .de: "App & zugehörige Dateien (%d · Gewählt %@)", .ko: "앱 본체 및 관련 파일 (%d개 · 선택 %@)", .fr: "App & fichiers associés (%d · Sélection %@)"],
@@ -2501,6 +2556,542 @@ enum L10nCatalog {
                 .de: "Autostart %d",
                 .ko: "시작 항목 %d",
                 .fr: "Démarrage %d"
+            ]
+        ]
+    }
+
+    // MARK: 8. System Resource One-Click Optimizer (Core & Categories)
+
+    private static func resourceOptimizerCoreBlock() -> Dict {
+        [
+            "opt.title": [
+                .en: "One-Click Resource Optimizer",
+                .zhHans: "系统资源一键优化",
+                .zhHant: "系統資源一鍵優化",
+                .ja: "システムリソース一括最適化",
+                .de: "Ressourcen-Optimierer",
+                .ko: "시스템 리소스 원클릭 최적화",
+                .fr: "Optimisation des ressources"
+            ],
+            "opt.cat.memoryCache": [
+                .en: "Memory Cache",
+                .zhHans: "内存缓存",
+                .zhHant: "記憶體快取",
+                .ja: "メモリキャッシュ",
+                .de: "Speicher-Cache",
+                .ko: "메모리 캐시",
+                .fr: "Cache mémoire"
+            ],
+            "opt.cat.leakedBrowserTab": [
+                .en: "Leaked Tab",
+                .zhHans: "泄漏标签页",
+                .zhHant: "洩漏分頁",
+                .ja: "リークタブ",
+                .de: "Leck-Tab",
+                .ko: "누수 탭",
+                .fr: "Onglet bloqué"
+            ],
+            "opt.cat.heavyBackgroundApp": [
+                .en: "Heavy App / VM",
+                .zhHans: "高内存应用",
+                .zhHant: "高記憶體應用",
+                .ja: "高負荷アプリ/VM",
+                .de: "Speicher-App/VM",
+                .ko: "고메모리 앱/VM",
+                .fr: "App / VM lourde"
+            ],
+            "opt.cat.staleDevProcess": [
+                .en: "Stale Dev Process",
+                .zhHans: "遗留开发进程",
+                .zhHant: "遺留開發程序",
+                .ja: "長期残存プロセス",
+                .de: "Veralteter Prozess",
+                .ko: "장기 방치 프로세스",
+                .fr: "Processus inactif"
+            ],
+            "opt.cat.runawayCPU": [
+                .en: "High CPU",
+                .zhHans: "高 CPU 占用",
+                .zhHant: "高 CPU 佔用",
+                .ja: "高CPU負荷",
+                .de: "Hohe CPU-Last",
+                .ko: "높은 CPU 사용",
+                .fr: "CPU élevé"
+            ],
+            "opt.item.memCacheTitle": [
+                .en: "Reclaimable Memory & DNS Cache",
+                .zhHans: "系统可回收内存与 DNS 缓存整理",
+                .zhHant: "系統可回收記憶體與 DNS 快取整理",
+                .ja: "解放可能メモリ＆DNSキャッシュ整理",
+                .de: "Freigebbarer Speicher & DNS-Cache",
+                .ko: "회수 가능 메모리 및 DNS 캐시 정리",
+                .fr: "Cache mémoire et DNS récupérable"
+            ],
+            "opt.item.memCacheSub": [
+                .en: "Gently triggers memory relief and flushes DNS cache without closing any app",
+                .zhHans: "温和整理系统可回收页并刷新 DNS 缓存，不关闭任何应用",
+                .zhHant: "溫和整理系統可回收頁並重新整理 DNS 快取，不關閉任何應用",
+                .ja: "アプリを閉じずにメモリ整理とDNSキャッシュ更新を安全に実行",
+                .de: "Gibt Speicher sanft frei und leert den DNS-Cache ohne Apps zu schließen",
+                .ko: "앱을 종료하지 않고 메모리 회수 및 DNS 캐시 초기화를 안전하게 수행",
+                .fr: "Libère la mémoire et vide le cache DNS sans fermer aucune application"
+            ],
+            "opt.item.leakedTabTitle": [
+                .en: "%@ Leaked Tab (PID %d)",
+                .zhHans: "%@ 泄漏标签页 (PID %d)",
+                .zhHant: "%@ 洩漏分頁 (PID %d)",
+                .ja: "%@ メモリリークタブ (PID %d)",
+                .de: "%@ Speicherleck-Tab (PID %d)",
+                .ko: "%@ 메모리 누수 탭 (PID %d)",
+                .fr: "Onglet %@ surchargé (PID %d)"
+            ],
+            "opt.item.leakedTabSub": [
+                .en: "Ends only this heavy renderer tab; browser stays open and tab can reload",
+                .zhHans: "仅结束该异常高占用单标签，不关闭浏览器主窗口，刷新即可恢复",
+                .zhHant: "僅結束該異常高佔用單一分頁，不關閉瀏覽器主視窗，重整即可恢復",
+                .ja: "このタブのみ終了（ブラウザ本体は維持・再読み込み可能）",
+                .de: "Beendet nur diesen Tab; der Browser bleibt geöffnet",
+                .ko: "해당 단일 탭만 종료하며 브라우저는 유지됩니다(새로고침으로 복구)",
+                .fr: "Ferme uniquement cet onglet ; le navigateur reste ouvert"
+            ],
+            "opt.runningFor": [
+                .en: "Running %@",
+                .zhHans: "已运行 %@",
+                .zhHant: "已執行 %@",
+                .ja: "稼働 %@",
+                .de: "Läuft %@",
+                .ko: "실행 시간 %@",
+                .fr: "Actif depuis %@"
+            ],
+            "opt.item.runawayCPUSub": [
+                .en: "Sustained high CPU load (%@) in background; check before stopping",
+                .zhHans: "后台持续高 CPU 占用（%@），建议确认无重要任务后再结束",
+                .zhHant: "背景持續高 CPU 佔用（%@），建議確認無重要任務後再結束",
+                .ja: "バックグラウンドで高CPU負荷（%@）。確認のうえ終了してください",
+                .de: "Dauerhaft hohe CPU-Last (%@) im Hintergrund; vor Beenden prüfen",
+                .ko: "백그라운드에서 높은 CPU 사용(%@); 작업 확인 후 종료하세요",
+                .fr: "Charge CPU élevée (%@) en arrière-plan ; vérifiez avant d'arrêter"
+            ],
+            "opt.item.staleDevSub": [
+                .en: "Orphaned background dev process running %@; select to terminate gracefully",
+                .zhHans: "已持续挂起 %@ 的后台开发进程，勾选后发送 SIGTERM 优雅结束",
+                .zhHant: "已持續掛起 %@ 的背景開發程序，勾選後傳送 SIGTERM 優雅結束",
+                .ja: "%@ 稼働中の開発プロセス。選択して安全に終了できます",
+                .de: "Seit %@ laufender Dev-Prozess; zum sanften Beenden auswählen",
+                .ko: "%@ 동안 실행 중인 개발 프로세스입니다. 선택해 안전 종료할 수 있습니다",
+                .fr: "Processus de dev actif depuis %@ ; cochez pour l'arrêter proprement"
+            ],
+            "opt.item.vmFallbackName": [
+                .en: "Virtual Machine Runtime",
+                .zhHans: "虚拟机运行环境",
+                .zhHant: "虛擬機執行環境",
+                .ja: "仮想マシンランタイム",
+                .de: "Virtuelle Maschine",
+                .ko: "가상 머신 런타임",
+                .fr: "Machine virtuelle"
+            ],
+            "opt.item.heavyVMSub": [
+                .en: "Virtualization runtime (%d processes) — check to quit gracefully if idle",
+                .zhHans: "虚拟化容器环境（含 %d 个关联进程）· 暂不用时可勾选优雅退出释放大块内存",
+                .zhHant: "虛擬化容器環境（含 %d 個關聯程序）· 暫不用時可勾選優雅退出釋放大量記憶體",
+                .ja: "仮想化環境（%d プロセス）· 不要時はチェックして安全終了",
+                .de: "Virtualisierung (%d Prozesse) — bei Bedarf zum Beenden auswählen",
+                .ko: "가상화 환경(%d개 프로세스) · 미사용 시 선택해 안전 종료",
+                .fr: "Environnement virtuel (%d processus) — cochez pour quitter proprement"
+            ],
+            "opt.item.heavyAppSub": [
+                .en: "Background app (%d processes) — check to quit gracefully without data loss",
+                .zhHans: "后台常驻应用（聚合 %d 个进程）· 勾选后优雅退出（未保存文件会提示）",
+                .zhHant: "背景常駐應用（聚合 %d 個程序）· 勾選後優雅退出（未儲存檔案會提示）",
+                .ja: "バックグラウンドアプリ（%d プロセス）· 選択して安全に終了",
+                .de: "Hintergrund-App (%d Prozesse) — sicher beenden ohne Datenverlust",
+                .ko: "백그라운드 앱(%d개 프로세스) · 선택 시 데이터 손실 없이 안전 종료",
+                .fr: "App en arrière-plan (%d processus) — fermeture propre sans perte"
+            ],
+            "opt.adv.highSwapTitle": [
+                .en: "High Swap Usage Detected (%@)",
+                .zhHans: "检测到 Swap 交换空间偏高（%@）",
+                .zhHant: "偵測到 Swap 交換空間偏高（%@）",
+                .ja: "スワップ使用量が高水準です（%@）",
+                .de: "Hohe Swap-Auslastung (%@)",
+                .ko: "높은 스왑 사용량 감지 (%@)",
+                .fr: "Utilisation Swap élevée (%@)"
+            ],
+            "opt.adv.highSwapDetail": [
+                .en: "Physical RAM is saturated and macOS is heavily paging to SSD. Closing unused heavy apps or VMs will restore responsiveness fastest.",
+                .zhHans: "物理内存已被占满，系统正在频繁向硬盘换页导致卡顿；优先关闭暂不用的虚拟机或高内存应用见效最快。",
+                .zhHant: "實體記憶體已被佔滿，系統正頻繁向硬碟換頁導致卡頓；優先關閉暫不用的虛擬機或高記憶體應用見效最快。",
+                .ja: "物理メモリが逼迫しSSDへのスワップが多発しています。不要な高負荷アプリやVMを閉じると最も効果的です。",
+                .de: "Der physische RAM ist ausgelastet. Das Beenden ungenutzter Apps/VMs stellt die Geschwindigkeit am schnellsten wieder her.",
+                .ko: "물리 메모리가 부족해 SSD 스왑이 급증했습니다. 미사용 앱이나 VM을 닫으면 가장 빠르게 쾌적해집니다.",
+                .fr: "La RAM est saturée et macOS utilise fortement le SSD. Fermez les apps ou VM inutilisées pour retrouver la fluidité."
+            ],
+            "opt.adv.uptimeTitle": [
+                .en: "Mac Running Continuously for %d Days",
+                .zhHans: "Mac 已连续开机 %d 天未重启",
+                .zhHant: "Mac 已連續開機 %d 天未重啟",
+                .ja: "Mac が %d 日間連続稼働中です",
+                .de: "Mac läuft seit %d Tagen durchgehend",
+                .ko: "Mac이 %d일 연속 실행 중입니다",
+                .fr: "Mac actif sans redémarrage depuis %d jours"
+            ],
+            "opt.adv.uptimeDetail": [
+                .en: "System UI processes have grown over time (WindowServer %@ · loginwindow %@). Restarting your Mac when convenient will reset Swap to zero.",
+                .zhHans: "系统底层窗口服务已出现累积膨胀（WindowServer %@ · loginwindow %@），受保护进程不可强杀，建议择机重启 Mac 彻底清零 Swap。",
+                .zhHant: "系統底層視窗服務已出現累積膨脹（WindowServer %@ · loginwindow %@），受保護程序不可強殺，建議擇機重啟 Mac 徹底清零 Swap。",
+                .ja: "システムUIプロセスが肥大化しています（WindowServer %@・loginwindow %@）。都合のよい時に再起動するとスワップが完全に解放されます。",
+                .de: "Systemprozesse sind angewachsen (WindowServer %@ · loginwindow %@). Ein Neustart setzt den Swap vollständig zurück.",
+                .ko: "시스템 UI 프로세스가 누적 팽창했습니다(WindowServer %@ · loginwindow %@). 편한 시간에 재시동하면 스왑이 초기화됩니다.",
+                .fr: "Les services système ont enflé (WindowServer %@ · loginwindow %@). Un redémarrage réinitialisera totalement le Swap."
+            ],
+            "opt.elapsedDaysHours": [
+                .en: "%dd %dh",
+                .zhHans: "%d 天 %d 小时",
+                .zhHant: "%d 天 %d 小時",
+                .ja: "%d日%d時間",
+                .de: "%dT %dStd",
+                .ko: "%d일 %d시간",
+                .fr: "%dj %dh"
+            ],
+            "opt.elapsedHours": [
+                .en: "%dh",
+                .zhHans: "%d 小时",
+                .zhHant: "%d 小時",
+                .ja: "%d時間",
+                .de: "%d Std.",
+                .ko: "%d시간",
+                .fr: "%dh"
+            ],
+            "opt.elapsedMins": [
+                .en: "%dm",
+                .zhHans: "%d 分钟",
+                .zhHant: "%d 分鐘",
+                .ja: "%d分",
+                .de: "%d Min.",
+                .ko: "%d분",
+                .fr: "%d min"
+            ]
+        ]
+    }
+
+    // MARK: 9. System Resource One-Click Optimizer (UI & Menu Bar)
+
+    private static func resourceOptimizerUIBlock() -> Dict {
+        [
+            "opt.statusSmooth": [
+                .en: "Smooth · %d",
+                .zhHans: "流畅 · %d 分",
+                .zhHant: "流暢 · %d 分",
+                .ja: "快適 · %d点",
+                .de: "Flüssig · %d",
+                .ko: "쾌적 · %d점",
+                .fr: "Fluide · %d"
+            ],
+            "opt.statusWarn": [
+                .en: "Heavy · %d",
+                .zhHans: "偏高 · %d 分",
+                .zhHant: "偏高 · %d 分",
+                .ja: "負荷高 · %d点",
+                .de: "Ausgelastet · %d",
+                .ko: "부하 높음 · %d점",
+                .fr: "Chargé · %d"
+            ],
+            "opt.statusCritical": [
+                .en: "Lag Risk · %d",
+                .zhHans: "卡顿预警 · %d 分",
+                .zhHant: "卡頓預警 · %d 分",
+                .ja: "遅延警告 · %d点",
+                .de: "Stau-Warnung · %d",
+                .ko: "버벅임 경고 · %d점",
+                .fr: "Alerte lenteur · %d"
+            ],
+            "opt.uptimeBadge": [
+                .en: "Uptime %dd",
+                .zhHans: "已连续开机 %d 天",
+                .zhHant: "已連續開機 %d 天",
+                .ja: "稼働 %d日",
+                .de: "Laufzeit %dT",
+                .ko: "연속 가동 %d일",
+                .fr: "Actif %dj"
+            ],
+            "opt.collapseList": [
+                .en: "Hide Details",
+                .zhHans: "收起明细",
+                .zhHant: "收合明細",
+                .ja: "詳細を隠す",
+                .de: "Details ausblenden",
+                .ko: "상세 접기",
+                .fr: "Masquer"
+            ],
+            "opt.expandList": [
+                .en: "Details (%d)",
+                .zhHans: "查看明细 (%d)",
+                .zhHant: "查看明細 (%d)",
+                .ja: "詳細 (%d)",
+                .de: "Details (%d)",
+                .ko: "상세 (%d)",
+                .fr: "Détails (%d)"
+            ],
+            "opt.rescanHint": [
+                .en: "Re-diagnose system resource bottlenecks",
+                .zhHans: "重新诊断系统资源瓶颈",
+                .zhHant: "重新診斷系統資源瓶頸",
+                .ja: "リソースボトルネックを再診断",
+                .de: "Ressourcenengpässe neu prüfen",
+                .ko: "시스템 리소스 병목 다시 진단",
+                .fr: "Réanalyser les ressources système"
+            ],
+            "opt.optimizing": [
+                .en: "Optimizing...",
+                .zhHans: "正在优化...",
+                .zhHant: "正在優化...",
+                .ja: "最適化中...",
+                .de: "Optimiere...",
+                .ko: "최적화 중...",
+                .fr: "Optimisation..."
+            ],
+            "opt.optimizingShort": [
+                .en: "Boosting...",
+                .zhHans: "加速中",
+                .zhHant: "加速中",
+                .ja: "実行中",
+                .de: "Läuft...",
+                .ko: "실행 중",
+                .fr: "En cours"
+            ],
+            "opt.optimizeSelectedBtn": [
+                .en: "Optimize (%@)",
+                .zhHans: "一键优化 (%@)",
+                .zhHant: "一鍵優化 (%@)",
+                .ja: "一括最適化 (%@)",
+                .de: "Optimieren (%@)",
+                .ko: "원클릭 최적화 (%@)",
+                .fr: "Optimiser (%@)"
+            ],
+            "opt.quickBoostBtn": [
+                .en: "Quick Safe Boost",
+                .zhHans: "一键安全加速",
+                .zhHant: "一鍵安全加速",
+                .ja: "安全クイック加速",
+                .de: "Schnell-Boost",
+                .ko: "안전 빠른 가속",
+                .fr: "Boost sécurisé"
+            ],
+            "opt.outcomeBanner": [
+                .en: "Boost complete · Reclaimed ~%@ · RAM %@ → %@ · Swap %@ → %@",
+                .zhHans: "优化完成 · 释放约 %@ · 内存 %@ → %@ · Swap %@ → %@",
+                .zhHant: "優化完成 · 釋放約 %@ · 記憶體 %@ → %@ · Swap %@ → %@",
+                .ja: "最適化完了 · 約 %@ 解放 · メモリ %@ → %@ · Swap %@ → %@",
+                .de: "Optimiert · ~%@ frei · RAM %@ → %@ · Swap %@ → %@",
+                .ko: "최적화 완료 · 약 %@ 확보 · 메모리 %@ → %@ · Swap %@ → %@",
+                .fr: "Optimisé · ~%@ libérés · RAM %@ → %@ · Swap %@ → %@"
+            ],
+            "opt.safetyNote": [
+                .en: "Safe items are pre-selected; heavy apps & stale dev processes require manual selection and quit gracefully.",
+                .zhHans: "安全项已默认勾选；高内存应用与遗留开发进程需手动勾选，执行时将优雅退出不粗暴强杀。",
+                .zhHant: "安全項已預設勾選；高記憶體應用與遺留開發程序需手動勾選，執行時將優雅退出不粗暴強殺。",
+                .ja: "安全項目のみ自動選択。高負荷アプリと開発プロセスは手動選択後に安全終了します。",
+                .de: "Sichere Punkte sind vorausgewählt; Apps & Dev-Prozesse werden nach Auswahl sanft beendet.",
+                .ko: "안전 항목만 기본 선택되며, 고메모리 앱과 개발 프로세스는 선택 후 안전하게 종료됩니다.",
+                .fr: "Les éléments sûrs sont présélectionnés ; les apps et processus cochés seront fermés proprement."
+            ],
+            "opt.selectSafeOnly": [
+                .en: "Safe Only",
+                .zhHans: "仅选安全项",
+                .zhHant: "僅選安全項",
+                .ja: "安全項目のみ",
+                .de: "Nur Sichere",
+                .ko: "안전 항목만",
+                .fr: "Sûrs uniquement"
+            ],
+            "opt.scanningHint": [
+                .en: "Analyzing memory footprint, Swap, leaked browser tabs, and background processes...",
+                .zhHans: "正在分析真实内存足迹、Swap、泄漏标签页与后台常驻进程...",
+                .zhHant: "正在分析真實記憶體足跡、Swap、洩漏分頁與背景常駐程序...",
+                .ja: "メモリ使用量・スワップ・リークタブ・常駐プロセスを診断中...",
+                .de: "Analysiere Speicher, Swap, Browser-Tabs und Hintergrundprozesse...",
+                .ko: "메모리, 스왑, 누수 탭 및 백그라운드 프로세스 분석 중...",
+                .fr: "Analyse de la mémoire, du Swap et des processus en arrière-plan..."
+            ],
+            "opt.summarySmoothSub": [
+                .en: "System is running smoothly · RAM %@ · Swap %@ · Click Quick Safe Boost anytime",
+                .zhHans: "当前系统运行流畅 · 内存 %@ · Swap %@ · 随时可一键安全整理缓存",
+                .zhHant: "目前系統執行流暢 · 記憶體 %@ · Swap %@ · 隨時可一鍵安全整理快取",
+                .ja: "システムは快適に稼働中 · メモリ %@ · Swap %@ · いつでも軽量最適化可能",
+                .de: "System läuft flüssig · RAM %@ · Swap %@ · Jederzeit Schnell-Boost möglich",
+                .ko: "시스템이 쾌적합니다 · 메모리 %@ · Swap %@ · 언제든 안전 가속 가능",
+                .fr: "Système fluide · RAM %@ · Swap %@ · Boost sécurisé disponible"
+            ],
+            "opt.summaryFoundSub": [
+                .en: "%d optimizable item(s) · Up to %@ reclaimable · Swap %@",
+                .zhHans: "发现 %d 项可优化资源 · 最高可释放 %@ · 当前 Swap %@",
+                .zhHant: "發現 %d 項可優化資源 · 最高可釋放 %@ · 目前 Swap %@",
+                .ja: "%d 件の最適化候補 · 最大 %@ 解放可能 · Swap %@",
+                .de: "%d Optimierungen gefunden · Bis zu %@ frei · Swap %@",
+                .ko: "최적화 항목 %d개 · 최대 %@ 확보 가능 · Swap %@",
+                .fr: "%d élément(s) optimisable(s) · Jusqu'à %@ · Swap %@"
+            ],
+            "opt.badgeSafe": [
+                .en: "Safe Auto",
+                .zhHans: "安全推荐",
+                .zhHant: "安全推薦",
+                .ja: "安全推奨",
+                .de: "Sicher",
+                .ko: "안전 추천",
+                .fr: "Sûr"
+            ],
+            "opt.badgeManual": [
+                .en: "Optional",
+                .zhHans: "按需勾选",
+                .zhHant: "按需勾選",
+                .ja: "任意選択",
+                .de: "Optional",
+                .ko: "선택 사항",
+                .fr: "Optionnel"
+            ],
+            "opt.cacheAuto": [
+                .en: "Auto",
+                .zhHans: "自动整理",
+                .zhHant: "自動整理",
+                .ja: "自動整理",
+                .de: "Auto",
+                .ko: "자동 정리",
+                .fr: "Auto"
+            ],
+            "opt.confirmQuitTitle": [
+                .en: "Quit Selected Background Apps / Processes?",
+                .zhHans: "确认优雅退出所选高内存应用或进程？",
+                .zhHant: "確認優雅退出所選高記憶體應用或程序？",
+                .ja: "選択したアプリ・プロセスを安全に終了しますか？",
+                .de: "Ausgewählte Apps/Prozesse sanft beenden?",
+                .ko: "선택한 고메모리 앱/프로세스를 종료할까요?",
+                .fr: "Quitter les applications/processus sélectionnés ?"
+            ],
+            "opt.confirmQuitAction": [
+                .en: "Optimize & Quit Selected",
+                .zhHans: "确认优化并退出",
+                .zhHant: "確認優化並退出",
+                .ja: "最適化して終了",
+                .de: "Optimieren & Beenden",
+                .ko: "최적화 및 종료",
+                .fr: "Optimiser et quitter"
+            ],
+            "opt.confirmQuitMsg": [
+                .en: "Will gracefully quit: %@. Unsaved documents will prompt before closing.",
+                .zhHans: "将优雅退出：%@。若有未保存文档，对应软件会先弹出保存提示。",
+                .zhHant: "將優雅退出：%@。若有未儲存文件，對應軟體會先彈出儲存提示。",
+                .ja: "以下を安全に終了します：%@（未保存データは保存確認されます）",
+                .de: "Wird sanft beendet: %@. Ungesicherte Dokumente werden vorher abgefragt.",
+                .ko: "다음 항목을 안전하게 종료합니다: %@ (저장하지 않은 문서는 확인 창이 뜹니다)",
+                .fr: "Fermeture propre de : %@. Les documents non enregistrés demanderont confirmation."
+            ],
+            "opt.toastSmooth": [
+                .en: "System resources look smooth — no bottlenecks detected.",
+                .zhHans: "当前系统资源充足流畅，未发现明显卡顿元凶。",
+                .zhHant: "目前系統資源充足流暢，未發現明顯卡頓元兇。",
+                .ja: "システムリソースは良好です。大きなボトルネックはありません。",
+                .de: "Systemressourcen sind optimal — keine Engpässe gefunden.",
+                .ko: "시스템 리소스가 쾌적하며 뚜렷한 병목이 없습니다.",
+                .fr: "Ressources système optimales — aucun goulot détecté."
+            ],
+            "opt.toastScanned": [
+                .en: "Resource diagnosis complete: %d item(s), up to %@ reclaimable.",
+                .zhHans: "资源诊断完成：发现 %d 项可优化，最高可释放 %@。",
+                .zhHant: "資源診斷完成：發現 %d 項可優化，最高可釋放 %@。",
+                .ja: "リソース診断完了：%d 件、最大 %@ 解放可能です。",
+                .de: "Diagnose fertig: %d Einträge, bis zu %@ freigebbar.",
+                .ko: "리소스 진단 완료: %d개 항목, 최대 %@ 확보 가능.",
+                .fr: "Diagnostic terminé : %d élément(s), jusqu'à %@ libérables."
+            ],
+            "opt.toastDone": [
+                .en: "System boosted: reclaimed ~%@ (RAM now %@).",
+                .zhHans: "系统资源优化完成：释放约 %@（当前内存 %@）。",
+                .zhHant: "系統資源優化完成：釋放約 %@（目前記憶體 %@）。",
+                .ja: "システム最適化完了：約 %@ 解放（現在メモリ %@）。",
+                .de: "Optimierung fertig: ~%@ freigegeben (RAM jetzt %@).",
+                .ko: "시스템 최적화 완료: 약 %@ 확보 (현재 메모리 %@).",
+                .fr: "Système optimisé : ~%@ libérés (RAM %@)."
+            ],
+            "opt.homeAlertTitle": [
+                .en: "System Slowdown / Memory Pressure Detected",
+                .zhHans: "检测到系统资源紧张 · 建议优化",
+                .zhHant: "偵測到系統資源緊張 · 建議優化",
+                .ja: "システム負荷・メモリ逼迫を検出",
+                .de: "Hohe Speicherauslastung erkannt",
+                .ko: "시스템 메모리 압박 감지 · 최적화 권장",
+                .fr: "Tension mémoire / lenteur détectée"
+            ],
+            "opt.homeMemChip": [
+                .en: "RAM %@",
+                .zhHans: "内存 %@",
+                .zhHant: "記憶體 %@",
+                .ja: "メモリ %@",
+                .de: "RAM %@",
+                .ko: "메모리 %@",
+                .fr: "RAM %@"
+            ],
+            "opt.homeLeakedTabsChip": [
+                .en: "%d Leaked Tab(s)",
+                .zhHans: "%d 个泄漏标签页",
+                .zhHant: "%d 個洩漏分頁",
+                .ja: "リークタブ %d件",
+                .de: "%d Leck-Tab(s)",
+                .ko: "누수 탭 %d개",
+                .fr: "%d onglet(s) bloqué(s)"
+            ],
+            "opt.homeHeavyAppsChip": [
+                .en: "%d Heavy App(s)",
+                .zhHans: "%d 个高内存大户",
+                .zhHant: "%d 個高記憶體大戶",
+                .ja: "高負荷アプリ %d件",
+                .de: "%d Speicher-App(s)",
+                .ko: "고메모리 앱 %d개",
+                .fr: "%d app(s) lourde(s)"
+            ],
+            "opt.homeInspectBtn": [
+                .en: "Optimize Details",
+                .zhHans: "优化详情",
+                .zhHant: "優化詳情",
+                .ja: "最適化詳細",
+                .de: "Details",
+                .ko: "최적화 상세",
+                .fr: "Détails"
+            ],
+            "opt.menubarBoosted": [
+                .en: "Boosted · ~%@ freed",
+                .zhHans: "已加速 · 释放约 %@",
+                .zhHant: "已加速 · 釋放約 %@",
+                .ja: "加速済 · 約%@解放",
+                .de: "Boost · ~%@ frei",
+                .ko: "가속 완료 · 약 %@",
+                .fr: "Optimisé · ~%@"
+            ],
+            "opt.menubarStutterHint": [
+                .en: "Memory High · Boost Ready",
+                .zhHans: "内存偏紧 · 建议一键加速",
+                .zhHant: "記憶體偏緊 · 建議一鍵加速",
+                .ja: "メモリ逼迫 · クイック加速",
+                .de: "RAM hoch · Boost bereit",
+                .ko: "메모리 높음 · 가속 권장",
+                .fr: "RAM élevée · Boost prêt"
+            ],
+            "opt.menubarReadyTitle": [
+                .en: "Safe Memory Boost",
+                .zhHans: "系统资源一键加速",
+                .zhHant: "系統資源一鍵加速",
+                .ja: "リソース一括加速",
+                .de: "Speicher-Schnellboost",
+                .ko: "시스템 빠른 가속",
+                .fr: "Boost mémoire rapide"
+            ],
+            "opt.menubarBoostBtn": [
+                .en: "Boost",
+                .zhHans: "一键加速",
+                .zhHant: "一鍵加速",
+                .ja: "加速",
+                .de: "Boost",
+                .ko: "가속",
+                .fr: "Booster"
             ]
         ]
     }

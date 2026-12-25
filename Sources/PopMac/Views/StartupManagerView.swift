@@ -8,6 +8,7 @@ struct StartupManagerView: View {
     @State private var showMissingOnly: Bool = false
     @State private var selectedOrphanIDs: Set<String> = []
     @State private var pendingTrashOrphans: [StartupItem] = []
+    @State private var pendingTrashSingleItem: StartupItem? = nil
     @State private var selectedAICategory: AIItemCategory? = nil
     @State private var inspectingItem: StartupItem? = nil
     @State private var hoveredItemID: String? = nil
@@ -147,7 +148,17 @@ struct StartupManagerView: View {
                                             .foregroundColor(PulseTheme.textPrimary)
                                         BadgePill(text: "\(groupItems.count)", fg: PulseTheme.textSecondary, bg: PulseTheme.canvasBg)
                                         if !domain.isUserEditable {
-                                            BadgePill(text: L10n.t("startup.readonly"), fg: PulseTheme.amber, bg: PulseTheme.amberTint)
+                                            HStack(spacing: 3.5) {
+                                                Image(systemName: "lock.shield.fill")
+                                                    .font(.system(size: 9.5, weight: .semibold))
+                                                Text(L10n.t("startup.adminRequiredBadge"))
+                                                    .font(.system(size: 10.5, weight: .semibold))
+                                            }
+                                            .foregroundColor(PulseTheme.amber)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(Capsule().fill(PulseTheme.amberTint))
+                                            .help(L10n.t("startup.adminRequiredHelp"))
                                         }
                                         Spacer()
                                     }
@@ -188,12 +199,37 @@ struct StartupManagerView: View {
                  ? L10n.fmt("startup.orphan.confirmMsgAdmin", pendingTrashOrphans.count)
                  : L10n.fmt("startup.orphan.confirmMsg", pendingTrashOrphans.count))
         }
+        .alert(
+            L10n.t("startup.trashOneConfirmTitle"),
+            isPresented: Binding(
+                get: { pendingTrashSingleItem != nil },
+                set: { if !$0 { pendingTrashSingleItem = nil } }
+            )
+        ) {
+            Button(L10n.t("common.cancel"), role: .cancel) { pendingTrashSingleItem = nil }
+            Button(L10n.t("cleaner.detailDeleteOne"), role: .destructive) {
+                if let target = pendingTrashSingleItem {
+                    pendingTrashSingleItem = nil
+                    Task { await viewModel.trashStartupItem(target) }
+                }
+            }
+        } message: {
+            if let target = pendingTrashSingleItem {
+                Text(target.domain.isUserEditable
+                     ? L10n.fmt("startup.trashOneConfirmMsg", target.effectiveTitle, target.plistPath)
+                     : L10n.fmt("startup.trashOneConfirmMsgAdmin", target.effectiveTitle, target.plistPath))
+            }
+        }
         .sheet(item: $inspectingItem) { item in
             StartupInspectorSheet(
                 viewModel: viewModel,
                 initialItem: item,
                 onRequestTrash: { target in
-                    pendingTrashOrphans = [target]
+                    if StartupManagerService.isSafeOrphanPlist(target) {
+                        pendingTrashOrphans = [target]
+                    } else {
+                        pendingTrashSingleItem = target
+                    }
                 },
                 onClose: {
                     inspectingItem = nil
@@ -385,20 +421,35 @@ struct StartupManagerView: View {
                 .buttonStyle(.plain)
             }
 
-            ProcessIconView(
-                executablePath: item.appPath ?? item.programPath,
-                processName: item.effectiveTitle,
-                size: 32
-            )
+            let hasMatchedApp = (item.appName?.isEmpty == false)
+            if let appPath = item.appPath, !appPath.isEmpty {
+                ProcessIconView(
+                    executablePath: appPath,
+                    processName: item.effectiveTitle,
+                    size: 32
+                )
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(PulseTheme.canvasBg)
+                        .frame(width: 32, height: 32)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(PulseTheme.cardBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        )
+                    Image(systemName: "questionmark.app.dashed")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(PulseTheme.textMuted)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(verbatim: item.effectiveTitle)
+                    Text(verbatim: hasMatchedApp ? item.effectiveTitle : L10n.t("startup.unknownApp"))
                         .font(.system(size: 13.5, weight: .bold))
-                        .foregroundColor(PulseTheme.textPrimary)
+                        .foregroundColor(hasMatchedApp ? PulseTheme.textPrimary : PulseTheme.textSecondary)
                         .lineLimit(1)
-                    if let appName = item.appName, !appName.isEmpty,
-                       item.displayName.caseInsensitiveCompare(appName) != .orderedSame {
+                    if !hasMatchedApp || (item.appName != nil && item.displayName.caseInsensitiveCompare(item.appName!) != .orderedSame) {
                         Text(verbatim: item.displayName)
                             .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                             .foregroundColor(PulseTheme.textSecondary)
@@ -473,9 +524,22 @@ struct StartupManagerView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(viewModel.isCleaningStartup)
+            } else if StartupManagerService.isManageableThirdPartyPlist(item) {
+                Button {
+                    pendingTrashSingleItem = item
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(isHovered ? PulseTheme.coral : PulseTheme.textSecondary)
+                        .frame(width: 26, height: 26)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(isHovered ? PulseTheme.coralTint : PulseTheme.canvasBg))
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.isCleaningStartup)
+                .help(L10n.t("startup.trashOneTooltip"))
             }
 
-            if item.domain.isUserEditable {
+            if StartupManagerService.isManageableThirdPartyPlist(item) {
                 Toggle("", isOn: Binding(
                     get: { item.isEnabled },
                     set: { _ in
@@ -485,6 +549,8 @@ struct StartupManagerView: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .disabled(viewModel.isCleaningStartup)
+                .help(item.domain.isUserEditable ? "" : L10n.t("startup.adminRequiredHelp"))
             } else {
                 BadgePill(
                     text: item.isEnabled ? L10n.t("risk.base.enabled") : L10n.t("risk.base.disabled"),

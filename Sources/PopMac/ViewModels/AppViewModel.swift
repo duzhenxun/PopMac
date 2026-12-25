@@ -11,9 +11,18 @@ final class AppViewModel: ObservableObject {
             completedUnreadSections.remove(selectedSection)
             syncTelemetryTimerState()
             if selectedSection == .resources && oldValue != .resources {
-                Task { await self.sampleTelemetryOnce(includeProcesses: !self.isProcessListPaused) }
+                Task {
+                    await self.sampleTelemetryOnce(includeProcesses: !self.isProcessListPaused)
+                    await self.scanResourceOptimization(silent: true)
+                }
             } else if (selectedSection == .home || selectedSection == .cleaner) && oldValue != selectedSection {
-                Task { await self.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true) }
+                Task {
+                    await self.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
+                    if selectedSection == .home,
+                       self.resourceOptReport == nil || Date().timeIntervalSince(self.resourceOptReport?.scannedAt ?? .distantPast) > 20 {
+                        await self.scanResourceOptimization(silent: true)
+                    }
+                }
             }
         }
     }
@@ -53,6 +62,9 @@ final class AppViewModel: ObservableObject {
             activityLogAIReport = nil
             if riskReport != nil {
                 Task { await self.runRiskScan() }
+            }
+            if resourceOptReport != nil {
+                Task { await self.scanResourceOptimization(silent: true) }
             }
         }
     }
@@ -117,6 +129,7 @@ final class AppViewModel: ObservableObject {
     private let junkService = JunkCleanerService()
     private let telemetryCollector = LiveTelemetryCollector()
     private let processCollector = ProcessMonitorCollector()
+    private let resourceOptimizer = ResourceOptimizerService()
     private let diskIOCollector = DiskIOMonitorCollector()
     private let networkIOCollector = NetworkIOMonitorCollector()
     private let portService = PortScannerService()
@@ -268,6 +281,15 @@ final class AppViewModel: ObservableObject {
     @Published var processAIAnnotations: [String: AIBatchAnnotation] = [:]
     @Published var isAnalyzingProcessesAI: Bool = false
     @Published var processAIUsedLLM: Bool = false
+
+    // System Resource One-Click Optimizer State
+    @Published var resourceOptReport: ResourceOptimizationScanReport? = nil
+    @Published var isScanningResourceOpt: Bool = false
+    @Published var isOptimizingResources: Bool = false
+    @Published var lastResourceOptOutcome: ResourceOptimizationOutcome? = nil
+    @Published var isMenuBarQuickBoosting: Bool = false
+    @Published var isResourceOptExpanded: Bool = false
+    private var didAutoExpandResourceOptOnce: Bool = false
 
     // Port State
     @Published var ports: [PortEntry] = []
@@ -564,6 +586,7 @@ final class AppViewModel: ObservableObject {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.scanPorts() }
             group.addTask { await self.scanStartupItems() }
+            group.addTask { await self.scanResourceOptimization(silent: true) }
         }
         let needsGhostMigrationRefresh: Bool = {
             guard let rep = riskReport else { return true }
@@ -722,7 +745,7 @@ final class AppViewModel: ObservableObject {
     func isSectionBusy(_ section: NavSection) -> Bool {
         switch section {
         case .home: return isRunningQuickCheckup
-        case .resources: return isAnalyzingProcessesAI
+        case .resources: return isAnalyzingProcessesAI || isOptimizingResources
         case .cleaner:
             return isScanningJunk || isCleaningJunk || isAnalyzingJunkDetailAI
                 || isScanningLargeFiles || isCleaningLargeFiles
@@ -884,6 +907,187 @@ final class AppViewModel: ObservableObject {
         let items = await networkIOCollector.sampleNetworkIO()
         self.networkIOProcesses = items
         isSamplingNetworkIO = false
+    }
+
+    // MARK: - System Resource One-Click Optimizer Actions
+
+    func openResourceOptimizer() {
+        selectedSection = .resources
+        isResourceOptExpanded = true
+        Task {
+            await sampleTelemetryOnce(includeProcesses: !isProcessListPaused)
+            await scanResourceOptimization(silent: true)
+        }
+    }
+
+    func scanResourceOptimization(silent: Bool = false) async {
+        guard !isScanningResourceOpt, !isOptimizingResources else { return }
+        isScanningResourceOpt = true
+        defer { isScanningResourceOpt = false }
+
+        // Ensure telemetry memory/swap numbers are fresh before diagnosing
+        if telemetry.memoryTotalBytes == 0 || !silent {
+            await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: false)
+        }
+
+        let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let previousSelection: [String: Bool] = Dictionary(
+            uniqueKeysWithValues: (resourceOptReport?.items ?? []).map { ($0.id, $0.isSelected) }
+        )
+
+        var report = await resourceOptimizer.scan(
+            telemetry: telemetry,
+            liveProcesses: processes,
+            frontmostBundleID: frontBundle
+        )
+
+        // Preserve user's manual checkbox choices across refreshes when the same item is still present
+        if !previousSelection.isEmpty {
+            for idx in report.items.indices {
+                if let prev = previousSelection[report.items[idx].id] {
+                    report.items[idx].isSelected = prev
+                }
+            }
+        }
+
+        self.resourceOptReport = report
+        if !didAutoExpandResourceOptOnce && report.hasStutterRisk && report.items.count > 1 {
+            didAutoExpandResourceOptOnce = true
+            isResourceOptExpanded = true
+        }
+        if !silent {
+            if report.items.isEmpty && !report.hasStutterRisk {
+                showToast(L10n.t("opt.toastSmooth"))
+            } else {
+                showToast(L10n.fmt("opt.toastScanned", report.items.count, ByteFormatter.memoryString(report.totalReclaimableBytes)))
+            }
+        }
+    }
+
+    func toggleResourceOptItem(_ id: String) {
+        guard var report = resourceOptReport,
+              let idx = report.items.firstIndex(where: { $0.id == id }) else { return }
+        report.items[idx].isSelected.toggle()
+        resourceOptReport = report
+    }
+
+    func selectSafeResourceOptItemsOnly() {
+        guard var report = resourceOptReport else { return }
+        for idx in report.items.indices {
+            report.items[idx].isSelected = report.items[idx].isSafeAuto
+        }
+        resourceOptReport = report
+    }
+
+    func setAllResourceOptItemsSelected(_ selected: Bool) {
+        guard var report = resourceOptReport else { return }
+        for idx in report.items.indices {
+            report.items[idx].isSelected = selected
+        }
+        resourceOptReport = report
+    }
+
+    func dismissResourceOptOutcome() {
+        lastResourceOptOutcome = nil
+    }
+
+    func runSelectedResourceOptimization() async {
+        guard !isOptimizingResources else { return }
+        if resourceOptReport == nil {
+            await scanResourceOptimization(silent: true)
+        }
+        guard let report = resourceOptReport else { return }
+        let selected = report.selectedItems
+        guard !selected.isEmpty else {
+            // Fall back to safe memory relief if user clicked optimize with no optional apps checked
+            await runQuickSafeResourceBoost(fromMenuBar: false)
+            return
+        }
+        await executeResourceOptimization(items: selected, fromMenuBar: false)
+    }
+
+    func runQuickSafeResourceBoost(fromMenuBar: Bool = false) async {
+        guard !isOptimizingResources else { return }
+        if fromMenuBar { isMenuBarQuickBoosting = true }
+        defer { if fromMenuBar { isMenuBarQuickBoosting = false } }
+
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: false)
+        await scanResourceOptimization(silent: true)
+
+        var safeItems = resourceOptReport?.safeAutoItems ?? []
+        if safeItems.isEmpty {
+            // Always allow safe memory cache & DNS relief when explicitly triggered
+            safeItems = [
+                ResourceOptimizationItem(
+                    id: "opt.system.memory_cache",
+                    category: .memoryCache,
+                    title: L10n.t("opt.item.memCacheTitle"),
+                    subtitle: L10n.t("opt.item.memCacheSub"),
+                    memoryBytes: max(0, resourceOptReport?.reclaimableCacheBytes ?? 0),
+                    cpuPercent: 0,
+                    pids: [],
+                    processCount: 0,
+                    appBundlePath: nil,
+                    bundleIdentifier: nil,
+                    elapsedSeconds: 0,
+                    isSafeAuto: true,
+                    isSelected: true
+                )
+            ]
+        }
+        await executeResourceOptimization(items: safeItems, fromMenuBar: fromMenuBar)
+    }
+
+    private func executeResourceOptimization(items: [ResourceOptimizationItem], fromMenuBar: Bool) async {
+        isOptimizingResources = true
+        defer { isOptimizingResources = false }
+
+        await sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: false)
+        let beforeSnap = telemetry
+
+        let outcome = await resourceOptimizer.optimize(
+            items: items,
+            beforeTelemetry: beforeSnap,
+            telemetryCollector: telemetryCollector
+        )
+
+        await sampleTelemetryOnce(includeProcesses: isMonitoringPageActive && !isProcessListPaused, forceDiskCapacity: false)
+        self.lastResourceOptOutcome = outcome
+
+        let targetDesc = outcome.summaryLines.isEmpty
+            ? L10n.t("opt.item.memCacheTitle")
+            : outcome.summaryLines.joined(separator: ", ")
+        let note = String(
+            format: "Memory %.0f%% -> %.0f%%, Swap %@ -> %@",
+            outcome.beforeMemoryPercent,
+            outcome.afterMemoryPercent,
+            ByteFormatter.memoryString(outcome.beforeSwapBytes),
+            ByteFormatter.memoryString(outcome.afterSwapBytes)
+        )
+        logStore.append(
+            module: "Resource Optimizer",
+            action: fromMenuBar ? "Menu Bar Quick Boost" : "One-Click System Boost",
+            target: targetDesc,
+            bytesFreed: outcome.effectiveReclaimedBytes,
+            succeeded: outcome.executedCount > 0,
+            note: note
+        )
+
+        // Refresh optimization report so cleaned items disappear immediately
+        let frontBundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        self.resourceOptReport = await resourceOptimizer.scan(
+            telemetry: telemetry,
+            liveProcesses: processes,
+            frontmostBundleID: frontBundle
+        )
+
+        if !fromMenuBar {
+            showToast(L10n.fmt(
+                "opt.toastDone",
+                ByteFormatter.memoryString(outcome.effectiveReclaimedBytes),
+                String(format: "%.0f%%", outcome.afterMemoryPercent)
+            ))
+        }
     }
 
     // MARK: - Home One-Click Smart Checkup & Unified Scan/Clean Result Persistence
@@ -1165,6 +1369,7 @@ final class AppViewModel: ObservableObject {
             }
 
             await self.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: true)
+            await self.scanResourceOptimization(silent: true)
             self.isRunningQuickCheckup = false
             self.quickCheckupCompletedAt = Date()
             self.quickCheckupTask = nil
@@ -1805,8 +2010,11 @@ final class AppViewModel: ObservableObject {
     }
 
     func toggleStartupItem(_ item: StartupItem) async {
+        guard !isCleaningStartup else { return }
         let targetEnabled = !item.isEnabled
-        let res = await startupService.setUserAgentEnabled(item, enabled: targetEnabled)
+        isCleaningStartup = true
+        let res = await startupService.setItemEnabled(item, enabled: targetEnabled)
+        isCleaningStartup = false
         switch res {
         case .success:
             logStore.append(
@@ -1816,10 +2024,31 @@ final class AppViewModel: ObservableObject {
                 succeeded: true,
                 note: item.plistPath
             )
-            showToast("\(targetEnabled ? "Enabled" : "Disabled"): \(item.displayName)")
+            showToast(L10n.fmt(targetEnabled ? "startup.toastEnabled" : "startup.toastDisabled", item.effectiveTitle))
             await scanStartupItems()
         case .failure(let err):
             showToast(err.localizedDescription, isError: true)
+        }
+    }
+
+    func trashStartupItem(_ item: StartupItem) async {
+        guard !isCleaningStartup else { return }
+        isCleaningStartup = true
+        let res = await startupService.removeStartupItems([item])
+        isCleaningStartup = false
+
+        if res.removed > 0 {
+            logStore.append(
+                module: "startup",
+                action: "Trash Startup Plist",
+                target: item.label,
+                succeeded: true,
+                note: item.plistPath
+            )
+            showToast(L10n.fmt("startup.trashOneDoneToast", item.effectiveTitle))
+            await scanStartupItems()
+        } else if let err = res.errorNote {
+            showToast(err, isError: true)
         }
     }
 
@@ -2470,7 +2699,20 @@ final class AppViewModel: ObservableObject {
             )
         }
         isUninstallingApp = false
-        showToast("Moved \(res.trashed) items of \(app.name) to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) skipped)" : ""))
+        if res.trashed == 0 && res.failed > 0 {
+            let firstErr = res.details.first(where: { !$0.ok })?.err ?? ""
+            showToast(
+                firstErr.isEmpty
+                    ? "Failed to uninstall \(app.name) (\(res.failed) item(s) could not be moved to Trash)"
+                    : "\(app.name): \(firstErr)",
+                isError: true
+            )
+        } else {
+            showToast(
+                "Moved \(res.trashed) items of \(app.name) to Trash · Freed \(ByteFormatter.string(res.freedBytes))" + (res.failed > 0 ? " (\(res.failed) skipped)" : ""),
+                isError: res.failed > 0
+            )
+        }
         await scanInstalledApps()
         await sampleTelemetryOnce(includeProcesses: false)
     }

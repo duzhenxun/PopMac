@@ -94,6 +94,10 @@ struct HomeView: View {
                     heroStageCard
                     threePillarResultsGrid
 
+                    if let optReport = viewModel.resourceOptReport, optReport.hasStutterRisk {
+                        homeStutterAdvisoryBanner(optReport)
+                    }
+
                     DiskUsageBarCard(
                         usedBytes: viewModel.telemetry.diskUsedBytes,
                         totalBytes: viewModel.telemetry.diskTotalBytes,
@@ -133,6 +137,109 @@ struct HomeView: View {
                 pulseRing = true
             }
         }
+    }
+
+    // MARK: - Home Stutter / Memory Pressure Advisory Banner
+
+    private func homeStutterAdvisoryBanner(_ report: ResourceOptimizationScanReport) -> some View {
+        let isCritical = report.advisories.contains { $0.severity == .critical } || report.fluencyScore < 65
+        let accent: Color = isCritical ? PulseTheme.coral : PulseTheme.amber
+        let tint: Color = isCritical ? PulseTheme.coralTint : PulseTheme.amberTint
+
+        var highlights: [String] = []
+        highlights.append(L10n.fmt("opt.homeMemChip", String(format: "%.0f%%", report.memoryPercent)))
+        if report.swapUsedBytes >= 1_500_000_000 {
+            highlights.append("Swap \(ByteFormatter.memoryString(report.swapUsedBytes))")
+        }
+        if report.leakedTabCount > 0 {
+            highlights.append(L10n.fmt("opt.homeLeakedTabsChip", report.leakedTabCount))
+        }
+        if report.heavyAppCount > 0 {
+            highlights.append(L10n.fmt("opt.homeHeavyAppsChip", report.heavyAppCount))
+        }
+        if report.uptimeDays >= 7 {
+            highlights.append(L10n.fmt("opt.uptimeBadge", report.uptimeDays))
+        }
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(tint)
+                    .frame(width: 38, height: 38)
+                Image(systemName: isCritical ? "bolt.trianglebadge.exclamationmark.fill" : "gauge.with.dots.needle.67percent")
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .foregroundColor(accent)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(L10n.t("opt.homeAlertTitle"))
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                    BadgePill(
+                        text: L10n.fmt(isCritical ? "opt.statusCritical" : "opt.statusWarn", report.fluencyScore),
+                        fg: accent,
+                        bg: tint
+                    )
+                }
+
+                Text(highlights.joined(separator: " · "))
+                    .font(.system(size: 12))
+                    .foregroundColor(PulseTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 8) {
+                Button {
+                    Task { await viewModel.runQuickSafeResourceBoost(fromMenuBar: false) }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: viewModel.isOptimizingResources ? "hourglass" : "bolt.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text(viewModel.isOptimizingResources ? L10n.t("opt.optimizing") : L10n.t("opt.quickBoostBtn"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(Capsule().fill(PulseTheme.primary))
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.isOptimizingResources)
+
+                Button {
+                    viewModel.openResourceOptimizer()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(L10n.t("opt.homeInspectBtn"))
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundColor(PulseTheme.textPrimary)
+                    .padding(.horizontal, 11)
+                    .frame(height: 30)
+                    .background(Capsule().fill(Color.white))
+                    .overlay(Capsule().stroke(PulseTheme.cardBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(accent.opacity(0.42), lineWidth: 1)
+        )
     }
 
     // MARK: - Top Bar

@@ -41,22 +41,37 @@ struct StartupInspectorSheet: View {
 
         VStack(spacing: 0) {
             // 1. Header
+            let hasMatchedApp = (item.appName?.isEmpty == false)
             HStack(spacing: 12) {
-                ProcessIconView(
-                    executablePath: item.appPath ?? item.programPath,
-                    processName: item.effectiveTitle,
-                    size: 42
-                )
+                if let appPath = item.appPath, !appPath.isEmpty {
+                    ProcessIconView(
+                        executablePath: appPath,
+                        processName: item.effectiveTitle,
+                        size: 42
+                    )
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(PulseTheme.canvasBg)
+                            .frame(width: 42, height: 42)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(PulseTheme.cardBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                            )
+                        Image(systemName: "questionmark.app.dashed")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundColor(PulseTheme.textMuted)
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(verbatim: item.effectiveTitle)
+                        Text(verbatim: hasMatchedApp ? item.effectiveTitle : L10n.t("startup.unknownApp"))
                             .font(.system(size: 16.5, weight: .bold))
-                            .foregroundColor(PulseTheme.textPrimary)
+                            .foregroundColor(hasMatchedApp ? PulseTheme.textPrimary : PulseTheme.textSecondary)
                             .lineLimit(1)
 
-                        if let appName = item.appName, !appName.isEmpty,
-                           item.displayName.caseInsensitiveCompare(appName) != .orderedSame {
+                        if !hasMatchedApp || (item.appName != nil && item.displayName.caseInsensitiveCompare(item.appName!) != .orderedSame) {
                             Text(verbatim: item.displayName)
                                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                                 .foregroundColor(PulseTheme.textSecondary)
@@ -188,7 +203,8 @@ struct StartupInspectorSheet: View {
 
                 Spacer(minLength: 6)
 
-                if isOrphan {
+                let isManageable = StartupManagerService.isManageableThirdPartyPlist(item)
+                if isOrphan || isManageable {
                     HStack(spacing: 4) {
                         Image(systemName: "trash")
                             .font(.system(size: 11.5, weight: .semibold))
@@ -206,20 +222,26 @@ struct StartupInspectorSheet: View {
                     }
                 }
 
-                if item.domain.isUserEditable {
-                    Text(item.isEnabled ? L10n.t("startup.insp.disableBtn") : L10n.t("startup.insp.enableBtn"))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(item.isEnabled ? PulseTheme.coral : PulseTheme.primaryDark)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(item.isEnabled ? PulseTheme.coralTint : PulseTheme.primaryTint)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .onTapGesture {
-                            Task { await viewModel.toggleStartupItem(item) }
+                if isManageable {
+                    HStack(spacing: 4) {
+                        if !item.domain.isUserEditable {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 10.5, weight: .semibold))
                         }
+                        Text(item.isEnabled ? L10n.t("startup.insp.disableBtn") : L10n.t("startup.insp.enableBtn"))
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundColor(item.isEnabled ? PulseTheme.coral : PulseTheme.primaryDark)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(item.isEnabled ? PulseTheme.coralTint : PulseTheme.primaryTint)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .onTapGesture {
+                        Task { await viewModel.toggleStartupItem(item) }
+                    }
                 }
             }
             .padding(.horizontal, 20)

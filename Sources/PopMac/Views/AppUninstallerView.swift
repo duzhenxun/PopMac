@@ -174,6 +174,12 @@ struct AppUninstallerView: View {
                                                 .frame(width: 6, height: 6)
                                                 .help(L10n.t("uninst.running"))
                                         }
+                                        if app.requiresAdminAuth {
+                                            Image(systemName: "lock.shield.fill")
+                                                .font(.system(size: 10))
+                                                .foregroundColor(PulseTheme.amber)
+                                                .help(L10n.t("uninst.requiresAdminHelp"))
+                                        }
                                     }
                                     Text(app.version.isEmpty ? app.bundleID : "v\(app.version)")
                                         .font(.system(size: 10.5))
@@ -240,6 +246,9 @@ struct AppUninstallerView: View {
                                 }
                                 if app.isRunning {
                                     BadgePill(text: L10n.t("uninst.running"), fg: PulseTheme.primaryDark, bg: PulseTheme.primaryTint)
+                                }
+                                if app.requiresAdminAuth {
+                                    adminAuthBadge
                                 }
                             }
                             Text("\(app.bundleID) · \(app.appURL.path)")
@@ -384,10 +393,15 @@ struct AppUninstallerView: View {
             BadgePill(text: item.kind.localizedTitle, fg: item.kind.color, bg: item.kind.bg)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(PulseTheme.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                        .lineLimit(1)
+                    if item.requiresAdminAuth {
+                        adminAuthBadge
+                    }
+                }
                 Text(item.path)
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundColor(PulseTheme.textMuted)
@@ -436,5 +450,22 @@ struct AppUninstallerView: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .stroke(item.isSelected ? PulseTheme.primaryBorder.opacity(0.75) : PulseTheme.cardBorder, lineWidth: 1)
         )
+    }
+
+    private var adminAuthBadge: some View {
+        HStack(spacing: 3.5) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 9.5, weight: .semibold))
+            Text(L10n.t("uninst.requiresAdminBadge"))
+                .font(.system(size: 10.5, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundColor(PulseTheme.amber)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2.5)
+        .background(Capsule().fill(PulseTheme.amberTint))
+        .overlay(Capsule().stroke(PulseTheme.amber.opacity(0.32), lineWidth: 0.8))
+        .fixedSize(horizontal: true, vertical: false)
+        .help(L10n.t("uninst.requiresAdminHelp"))
     }
 }

@@ -76,6 +76,7 @@ actor AppUninstallerService {
                     ?? url.deletingPathExtension().lastPathComponent
                 let version = (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
                 let size = Self.fastSpotlightSize(at: url) ?? -1
+                let needsAdmin = Self.requiresAdminAuthorization(at: normPath)
 
                 seenPaths.insert(normPath)
                 apps.append(InstalledAppInfo(
@@ -85,7 +86,8 @@ actor AppUninstallerService {
                     version: version,
                     appURL: url,
                     bundleSize: size,
-                    isRunning: runningIDs.contains(bundleID)
+                    isRunning: runningIDs.contains(bundleID),
+                    requiresAdminAuth: needsAdmin
                 ))
             }
         }
@@ -146,6 +148,7 @@ actor AppUninstallerService {
         // 1. Always include the .app bundle itself
         let appPath = app.appURL.standardizedFileURL.path
         let resolvedBundleSize = app.bundleSize >= 0 ? app.bundleSize : Self.directoryAllocatedSize(at: app.appURL)
+        let bundleNeedsAdmin = app.requiresAdminAuth || Self.requiresAdminAuthorization(at: appPath)
         seenPaths.insert(appPath)
         artifacts.append(AppArtifactItem(
             id: appPath,
@@ -154,7 +157,8 @@ actor AppUninstallerService {
             path: appPath,
             size: resolvedBundleSize,
             kind: .appBundle,
-            isSelected: true
+            isSelected: true,
+            requiresAdminAuth: bundleNeedsAdmin
         ))
 
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -193,6 +197,7 @@ actor AppUninstallerService {
                         continue
                     }
                     let size = Self.directoryAllocatedSize(at: url)
+                    let itemNeedsAdmin = Self.requiresAdminAuthorization(at: norm)
                     seenPaths.insert(norm)
                     artifacts.append(AppArtifactItem(
                         id: norm,
@@ -201,7 +206,8 @@ actor AppUninstallerService {
                         path: norm,
                         size: size,
                         kind: kind,
-                        isSelected: true
+                        isSelected: true,
+                        requiresAdminAuth: itemNeedsAdmin
                     ))
                 }
             }
@@ -227,12 +233,24 @@ actor AppUninstallerService {
                 }
             }
             try? await Task.sleep(nanoseconds: 500_000_000)
+            let stillRunning = await MainActor.run {
+                NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == app.bundleID && !$0.isTerminated }
+            }
+            if stillRunning {
+                await MainActor.run {
+                    for running in NSWorkspace.shared.runningApplications where running.bundleIdentifier == app.bundleID {
+                        running.forceTerminate()
+                    }
+                }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
         }
 
         var trashed = 0
         var failed = 0
         var freed: Int64 = 0
         var details: [(path: String, size: Int64, ok: Bool, err: String?)] = []
+        var permissionDeniedItems: [AppArtifactItem] = []
 
         for item in artifacts where item.isSelected {
             do {
@@ -241,11 +259,167 @@ actor AppUninstallerService {
                 freed += item.size
                 details.append((item.path, item.size, true, nil))
             } catch {
-                failed += 1
-                details.append((item.path, 0, false, error.localizedDescription))
+                if Self.isPermissionDeniedError(error),
+                   PathSafetyGuard.isSafeToTrash(item.path, exclusions: exclusions) {
+                    permissionDeniedItems.append(item)
+                } else {
+                    failed += 1
+                    details.append((item.path, 0, false, error.localizedDescription))
+                }
             }
         }
+
+        // Batch-elevate root:wheel / Mac App Store bundles & protected items with a SINGLE macOS admin prompt,
+        // moving them safely into the user's ~/.Trash and restoring ownership so Empty Trash always works.
+        if !permissionDeniedItems.isEmpty {
+            let trashDir = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent(".Trash", isDirectory: true).path
+            let cmd = Self.buildElevatedTrashShellCommand(
+                paths: permissionDeniedItems.map(\.path),
+                trashDir: trashDir,
+                uid: getuid(),
+                gid: getgid(),
+                timestampSuffix: Self.trashTimestampSuffix()
+            )
+            let elevated = await Self.runElevatedShellScript(cmd)
+            let fm = FileManager.default
+            for item in permissionDeniedItems {
+                if !fm.fileExists(atPath: item.path) {
+                    trashed += 1
+                    freed += item.size
+                    details.append((item.path, item.size, true, nil))
+                } else {
+                    failed += 1
+                    let msg: String
+                    if elevated.output.lowercased().contains("user canceled") || elevated.output.contains("-128") {
+                        msg = "Administrator authorization was canceled."
+                    } else if !elevated.output.isEmpty {
+                        msg = elevated.output
+                    } else {
+                        msg = "Permission denied while moving \(item.name) to Trash."
+                    }
+                    details.append((item.path, 0, false, msg))
+                }
+            }
+        }
+
         return (trashed, failed, freed, details)
+    }
+
+    // MARK: - Elevated Trash Fallback for root:wheel & Mac App Store Bundles
+
+    /// Fast microsecond check for items owned by root/another user, locked with immutable flags,
+    /// or installed via Mac App Store (which macOS protects from non-admin deletion).
+    nonisolated static func requiresAdminAuthorization(at path: String) -> Bool {
+        var st = stat()
+        if lstat(path, &st) == 0 {
+            if st.st_uid != getuid() {
+                return true
+            }
+            let immutableFlags = UInt32(UF_IMMUTABLE) | UInt32(SF_IMMUTABLE)
+            if (st.st_flags & immutableFlags) != 0 {
+                return true
+            }
+        }
+        if getxattr(path, "com.apple.appstore.metadata", nil, 0, 0, XATTR_NOFOLLOW) >= 0 {
+            return true
+        }
+        if path.lowercased().hasSuffix(".app") {
+            let receiptPath = (path as NSString).appendingPathComponent("Contents/_MASReceipt/receipt")
+            if FileManager.default.fileExists(atPath: receiptPath) {
+                return true
+            }
+        }
+        return false
+    }
+
+    nonisolated static func isPermissionDeniedError(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSCocoaErrorDomain && (ns.code == NSFileWriteNoPermissionError || ns.code == NSFileReadNoPermissionError || ns.code == 513 || ns.code == 257) {
+            return true
+        }
+        if ns.domain == NSPOSIXErrorDomain && (ns.code == Int(EACCES) || ns.code == Int(EPERM)) {
+            return true
+        }
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError,
+           isPermissionDeniedError(underlying) {
+            return true
+        }
+        let lower = ns.localizedDescription.lowercased()
+        return lower.contains("permission") || lower.contains("not permitted") || lower.contains("权限")
+    }
+
+    nonisolated static func shellQuote(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    nonisolated static func buildElevatedTrashShellCommand(
+        paths: [String],
+        trashDir: String,
+        uid: uid_t,
+        gid: gid_t,
+        timestampSuffix: String
+    ) -> String {
+        let quotedTrash = shellQuote(trashDir)
+        let quotedSuffix = shellQuote(timestampSuffix)
+        var lines: [String] = [
+            "TRASH_DIR=\(quotedTrash)",
+            "SUFFIX=\(quotedSuffix)",
+            "/bin/mkdir -p \"$TRASH_DIR\""
+        ]
+        for rawPath in paths {
+            let norm = URL(fileURLWithPath: rawPath).standardizedFileURL.path
+            let qSrc = shellQuote(norm)
+            let baseName = URL(fileURLWithPath: norm).lastPathComponent
+            let stem = URL(fileURLWithPath: norm).deletingPathExtension().lastPathComponent
+            let ext = URL(fileURLWithPath: norm).pathExtension
+            let qBase = shellQuote(baseName)
+            let qConflictName = shellQuote(ext.isEmpty ? "\(stem)-\(timestampSuffix)" : "\(stem)-\(timestampSuffix).\(ext)")
+            lines.append("""
+            if [ -e \(qSrc) ] || [ -L \(qSrc) ]; then
+              /usr/bin/chflags -R nouchg \(qSrc) 2>/dev/null || true
+              DEST="$TRASH_DIR/"\(qBase)
+              if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+                DEST="$TRASH_DIR/"\(qConflictName)
+              fi
+              /bin/mv -- \(qSrc) "$DEST"
+              /usr/sbin/chown -R \(uid):\(gid) "$DEST" 2>/dev/null || true
+            fi
+            """)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private nonisolated static func trashTimestampSuffix() -> String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyyMMdd-HHmmss"
+        return df.string(from: Date())
+    }
+
+    private nonisolated static func runElevatedShellScript(_ command: String) async -> (status: Int32, output: String) {
+        let escaped = command
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let script = "do shell script \"\(escaped)\" with administrator privileges"
+        return await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let proc = Process()
+                let pipe = Pipe()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                proc.arguments = ["-e", script]
+                proc.standardOutput = pipe
+                proc.standardError = pipe
+                do {
+                    try proc.run()
+                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                    proc.waitUntilExit()
+                    let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                    cont.resume(returning: (proc.terminationStatus, text))
+                } catch {
+                    cont.resume(returning: (-1, error.localizedDescription))
+                }
+            }
+        }
     }
 
     // MARK: - Precision Artifact Matcher (avoids false positives on short generic names)

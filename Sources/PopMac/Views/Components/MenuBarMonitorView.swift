@@ -77,6 +77,9 @@ struct MenuBarMonitorView: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
 
+            // Quick Safe System Boost Bar (in-place memory & leaked tab relief + jump to full optimizer)
+            menuBarQuickBoostBar
+
             // Quick Menu Bar Multi-Select Metrics Switcher (3x2 symmetric)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -173,7 +176,92 @@ struct MenuBarMonitorView: View {
                     PopMacWindowRouter.bringMainWindowToFront()
                 }
             }
+            Task {
+                await viewModel.sampleTelemetryOnce(includeProcesses: false, forceDiskCapacity: false)
+            }
         }
+    }
+
+    private var menuBarQuickBoostBar: some View {
+        let t = viewModel.telemetry
+        let isBusy = viewModel.isMenuBarQuickBoosting || viewModel.isOptimizingResources
+        let isHighPressure = t.memoryPercent >= 82 || t.swapUsedBytes >= 3 * 1_073_741_824 || t.memoryPressureLevel >= 2
+        let recentOutcome: ResourceOptimizationOutcome? = {
+            guard let o = viewModel.lastResourceOptOutcome,
+                  Date().timeIntervalSince(o.completedAt) < 120 else { return nil }
+            return o
+        }()
+
+        return HStack(spacing: 8) {
+            Image(systemName: isBusy ? "hourglass" : (isHighPressure ? "bolt.trianglebadge.exclamationmark.fill" : "bolt.heart.fill"))
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundColor(isHighPressure ? PulseTheme.amber : PulseTheme.primary)
+
+            VStack(alignment: .leading, spacing: 1) {
+                if isBusy {
+                    Text(L10n.t("opt.optimizing"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                } else if let outcome = recentOutcome {
+                    Text(L10n.fmt("opt.menubarBoosted", ByteFormatter.memoryString(outcome.effectiveReclaimedBytes)))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(PulseTheme.primaryDark)
+                        .lineLimit(1)
+                } else {
+                    Text(isHighPressure ? L10n.t("opt.menubarStutterHint") : L10n.t("opt.menubarReadyTitle"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                        .lineLimit(1)
+                }
+
+                Text("Swap \(ByteFormatter.memoryString(t.swapUsedBytes)) · \(L10n.fmt("res.pressure", t.memoryPressureLabel))")
+                    .font(.system(size: 9.5))
+                    .foregroundColor(t.swapUsedBytes >= 3 * 1_073_741_824 ? PulseTheme.coral : PulseTheme.textMuted)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                Task { await viewModel.runQuickSafeResourceBoost(fromMenuBar: true) }
+            } label: {
+                Text(isBusy ? L10n.t("opt.optimizingShort") : L10n.t("opt.menubarBoostBtn"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isBusy ? PulseTheme.primary.opacity(0.55) : PulseTheme.primary)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(isBusy)
+
+            Button {
+                viewModel.isResourceOptExpanded = true
+                openMainWindow(section: .resources)
+                Task { await viewModel.scanResourceOptimization(silent: true) }
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(PulseTheme.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(PulseTheme.canvasBg))
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("opt.homeInspectBtn"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(isHighPressure ? PulseTheme.amberTint.opacity(0.65) : Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(isHighPressure ? PulseTheme.amber.opacity(0.45) : PulseTheme.cardBorder, lineWidth: 1)
+        )
     }
 
     private func actionPill(id: String, title: String, isPrimary: Bool, action: @escaping () -> Void) -> some View {

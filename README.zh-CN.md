@@ -9,7 +9,7 @@
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Français](README.fr.md)
 
 [![官方网站](https://img.shields.io/badge/%E5%AE%98%E6%96%B9%E7%BD%91%E7%AB%99-popmac.app-08b873?style=flat-square)](https://popmac.app/zh/)
-[![下载 DMG](https://img.shields.io/badge/%E5%85%8D%E8%B4%B9%E4%B8%8B%E8%BD%BD-PopMac%20v1.0.6%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
+[![下载 DMG](https://img.shields.io/badge/%E5%85%8D%E8%B4%B9%E4%B8%8B%E8%BD%BD-PopMac%20v1.0.7%20DMG-00995d?style=flat-square&logo=apple)](https://popmac.app/releases/latest/PopMac.dmg)
 [![macOS](https://img.shields.io/badge/macOS-13%20Ventura%20%E2%80%93%2015%20Sequoia-1c242e?style=flat-square&logo=apple)](https://github.com/duzhenxun/PopMac/releases)
 [![双架构通用](https://img.shields.io/badge/%E8%8A%AF%E7%89%87-Apple%20Silicon%20(M1%E2%80%93M4)%20%26%20Intel-2985f2?style=flat-square)](https://popmac.app/zh/)
 
@@ -20,7 +20,7 @@
 ## 下载与一键启动
 
 1. **下载双架构通用 DMG**（原生支持 Apple Silicon M1–M4 与 Intel Mac，仅约 7 MB）：
-   👉 **[免费下载 PopMac v1.0.6](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [中文官网](https://popmac.app/zh/)
+   👉 **[免费下载 PopMac v1.0.7](https://popmac.app/releases/latest/PopMac.dmg)** · [GitHub Releases](https://github.com/duzhenxun/PopMac/releases) · [中文官网](https://popmac.app/zh/)
 2. 双击打开 DMG，将 **PopMac.app** 拖入 **Applications（应用程序）** 文件夹。
 3. **首次打开一行命令**（如 macOS 提示“无法验证开发者”，打开终端运行此命令即可立即启动）：
 

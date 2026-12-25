@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'App version for manual build (e.g. 1.0.6)'
+        description: 'App version for manual build (e.g. 1.0.7)'
         required: false
-        default: '1.0.6-dev'
+        default: '1.0.7-dev'
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
           else
             TAG=""
             VERSION="${INPUT_VERSION#v}"
-            VERSION="${VERSION:-1.0.6-dev}"
+            VERSION="${VERSION:-1.0.7-dev}"
             IS_TAG="false"
           fi
 

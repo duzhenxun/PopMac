@@ -3,12 +3,25 @@ import Foundation
 import Security
 
 actor StartupManagerService {
-    private struct InstalledAppEntry {
+    struct InstalledAppEntry: Sendable {
         let bundleID: String      // lowercased
         let displayName: String   // localized display name without .app
         let bundleBaseName: String // lowercased filename without .app
         let appPath: String
     }
+
+    private static let multiProductVendorPrefixes: Set<String> = [
+        "com.apple", "com.tencent", "com.google", "com.microsoft", "com.adobe",
+        "com.alibaba", "com.aliyun", "com.bytedance", "com.baidu", "com.netease",
+        "com.jetbrains", "com.oracle", "com.amazon", "com.meta", "com.facebook",
+        "org.mozilla", "com.cisco", "com.vmware", "com.autodesk", "cn.inke"
+    ]
+
+    private static let genericHelperSegments: Set<String> = [
+        "daemon", "agent", "helper", "service", "updater", "update", "launcher",
+        "launch", "privileged", "privilegedhelper", "vmnetd", "monitor", "sync",
+        "uninstall", "uninstaller", "installer", "listen", "listener", "watchdog"
+    ]
 
     func scanStartupItems() async -> [StartupItem] {
         let runningLabels = await fetchRunningLaunchLabels()
@@ -135,7 +148,7 @@ actor StartupManagerService {
         return nil
     }
 
-    private nonisolated static func resolveAppAttribution(
+    nonisolated static func resolveAppAttribution(
         label: String,
         program: String,
         arguments: [String],
@@ -181,101 +194,32 @@ actor StartupManagerService {
             if let hit = appIndex.first(where: { $0.bundleID == prefix3 || $0.bundleID.hasPrefix(prefix3 + ".") }) {
                 return (hit.displayName, hit.appPath)
             }
-            // Unique 2-segment vendor match (e.g. com.docker.vmnetd -> Docker.app if Docker is the only com.docker.* app)
+            // Unique 2-segment vendor match only for single-product vendors AND helper-like 3rd segments
+            // (e.g. com.docker.vmnetd -> Docker.app, while multi-product vendors NEVER guess)
             let prefix2 = labelParts.prefix(2).joined(separator: ".")
-            if prefix2 != "com.apple" {
+            let thirdPart = labelParts[2]
+            if !multiProductVendorPrefixes.contains(prefix2) {
                 let vendorMatches = appIndex.filter { $0.bundleID.hasPrefix(prefix2 + ".") }
                 if vendorMatches.count == 1, let only = vendorMatches.first {
-                    return (only.displayName, only.appPath)
+                    let cleanBase = only.bundleBaseName.replacingOccurrences(of: " ", with: "")
+                    let matchesProduct = cleanBase.contains(thirdPart)
+                        || thirdPart.contains(cleanBase)
+                        || genericHelperSegments.contains(thirdPart)
+                        || program.lowercased().contains(cleanBase)
+                    if matchesProduct {
+                        return (only.displayName, only.appPath)
+                    }
                 }
             }
         }
 
-        // 4. Token match from Application Support / vendor folder or label product token against installed apps
-        let noisyTokens: Set<String> = [
-            "com", "org", "net", "io", "cn", "mac", "macos", "osx", "app", "agent",
-            "daemon", "helper", "service", "updater", "wake", "launch", "launcher",
-            "auto", "autostart", "start", "startup", "client", "server", "cli", "bin", "zsh", "sh", "node", "python"
-        ]
-        var candidateTokens = Set<String>()
-        for part in labelParts where part.count >= 4 && !noisyTokens.contains(part) {
-            candidateTokens.insert(part)
-        }
-        if program.contains("/Application Support/") {
-            let comps = (program as NSString).pathComponents
-            if let idx = comps.firstIndex(of: "Application Support"), idx + 1 < comps.count {
-                let folder = comps[idx + 1].lowercased()
-                if folder.count >= 4 && !noisyTokens.contains(folder) {
-                    candidateTokens.insert(folder)
-                }
-            }
-        }
-        for tok in candidateTokens {
-            if let hit = appIndex.first(where: {
-                let cleanBase = $0.bundleBaseName.replacingOccurrences(of: " ", with: "")
-                return cleanBase == tok || ($0.bundleID.contains(".\(tok)") && tok.count >= 5)
-            }) {
-                return (hit.displayName, hit.appPath)
-            }
-        }
-
+        // Never guess via loose substring/token matching (prevents false attribution like com.tencent.Lemon -> com.lemon.lvpro)
         return (nil, nil)
     }
 
-    /// Enables or disables a user-owned LaunchAgent safely via launchctl + plist Disabled flag.
-    func setUserAgentEnabled(_ item: StartupItem, enabled: Bool) async -> Result<Void, Error> {
-        guard item.domain == .userAgent else {
-            return .failure(NSError(
-                domain: "PopMac.Startup",
-                code: 403,
-                userInfo: [NSLocalizedDescriptionKey: "System-level launch items require administrator privileges. Reveal the plist in Finder or manage via System Settings."]
-            ))
-        }
-
-        let fm = FileManager.default
-        let currentURL = URL(fileURLWithPath: item.plistPath)
-        var targetURL = currentURL
-
-        // Normalize legacy .plist.disabled naming if encountered
-        if enabled && currentURL.path.hasSuffix(".plist.disabled") {
-            targetURL = URL(fileURLWithPath: String(currentURL.path.dropLast(".disabled".count)))
-            try? fm.moveItem(at: currentURL, to: targetURL)
-        }
-
-        guard let data = try? Data(contentsOf: targetURL),
-              var plist = try? PropertyListSerialization.propertyList(from: data, options: .mutableContainersAndLeaves, format: nil) as? [String: Any] else {
-            return .failure(NSError(
-                domain: "PopMac.Startup",
-                code: 500,
-                userInfo: [NSLocalizedDescriptionKey: "Unable to read plist file."]
-            ))
-        }
-
-        plist["Disabled"] = !enabled
-        do {
-            let newData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-            try newData.write(to: targetURL, options: .atomic)
-        } catch {
-            return .failure(error)
-        }
-
-        let uid = getuid()
-        if enabled {
-            _ = await runLaunchctl(["enable", "gui/\(uid)/\(item.label)"])
-            _ = await runLaunchctl(["bootstrap", "gui/\(uid)", targetURL.path])
-        } else {
-            _ = await runLaunchctl(["bootout", "gui/\(uid)", targetURL.path])
-            _ = await runLaunchctl(["disable", "gui/\(uid)/\(item.label)"])
-        }
-
-        return .success(())
-    }
-
-    // MARK: - Safe Orphan (Missing-Binary) Startup Item Cleanup
-
-    /// Validates that a startup item is strictly a third-party orphan plist safe to move to Trash.
-    nonisolated static func isSafeOrphanPlist(_ item: StartupItem) -> Bool {
-        guard item.codeSign == .missingBinary else { return false }
+    /// Returns true if a third-party startup plist (user LaunchAgent, global LaunchAgent, or LaunchDaemon)
+    /// can be safely enabled/disabled or moved to Trash (strictly blocking Apple /System items).
+    nonisolated static func isManageableThirdPartyPlist(_ item: StartupItem) -> Bool {
         let labelLow = item.label.lowercased()
         if labelLow.hasPrefix("com.apple.") { return false }
 
@@ -292,14 +236,130 @@ actor StartupManagerService {
         return allowedPrefixes.contains { path.hasPrefix($0) }
     }
 
+    /// Enables or disables any manageable startup item (user agent directly; global agent & daemon via macOS admin prompt).
+    func setUserAgentEnabled(_ item: StartupItem, enabled: Bool) async -> Result<Void, Error> {
+        await setItemEnabled(item, enabled: enabled)
+    }
+
+    func setItemEnabled(_ item: StartupItem, enabled: Bool) async -> Result<Void, Error> {
+        guard Self.isManageableThirdPartyPlist(item) else {
+            return .failure(NSError(
+                domain: "PopMac.Startup",
+                code: 403,
+                userInfo: [NSLocalizedDescriptionKey: "Protected Apple/system launch item cannot be modified."]
+            ))
+        }
+
+        let uid = getuid()
+        if item.domain == .userAgent {
+            let fm = FileManager.default
+            let currentURL = URL(fileURLWithPath: item.plistPath)
+            var targetURL = currentURL
+
+            if enabled && currentURL.path.hasSuffix(".plist.disabled") {
+                targetURL = URL(fileURLWithPath: String(currentURL.path.dropLast(".disabled".count)))
+                try? fm.moveItem(at: currentURL, to: targetURL)
+            }
+
+            guard let data = try? Data(contentsOf: targetURL),
+                  var plist = try? PropertyListSerialization.propertyList(from: data, options: .mutableContainersAndLeaves, format: nil) as? [String: Any] else {
+                return .failure(NSError(
+                    domain: "PopMac.Startup",
+                    code: 500,
+                    userInfo: [NSLocalizedDescriptionKey: "Unable to read plist file."]
+                ))
+            }
+
+            plist["Disabled"] = !enabled
+            do {
+                let newData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                try newData.write(to: targetURL, options: .atomic)
+            } catch {
+                return .failure(error)
+            }
+
+            if enabled {
+                _ = await runLaunchctl(["enable", "gui/\(uid)/\(item.label)"])
+                _ = await runLaunchctl(["bootstrap", "gui/\(uid)", targetURL.path])
+            } else {
+                _ = await runLaunchctl(["bootout", "gui/\(uid)", targetURL.path])
+                _ = await runLaunchctl(["disable", "gui/\(uid)/\(item.label)"])
+            }
+            return .success(())
+        }
+
+        // System-level LaunchAgent (/Library/LaunchAgents) or LaunchDaemon (/Library/LaunchDaemons):
+        // Single macOS Touch ID / administrator prompt via PlistBuddy + launchctl.
+        let cmd = Self.buildElevatedToggleShellCommand(item: item, enabled: enabled, uid: uid)
+        let res = await runElevatedShellScript(cmd)
+        if res.status == 0 {
+            return .success(())
+        }
+        let msg: String
+        if res.output.lowercased().contains("user canceled") || res.output.contains("-128") {
+            msg = L10n.t("startup.adminCanceled")
+        } else if !res.output.isEmpty {
+            msg = res.output
+        } else {
+            msg = "Failed to update system launch item."
+        }
+        return .failure(NSError(domain: "PopMac.Startup", code: Int(res.status), userInfo: [NSLocalizedDescriptionKey: msg]))
+    }
+
+    nonisolated static func buildElevatedToggleShellCommand(item: StartupItem, enabled: Bool, uid: uid_t) -> String {
+        let normPath = URL(fileURLWithPath: item.plistPath).standardizedFileURL.path
+        let targetPath = (enabled && normPath.hasSuffix(".plist.disabled"))
+            ? String(normPath.dropLast(".disabled".count))
+            : normPath
+        let qOrig = shellQuote(normPath)
+        let qTarget = shellQuote(targetPath)
+        let bootDomain = item.domain == .systemDaemon ? "system" : "gui/\(uid)"
+        let qServiceTarget = shellQuote("\(bootDomain)/\(item.label)")
+        let disabledBool = enabled ? "false" : "true"
+
+        var steps: [String] = []
+        if targetPath != normPath {
+            steps.append("/bin/mv -- \(qOrig) \(qTarget)")
+        }
+        steps.append("/usr/bin/chflags nouchg \(qTarget) 2>/dev/null || true")
+        steps.append("(/usr/libexec/PlistBuddy -c 'Set :Disabled \(disabledBool)' \(qTarget) 2>/dev/null || /usr/libexec/PlistBuddy -c 'Add :Disabled bool \(disabledBool)' \(qTarget))")
+        if enabled {
+            steps.append("/bin/launchctl enable \(qServiceTarget) 2>/dev/null || true")
+            steps.append("/bin/launchctl bootstrap \(bootDomain) \(qTarget) 2>/dev/null || true")
+        } else {
+            steps.append("/bin/launchctl bootout \(bootDomain) \(qTarget) 2>/dev/null || true")
+            steps.append("/bin/launchctl disable \(qServiceTarget) 2>/dev/null || true")
+        }
+        return steps.joined(separator: " && ")
+    }
+
+    // MARK: - Safe Startup Item Cleanup (Orphans & User-Confirmed Third-Party Plists)
+
+    /// Validates that a startup item is strictly a third-party orphan plist safe to move to Trash.
+    nonisolated static func isSafeOrphanPlist(_ item: StartupItem) -> Bool {
+        guard item.codeSign == .missingBinary else { return false }
+        return isManageableThirdPartyPlist(item)
+    }
+
     /// Moves orphan (missing-binary) startup plists safely to the user's Trash.
-    /// User-level agents move directly; system-level plists batch into a single admin prompt.
     func removeOrphanStartupItems(_ items: [StartupItem]) async -> (removed: Int, failed: Int, errorNote: String?) {
         let safeItems = items.filter { Self.isSafeOrphanPlist($0) && FileManager.default.fileExists(atPath: $0.plistPath) }
+        return await trashStartupItemsInternal(safeItems)
+    }
+
+    /// Moves user-confirmed manageable third-party startup plists (including LaunchDaemons & global LaunchAgents)
+    /// safely to the user's Trash after unloading from launchd.
+    func removeStartupItems(_ items: [StartupItem]) async -> (removed: Int, failed: Int, errorNote: String?) {
+        let safeItems = items.filter { Self.isManageableThirdPartyPlist($0) && FileManager.default.fileExists(atPath: $0.plistPath) }
+        return await trashStartupItemsInternal(safeItems)
+    }
+
+    private func trashStartupItemsInternal(_ safeItems: [StartupItem]) async -> (removed: Int, failed: Int, errorNote: String?) {
         guard !safeItems.isEmpty else { return (0, 0, nil) }
 
         let fm = FileManager.default
         let uid = getuid()
+        let gid = getgid()
         var removed = 0
         var failed = 0
         var systemItems: [StartupItem] = []
@@ -322,32 +382,69 @@ actor StartupManagerService {
         var errorNote: String? = nil
         if !systemItems.isEmpty {
             let trashDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path
-            let stamp = Int(Date().timeIntervalSince1970)
-            var shellSteps: [String] = []
-            for item in systemItems {
-                let qPath = Self.shellQuote(item.plistPath)
-                let baseName = URL(fileURLWithPath: item.plistPath).lastPathComponent
-                let destPath = "\(trashDir)/\(baseName)"
-                let altDest = "\(trashDir)/\(stamp)-\(baseName)"
-                let qDest = Self.shellQuote(destPath)
-                let qAlt = Self.shellQuote(altDest)
-                let bootDomain = item.domain == .systemDaemon ? "system" : "gui/\(uid)"
-                let step = "/bin/launchctl bootout \(bootDomain) \(qPath) 2>/dev/null || true; " +
-                    "if [ -e \(qDest) ]; then /bin/mv \(qPath) \(qAlt) && /usr/sbin/chown \(uid) \(qAlt); " +
-                    "else /bin/mv \(qPath) \(qDest) && /usr/sbin/chown \(uid) \(qDest); fi"
-                shellSteps.append(step)
-            }
-            let combined = shellSteps.joined(separator: " ; ")
+            let stamp = "\(Int(Date().timeIntervalSince1970))"
+            let combined = Self.buildElevatedTrashStartupCommand(
+                items: systemItems,
+                trashDir: trashDir,
+                uid: uid,
+                gid: gid,
+                timestampSuffix: stamp
+            )
             let res = await runElevatedShellScript(combined)
-            if res.status == 0 {
-                removed += systemItems.count
-            } else {
-                failed += systemItems.count
-                errorNote = res.output.isEmpty ? "Administrator authorization cancelled" : res.output
+            for item in systemItems {
+                if !fm.fileExists(atPath: item.plistPath) {
+                    removed += 1
+                } else {
+                    failed += 1
+                }
+            }
+            if failed > 0 {
+                if res.output.lowercased().contains("user canceled") || res.output.contains("-128") {
+                    errorNote = L10n.t("startup.adminCanceled")
+                } else {
+                    errorNote = res.output.isEmpty ? "Administrator authorization failed" : res.output
+                }
             }
         }
 
         return (removed, failed, errorNote)
+    }
+
+    nonisolated static func buildElevatedTrashStartupCommand(
+        items: [StartupItem],
+        trashDir: String,
+        uid: uid_t,
+        gid: gid_t,
+        timestampSuffix: String
+    ) -> String {
+        let qTrash = shellQuote(trashDir)
+        var lines: [String] = [
+            "TRASH_DIR=\(qTrash)",
+            "/bin/mkdir -p \"$TRASH_DIR\""
+        ]
+        for item in items {
+            let normPath = URL(fileURLWithPath: item.plistPath).standardizedFileURL.path
+            let qPath = shellQuote(normPath)
+            let baseName = URL(fileURLWithPath: normPath).lastPathComponent
+            let qBase = shellQuote(baseName)
+            let qAlt = shellQuote("\(timestampSuffix)-\(baseName)")
+            let bootDomain = item.domain == .systemDaemon ? "system" : "gui/\(uid)"
+            let qServiceTarget = shellQuote("\(bootDomain)/\(item.label)")
+            lines.append("""
+            /bin/launchctl bootout \(bootDomain) \(qPath) 2>/dev/null || true
+            /bin/launchctl disable \(qServiceTarget) 2>/dev/null || true
+            if [ -e \(qPath) ] || [ -L \(qPath) ]; then
+              /usr/bin/chflags nouchg \(qPath) 2>/dev/null || true
+              DEST="$TRASH_DIR/"\(qBase)
+              if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+                DEST="$TRASH_DIR/"\(qAlt)
+              fi
+              /bin/mv -- \(qPath) "$DEST"
+              /usr/sbin/chown \(uid):\(gid) "$DEST" 2>/dev/null || true
+            fi
+            """)
+        }
+        return lines.joined(separator: "\n")
     }
 
     private nonisolated static func shellQuote(_ value: String) -> String {

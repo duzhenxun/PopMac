@@ -912,4 +912,280 @@ final class PopMacTests: XCTestCase {
         XCTAssertTrue(en.hasMore)
         XCTAssertEqual(en.items[0], "3-in-1 Quick Check")
     }
+
+    func testResourceOptimizerClassifiesLeakedTabDockerVMStaleDevAndSystemBloat() {
+        var telemetry = TelemetrySnapshot()
+        telemetry.memoryTotalBytes = 16 * 1_073_741_824
+        telemetry.memoryUsedBytes = Int64(Double(telemetry.memoryTotalBytes) * 0.89)
+        telemetry.swapUsedBytes = 8_184 * 1_048_576
+        telemetry.swapTotalBytes = 9_216 * 1_048_576
+        telemetry.memoryPressureLevel = 2
+
+        let processes: [ResourceOptimizerService.RawProcessSnapshot] = [
+            // Protected system UI processes that grew over 29 days of uptime
+            .init(
+                pid: 180, ppid: 1, name: "WindowServer",
+                executablePath: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+                appBundlePath: nil, bundleIdentifier: nil,
+                physFootprintBytes: 1_210 * 1_048_576, residentBytes: 160 * 1_048_576,
+                cpuPercent: 46.0, elapsedSeconds: 29 * 86_400, isSystemProtected: true
+            ),
+            .init(
+                pid: 185, ppid: 1, name: "loginwindow",
+                executablePath: "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
+                appBundlePath: "/System/Library/CoreServices/loginwindow.app", bundleIdentifier: nil,
+                physFootprintBytes: 2_030 * 1_048_576, residentBytes: 35 * 1_048_576,
+                cpuPercent: 3.7, elapsedSeconds: 29 * 86_400, isSystemProtected: true
+            ),
+            // Chrome main process (must NOT be classified as a leaked tab)
+            .init(
+                pid: 28238, ppid: 1, name: "Google Chrome",
+                executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                appBundlePath: "/Applications/Google Chrome.app", bundleIdentifier: "com.google.Chrome",
+                physFootprintBytes: 1_500 * 1_048_576, residentBytes: 270 * 1_048_576,
+                cpuPercent: 8.6, elapsedSeconds: 5 * 86_400, isSystemProtected: false
+            ),
+            // Leaked single Chrome renderer tab (3.1 GB -> safe auto-selected)
+            .init(
+                pid: 87737, ppid: 28238, name: "Google Chrome Helper (Renderer)",
+                executablePath: "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)",
+                appBundlePath: "/Applications/Google Chrome.app", bundleIdentifier: nil,
+                physFootprintBytes: 3_137 * 1_048_576, residentBytes: 105 * 1_048_576,
+                cpuPercent: 0.2, elapsedSeconds: 4 * 86_400, isSystemProtected: false
+            ),
+            // Docker Desktop + Apple Virtualization VM XPC (should merge into single Docker Desktop group, default unchecked)
+            .init(
+                pid: 25279, ppid: 1, name: "Docker",
+                executablePath: "/Applications/Docker.app/Contents/MacOS/Docker",
+                appBundlePath: "/Applications/Docker.app", bundleIdentifier: "com.docker.docker",
+                physFootprintBytes: 200 * 1_048_576, residentBytes: 12 * 1_048_576,
+                cpuPercent: 0.1, elapsedSeconds: 19 * 3600, isSystemProtected: false
+            ),
+            .init(
+                pid: 25392, ppid: 25382, name: "com.apple.Virtualization.VirtualMachine",
+                executablePath: "/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine",
+                appBundlePath: nil, bundleIdentifier: nil,
+                physFootprintBytes: 4_134 * 1_048_576, residentBytes: 364 * 1_048_576,
+                cpuPercent: 12.0, elapsedSeconds: 19 * 3600, isSystemProtected: false
+            ),
+            // Stale 13-day Vite dev server (636 MB -> default unchecked)
+            .init(
+                pid: 66825, ppid: 66776, name: "node",
+                executablePath: "/Users/dds/.nvm/versions/node/v22.22.0/bin/node",
+                appBundlePath: nil, bundleIdentifier: nil,
+                physFootprintBytes: 636 * 1_048_576, residentBytes: 50 * 1_048_576,
+                cpuPercent: 0.0, elapsedSeconds: 13 * 86_400 + 18 * 3600, isSystemProtected: false,
+                commandLine: "node /Users/dds/data/ai/pop-agent/node_modules/.bin/vite --port 5199"
+            )
+        ]
+
+        let report = ResourceOptimizerService.analyze(
+            processes: processes,
+            telemetry: telemetry,
+            reclaimableCacheBytes: 1_800 * 1_048_576,
+            uptimeSeconds: 29 * 86_400,
+            frontmostBundleID: "com.google.Chrome",
+            selfPID: 99999
+        )
+
+        XCTAssertTrue(report.hasStutterRisk)
+        XCTAssertLessThan(report.fluencyScore, 65)
+        XCTAssertEqual(report.uptimeDays, 29)
+        XCTAssertEqual(report.leakedTabCount, 1)
+        XCTAssertEqual(report.staleDevCount, 1)
+
+        // Verify leaked tab only targets Renderer PID 87737 and is default-selected safe auto
+        let leaked = report.items.first(where: { $0.category == .leakedBrowserTab })
+        XCTAssertNotNil(leaked)
+        XCTAssertEqual(leaked?.pids, [87737])
+        XCTAssertEqual(leaked?.isSafeAuto, true)
+        XCTAssertEqual(leaked?.isSelected, true)
+
+        // Verify Docker VM merged into Docker Desktop with > 4GB total and default unchecked
+        let docker = report.items.first(where: { $0.category == .heavyBackgroundApp && $0.title == "Docker Desktop" })
+        XCTAssertNotNil(docker)
+        XCTAssertGreaterThan(docker?.memoryBytes ?? 0, 4_200 * 1_048_576)
+        XCTAssertEqual(docker?.isSafeAuto, false)
+        XCTAssertEqual(docker?.isSelected, false)
+
+        // Verify frontmost app (Chrome) is NOT listed as a quit-target heavyBackgroundApp
+        XCTAssertNil(report.items.first(where: { $0.category == .heavyBackgroundApp && $0.bundleIdentifier == "com.google.Chrome" }))
+
+        // Verify stale Vite dev server recognized with friendly title and default unchecked
+        let vite = report.items.first(where: { $0.category == .staleDevProcess })
+        XCTAssertNotNil(vite)
+        XCTAssertTrue(vite?.title.contains("Vite Dev Server") == true)
+        XCTAssertEqual(vite?.isSelected, false)
+
+        // Verify both High Swap and Long Uptime system advisories triggered
+        XCTAssertTrue(report.advisories.contains { $0.id == "adv.high_swap" && $0.severity == .critical })
+        XCTAssertTrue(report.advisories.contains { $0.id == "adv.long_uptime_bloat" && $0.severity == .critical })
+
+        // Verify key localization entries resolve cleanly without raw keys
+        XCTAssertNotEqual(L10n.t("opt.title", lang: .zhHans), "opt.title")
+        XCTAssertNotEqual(L10n.t("opt.title", lang: .en), "opt.title")
+        XCTAssertNotEqual(L10n.t("opt.menubarBoostBtn", lang: .ja), "opt.menubarBoostBtn")
+    }
+
+    func testResourceOptimizerSmoothSystemHasNoStutterRisk() {
+        var telemetry = TelemetrySnapshot()
+        telemetry.memoryTotalBytes = 16 * 1_073_741_824
+        telemetry.memoryUsedBytes = 7 * 1_073_741_824
+        telemetry.swapUsedBytes = 128 * 1_048_576
+        telemetry.memoryPressureLevel = 1
+
+        let report = ResourceOptimizerService.analyze(
+            processes: [],
+            telemetry: telemetry,
+            reclaimableCacheBytes: 120 * 1_048_576,
+            uptimeSeconds: 2 * 86_400,
+            frontmostBundleID: nil,
+            selfPID: 99999
+        )
+
+        XCTAssertFalse(report.hasStutterRisk)
+        XCTAssertEqual(report.fluencyScore, 100)
+        XCTAssertTrue(report.advisories.isEmpty)
+        XCTAssertTrue(report.items.isEmpty)
+    }
+
+    func testUninstallerPermissionDetectionAndElevatedTrashCommandEscaping() {
+        let cocoaNoPerm = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: nil)
+        let posixEacces = NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: nil)
+        let unrelatedErr = NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError, userInfo: nil)
+
+        XCTAssertTrue(AppUninstallerService.isPermissionDeniedError(cocoaNoPerm))
+        XCTAssertTrue(AppUninstallerService.isPermissionDeniedError(posixEacces))
+        XCTAssertFalse(AppUninstallerService.isPermissionDeniedError(unrelatedErr))
+
+        let cmd = AppUninstallerService.buildElevatedTrashShellCommand(
+            paths: [
+                "/Applications/Developer.app",
+                "/Applications/Unzip - RAR ZIP 7Z Unarchiver.app",
+                "/Applications/Bob's Tool.app"
+            ],
+            trashDir: "/Users/dds/.Trash",
+            uid: 501,
+            gid: 20,
+            timestampSuffix: "20261225-151500"
+        )
+        XCTAssertTrue(cmd.contains("'/Applications/Developer.app'"))
+        XCTAssertTrue(cmd.contains("'/Applications/Unzip - RAR ZIP 7Z Unarchiver.app'"))
+        XCTAssertTrue(cmd.contains("'/Applications/Bob'\\''s Tool.app'"))
+        XCTAssertTrue(cmd.contains("/bin/mv --"))
+        XCTAssertTrue(cmd.contains("/usr/sbin/chown -R 501:20"))
+
+        // Verify Mac App Store receipt detection marks bundle as requiring admin auth
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("popmac-mas-test-\(UUID().uuidString)")
+        let normalApp = tmpDir.appendingPathComponent("Normal.app")
+        let masApp = tmpDir.appendingPathComponent("StoreApp.app")
+        let receiptDir = masApp.appendingPathComponent("Contents/_MASReceipt")
+        try? FileManager.default.createDirectory(at: normalApp, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: receiptDir, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: receiptDir.appendingPathComponent("receipt").path, contents: Data([0x01]))
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        XCTAssertFalse(AppUninstallerService.requiresAdminAuthorization(at: normalApp.path))
+        XCTAssertTrue(AppUninstallerService.requiresAdminAuthorization(at: masApp.path))
+        XCTAssertEqual(L10n.t("uninst.requiresAdminBadge", lang: .zhHans), "需系统授权")
+    }
+
+    func testStartupAttributionPreventsMultiProductVendorMismatchAndBuildsElevatedCommands() {
+        let appIndex: [StartupManagerService.InstalledAppEntry] = [
+            .init(
+                bundleID: "com.tencent.webplusdevtools",
+                displayName: "Wechat Devtools",
+                bundleBaseName: "wechatwebdevtools",
+                appPath: "/Applications/wechatwebdevtools.app"
+            ),
+            .init(
+                bundleID: "com.lemon.lvpro",
+                displayName: "剪映专业版",
+                bundleBaseName: "videofusion-macos",
+                appPath: "/Applications/VideoFusion-macOS.app"
+            ),
+            .init(
+                bundleID: "com.docker.docker",
+                displayName: "Docker",
+                bundleBaseName: "docker",
+                appPath: "/Applications/Docker.app"
+            )
+        ]
+
+        // Uninstalled Tencent Lemon daemon must NOT misattribute to Wechat Devtools via `com.tencent.`
+        let lemonAttr = StartupManagerService.resolveAppAttribution(
+            label: "com.tencent.Lemon.listen",
+            program: "/Library/Application Support/Lemon/LemonDaemon",
+            arguments: ["/Library/Application Support/Lemon/LemonDaemon"],
+            plist: [:],
+            appIndex: appIndex
+        )
+        XCTAssertNil(lemonAttr.appName)
+        XCTAssertNil(lemonAttr.appPath)
+
+        // Single-product vendor helper (com.docker.vmnetd) should still attribute cleanly to Docker
+        let dockerAttr = StartupManagerService.resolveAppAttribution(
+            label: "com.docker.vmnetd",
+            program: "/Library/PrivilegedHelperTools/com.docker.vmnetd",
+            arguments: [],
+            plist: [:],
+            appIndex: appIndex
+        )
+        XCTAssertEqual(dockerAttr.appName, "Docker")
+
+        let daemonItem = StartupItem(
+            id: "/Library/LaunchDaemons/com.tencent.LemonDaemon.plist",
+            label: "com.tencent.LemonDaemon",
+            displayName: "LemonDaemon",
+            programPath: "/Library/Application Support/Lemon/LemonDaemon",
+            arguments: [],
+            plistPath: "/Library/LaunchDaemons/com.tencent.LemonDaemon.plist",
+            domain: .systemDaemon,
+            isEnabled: true,
+            isRunning: true,
+            runAtLoad: true,
+            keepAlive: true,
+            codeSign: .validThirdParty,
+            signerAuthority: "Developer ID Application: Tencent",
+            appName: nil,
+            appPath: nil
+        )
+        let appleItem = StartupItem(
+            id: "/System/Library/LaunchDaemons/com.apple.Finder.plist",
+            label: "com.apple.Finder",
+            displayName: "Finder",
+            programPath: "/System/Library/CoreServices/Finder.app",
+            arguments: [],
+            plistPath: "/System/Library/LaunchDaemons/com.apple.Finder.plist",
+            domain: .systemDaemon,
+            isEnabled: true,
+            isRunning: true,
+            runAtLoad: true,
+            keepAlive: false,
+            codeSign: .apple,
+            signerAuthority: "Software Signing",
+            appName: nil,
+            appPath: nil
+        )
+
+        XCTAssertTrue(StartupManagerService.isManageableThirdPartyPlist(daemonItem))
+        XCTAssertFalse(StartupManagerService.isManageableThirdPartyPlist(appleItem))
+
+        let disableCmd = StartupManagerService.buildElevatedToggleShellCommand(item: daemonItem, enabled: false, uid: 501)
+        XCTAssertTrue(disableCmd.contains("PlistBuddy"))
+        XCTAssertTrue(disableCmd.contains("Set :Disabled true"))
+        XCTAssertTrue(disableCmd.contains("/bin/launchctl bootout system"))
+        XCTAssertTrue(disableCmd.contains("/bin/launchctl disable 'system/com.tencent.LemonDaemon'"))
+
+        let trashCmd = StartupManagerService.buildElevatedTrashStartupCommand(
+            items: [daemonItem],
+            trashDir: "/Users/dds/.Trash",
+            uid: 501,
+            gid: 20,
+            timestampSuffix: "1798184000"
+        )
+        XCTAssertTrue(trashCmd.contains("/bin/launchctl bootout system"))
+        XCTAssertTrue(trashCmd.contains("/bin/mv -- '/Library/LaunchDaemons/com.tencent.LemonDaemon.plist'"))
+        XCTAssertTrue(trashCmd.contains("/usr/sbin/chown 501:20"))
+    }
 }

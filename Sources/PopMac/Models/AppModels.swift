@@ -655,6 +655,7 @@ struct AppArtifactItem: Identifiable, Hashable, Sendable {
     let size: Int64
     let kind: AppArtifactKind
     var isSelected: Bool
+    var requiresAdminAuth: Bool = false
 }
 
 struct InstalledAppInfo: Identifiable, Hashable, Sendable {
@@ -665,6 +666,7 @@ struct InstalledAppInfo: Identifiable, Hashable, Sendable {
     let appURL: URL
     var bundleSize: Int64
     let isRunning: Bool
+    var requiresAdminAuth: Bool = false
 }
 
 // MARK: - Duplicate Files
@@ -876,5 +878,195 @@ struct ActivityLogEntry: Identifiable, Codable, Sendable {
         self.bytesFreed = bytesFreed
         self.succeeded = succeeded
         self.note = note
+    }
+}
+
+// MARK: - System Resource One-Click Optimizer
+
+enum ResourceOptimizationCategory: String, CaseIterable, Identifiable, Sendable {
+    case memoryCache
+    case leakedBrowserTab
+    case heavyBackgroundApp
+    case staleDevProcess
+    case runawayCPU
+
+    var id: String { rawValue }
+
+    var localizedTitle: String {
+        L10n.t("opt.cat.\(rawValue)")
+    }
+
+    var systemImage: String {
+        switch self {
+        case .memoryCache: return "memorychip.fill"
+        case .leakedBrowserTab: return "globe.badge.chevron.backward"
+        case .heavyBackgroundApp: return "square.stack.3d.up.fill"
+        case .staleDevProcess: return "terminal.fill"
+        case .runawayCPU: return "flame.fill"
+        }
+    }
+
+    var accentColor: Color {
+        switch self {
+        case .memoryCache: return PulseTheme.primary
+        case .leakedBrowserTab: return PulseTheme.coral
+        case .heavyBackgroundApp: return PulseTheme.blue
+        case .staleDevProcess: return PulseTheme.amber
+        case .runawayCPU: return PulseTheme.coral
+        }
+    }
+
+    var tintColor: Color {
+        switch self {
+        case .memoryCache: return PulseTheme.primaryTint
+        case .leakedBrowserTab: return PulseTheme.coralTint
+        case .heavyBackgroundApp: return PulseTheme.blueTint
+        case .staleDevProcess: return PulseTheme.amberTint
+        case .runawayCPU: return PulseTheme.coralTint
+        }
+    }
+
+    var sortOrder: Int {
+        switch self {
+        case .leakedBrowserTab: return 0
+        case .memoryCache: return 1
+        case .runawayCPU: return 2
+        case .staleDevProcess: return 3
+        case .heavyBackgroundApp: return 4
+        }
+    }
+}
+
+struct ResourceOptimizationItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let category: ResourceOptimizationCategory
+    let title: String
+    let subtitle: String
+    let memoryBytes: Int64
+    let cpuPercent: Double
+    let pids: [Int32]
+    let processCount: Int
+    let appBundlePath: String?
+    let bundleIdentifier: String?
+    let elapsedSeconds: TimeInterval
+    let isSafeAuto: Bool
+    var isSelected: Bool
+}
+
+enum SystemAdvisorySeverity: String, Sendable {
+    case warning
+    case critical
+}
+
+struct SystemHealthAdvisory: Identifiable, Hashable, Sendable {
+    let id: String
+    let severity: SystemAdvisorySeverity
+    let title: String
+    let detail: String
+}
+
+struct ResourceOptimizationScanReport: Sendable {
+    let scannedAt: Date
+    let memoryUsedBytes: Int64
+    let memoryTotalBytes: Int64
+    let memoryPercent: Double
+    let reclaimableCacheBytes: Int64
+    let swapUsedBytes: Int64
+    let swapTotalBytes: Int64
+    let memoryPressureLevel: Int
+    let uptimeSeconds: TimeInterval
+    let windowServerBytes: Int64
+    let loginWindowBytes: Int64
+    var items: [ResourceOptimizationItem]
+    let advisories: [SystemHealthAdvisory]
+
+    var uptimeDays: Int {
+        max(0, Int(uptimeSeconds / 86_400))
+    }
+
+    var selectedItems: [ResourceOptimizationItem] {
+        items.filter(\.isSelected)
+    }
+
+    var selectedReclaimableBytes: Int64 {
+        selectedItems.reduce(0) { $0 + $1.memoryBytes }
+    }
+
+    var totalReclaimableBytes: Int64 {
+        items.reduce(0) { $0 + $1.memoryBytes }
+    }
+
+    var safeAutoItems: [ResourceOptimizationItem] {
+        items.filter(\.isSafeAuto)
+    }
+
+    var safeAutoReclaimableBytes: Int64 {
+        safeAutoItems.reduce(0) { $0 + $1.memoryBytes }
+    }
+
+    var leakedTabCount: Int {
+        items.filter { $0.category == .leakedBrowserTab }.count
+    }
+
+    var staleDevCount: Int {
+        items.filter { $0.category == .staleDevProcess }.count
+    }
+
+    var heavyAppCount: Int {
+        items.filter { $0.category == .heavyBackgroundApp }.count
+    }
+
+    var hasStutterRisk: Bool {
+        memoryPercent >= 82
+            || swapUsedBytes >= 3 * 1_073_741_824
+            || memoryPressureLevel >= 2
+            || leakedTabCount > 0
+            || !advisories.isEmpty
+    }
+
+    var fluencyScore: Int {
+        var score = 100
+        if memoryPercent >= 90 { score -= 28 }
+        else if memoryPercent >= 82 { score -= 18 }
+        else if memoryPercent >= 74 { score -= 8 }
+
+        if swapUsedBytes >= 6 * 1_073_741_824 { score -= 26 }
+        else if swapUsedBytes >= 3 * 1_073_741_824 { score -= 16 }
+        else if swapUsedBytes >= 1_500_000_000 { score -= 6 }
+
+        if memoryPressureLevel >= 4 { score -= 22 }
+        else if memoryPressureLevel >= 2 { score -= 12 }
+
+        score -= min(18, leakedTabCount * 9)
+        score -= min(10, staleDevCount * 4)
+        score -= min(12, advisories.filter { $0.severity == .critical }.count * 8)
+        return max(15, min(100, score))
+    }
+}
+
+struct ResourceOptimizationOutcome: Sendable {
+    let completedAt: Date
+    let beforeMemoryPercent: Double
+    let afterMemoryPercent: Double
+    let beforeMemoryUsedBytes: Int64
+    let afterMemoryUsedBytes: Int64
+    let beforeSwapBytes: Int64
+    let afterSwapBytes: Int64
+    let estimatedTargetBytes: Int64
+    let executedCount: Int
+    let failedCount: Int
+    let summaryLines: [String]
+
+    /// Prefer real observed delta when memory dropped; otherwise surface conservative estimated reclaimed target bytes.
+    var effectiveReclaimedBytes: Int64 {
+        let observed = max(0, beforeMemoryUsedBytes - afterMemoryUsedBytes)
+        if observed >= 32 * 1_048_576 {
+            return observed
+        }
+        return max(observed, estimatedTargetBytes)
+    }
+
+    var swapDroppedBytes: Int64 {
+        max(0, beforeSwapBytes - afterSwapBytes)
     }
 }

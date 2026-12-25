@@ -2,6 +2,21 @@ import SwiftUI
 
 struct ResourceMonitorView: View {
     @ObservedObject var viewModel: AppViewModel
+    @State private var showAppQuitConfirm = false
+
+    private var optReport: ResourceOptimizationScanReport? {
+        viewModel.resourceOptReport
+    }
+
+    private var hasNonSafeSelectedItems: Bool {
+        optReport?.selectedItems.contains(where: { !$0.isSafeAuto }) ?? false
+    }
+
+    private var nonSafeSelectedNames: String {
+        (optReport?.selectedItems.filter { !$0.isSafeAuto } ?? [])
+            .map(\.title)
+            .joined(separator: "、")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,6 +58,9 @@ struct ResourceMonitorView: View {
                         }
                     }
 
+                    // System Resource One-Click Optimizer Card
+                    resourceOptimizerCard
+
                     // 2x2 Real-Time Hardware Waveform Cards (CPU + Memory / Disk I/O + Network)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                         cpuCard
@@ -53,6 +71,331 @@ struct ResourceMonitorView: View {
                 }
                 .padding(22)
             }
+        }
+        .onAppear {
+            if viewModel.resourceOptReport == nil && !viewModel.isScanningResourceOpt {
+                Task { await viewModel.scanResourceOptimization(silent: true) }
+            }
+        }
+        .alert(L10n.t("opt.confirmQuitTitle"), isPresented: $showAppQuitConfirm) {
+            Button(L10n.t("common.cancel"), role: .cancel) {}
+            Button(L10n.t("opt.confirmQuitAction"), role: .destructive) {
+                Task { await viewModel.runSelectedResourceOptimization() }
+            }
+        } message: {
+            Text(L10n.fmt("opt.confirmQuitMsg", nonSafeSelectedNames))
+        }
+    }
+
+    // MARK: - 0. One-Click System Resource Optimizer Card
+
+    private var resourceOptimizerCard: some View {
+        let report = optReport
+        let t = viewModel.telemetry
+        let score = report?.fluencyScore ?? (t.memoryPercent >= 85 ? 68 : 95)
+        let isCritical = (report?.advisories.contains { $0.severity == .critical } == true) || score < 65
+        let isWarn = (report?.hasStutterRisk == true) || score < 85
+
+        let statusColor: Color = isCritical ? PulseTheme.coral : (isWarn ? PulseTheme.amber : PulseTheme.primary)
+        let statusTint: Color = isCritical ? PulseTheme.coralTint : (isWarn ? PulseTheme.amberTint : PulseTheme.primaryTint)
+        let statusLabel: String = isCritical
+            ? L10n.fmt("opt.statusCritical", score)
+            : (isWarn ? L10n.fmt("opt.statusWarn", score) : L10n.fmt("opt.statusSmooth", score))
+
+        let selectedCount = report?.selectedItems.count ?? 0
+        let selectedBytes = report?.selectedReclaimableBytes ?? 0
+        let totalItems = report?.items.count ?? 0
+        let showList = viewModel.isResourceOptExpanded
+
+        return VStack(alignment: .leading, spacing: 12) {
+            // Header Row
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(statusTint)
+                        .frame(width: 40, height: 40)
+                    Image(systemName: isCritical ? "bolt.trianglebadge.exclamationmark.fill" : "bolt.heart.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(statusColor)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(L10n.t("opt.title"))
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(PulseTheme.textPrimary)
+
+                        BadgePill(text: statusLabel, fg: statusColor, bg: statusTint)
+
+                        if let days = report?.uptimeDays, days >= 3 {
+                            BadgePill(
+                                text: L10n.fmt("opt.uptimeBadge", days),
+                                fg: days >= 7 ? PulseTheme.amber : PulseTheme.textSecondary,
+                                bg: days >= 7 ? PulseTheme.amberTint : PulseTheme.canvasBg
+                            )
+                        }
+                    }
+
+                    Text(optimizerSummarySubtitle(report: report, telemetry: t))
+                        .font(.system(size: 12))
+                        .foregroundColor(PulseTheme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    if totalItems > 0 {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                viewModel.isResourceOptExpanded.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(showList ? L10n.t("opt.collapseList") : L10n.fmt("opt.expandList", totalItems))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                Image(systemName: showList ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            .foregroundColor(PulseTheme.textSecondary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(PulseTheme.canvasBg))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        Task { await viewModel.scanResourceOptimization(silent: false) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(PulseTheme.textSecondary)
+                            .frame(width: 30, height: 30)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(PulseTheme.cardBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isScanningResourceOpt || viewModel.isOptimizingResources)
+                    .help(L10n.t("opt.rescanHint"))
+
+                    PrimaryGreenButton(
+                        title: viewModel.isOptimizingResources
+                            ? L10n.t("opt.optimizing")
+                            : (selectedCount > 0 && selectedBytes > 0
+                                ? L10n.fmt("opt.optimizeSelectedBtn", ByteFormatter.memoryString(selectedBytes))
+                                : L10n.t("opt.quickBoostBtn")),
+                        icon: viewModel.isOptimizingResources ? "hourglass" : "bolt.fill",
+                        disabled: viewModel.isOptimizingResources || viewModel.isScanningResourceOpt
+                    ) {
+                        if hasNonSafeSelectedItems {
+                            showAppQuitConfirm = true
+                        } else {
+                            Task { await viewModel.runSelectedResourceOptimization() }
+                        }
+                    }
+                }
+            }
+
+            // Post-Optimization Result Banner
+            if let outcome = viewModel.lastResourceOptOutcome {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 15))
+                        .foregroundColor(PulseTheme.primary)
+
+                    Text(
+                        L10n.fmt(
+                            "opt.outcomeBanner",
+                            ByteFormatter.memoryString(outcome.effectiveReclaimedBytes),
+                            String(format: "%.0f%%", outcome.beforeMemoryPercent),
+                            String(format: "%.0f%%", outcome.afterMemoryPercent),
+                            ByteFormatter.memoryString(outcome.beforeSwapBytes),
+                            ByteFormatter.memoryString(outcome.afterSwapBytes)
+                        )
+                    )
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(PulseTheme.primaryDark)
+                    .lineLimit(2)
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        viewModel.dismissResourceOptOutcome()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(PulseTheme.primaryDark.opacity(0.75))
+                            .padding(4)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(PulseTheme.primaryTint))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(PulseTheme.primaryBorder, lineWidth: 1))
+            }
+
+            // System-Level Read-Only Advisories (High Swap / Long Uptime WindowServer Bloat)
+            if let advisories = report?.advisories, !advisories.isEmpty {
+                VStack(spacing: 7) {
+                    ForEach(advisories) { adv in
+                        let isCrit = adv.severity == .critical
+                        HStack(alignment: .top, spacing: 9) {
+                            Image(systemName: isCrit ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                                .font(.system(size: 13.5))
+                                .foregroundColor(isCrit ? PulseTheme.coral : PulseTheme.amber)
+                                .padding(.top, 1)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(adv.title)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(isCrit ? PulseTheme.coral : PulseTheme.amber)
+                                Text(adv.detail)
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(PulseTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isCrit ? PulseTheme.coralTint : PulseTheme.amberTint)
+                        )
+                    }
+                }
+            }
+
+            // Expandable Tiered Optimization Items List
+            if showList, let items = report?.items, !items.isEmpty {
+                Divider()
+
+                HStack(spacing: 8) {
+                    Text(L10n.t("opt.safetyNote"))
+                        .font(.system(size: 11.5))
+                        .foregroundColor(PulseTheme.textMuted)
+                    Spacer()
+                    Button(L10n.t("opt.selectSafeOnly")) {
+                        viewModel.selectSafeResourceOptItemsOnly()
+                    }
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(PulseTheme.primaryDark)
+                    .buttonStyle(.plain)
+                }
+
+                VStack(spacing: 6) {
+                    ForEach(items) { item in
+                        optimizerItemRow(item)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isCritical ? PulseTheme.coral.opacity(0.42) : (isWarn ? PulseTheme.amber.opacity(0.42) : PulseTheme.cardBorder), lineWidth: 1)
+        )
+    }
+
+    private func optimizerSummarySubtitle(report: ResourceOptimizationScanReport?, telemetry: TelemetrySnapshot) -> String {
+        guard let report else {
+            return L10n.t("opt.scanningHint")
+        }
+        if report.items.isEmpty {
+            return L10n.fmt(
+                "opt.summarySmoothSub",
+                String(format: "%.0f%%", telemetry.memoryPercent),
+                ByteFormatter.memoryString(telemetry.swapUsedBytes)
+            )
+        }
+        return L10n.fmt(
+            "opt.summaryFoundSub",
+            report.items.count,
+            ByteFormatter.memoryString(report.totalReclaimableBytes),
+            ByteFormatter.memoryString(telemetry.swapUsedBytes)
+        )
+    }
+
+    private func optimizerItemRow(_ item: ResourceOptimizationItem) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                viewModel.toggleResourceOptItem(item.id)
+            } label: {
+                Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 15))
+                    .foregroundColor(item.isSelected ? PulseTheme.primary : PulseTheme.textMuted)
+            }
+            .buttonStyle(.plain)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(item.category.tintColor)
+                    .frame(width: 28, height: 28)
+                Image(systemName: item.category.systemImage)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(item.category.accentColor)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(item.title)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(PulseTheme.textPrimary)
+                        .lineLimit(1)
+
+                    BadgePill(
+                        text: item.category.localizedTitle,
+                        fg: item.category.accentColor,
+                        bg: item.category.tintColor
+                    )
+
+                    if item.isSafeAuto {
+                        BadgePill(
+                            text: L10n.t("opt.badgeSafe"),
+                            fg: PulseTheme.primaryDark,
+                            bg: PulseTheme.primaryTint
+                        )
+                    } else {
+                        BadgePill(
+                            text: L10n.t("opt.badgeManual"),
+                            fg: PulseTheme.textSecondary,
+                            bg: PulseTheme.canvasBg
+                        )
+                    }
+                }
+
+                Text(item.subtitle)
+                    .font(.system(size: 11))
+                    .foregroundColor(PulseTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: 8)
+
+            Text(item.memoryBytes > 0 ? ByteFormatter.memoryString(item.memoryBytes) : L10n.t("opt.cacheAuto"))
+                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                .foregroundColor(item.memoryBytes >= 1_000_000_000 ? PulseTheme.coral : PulseTheme.textPrimary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(item.isSelected ? PulseTheme.primaryTint.opacity(0.45) : PulseTheme.canvasBg.opacity(0.75))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(item.isSelected ? PulseTheme.primaryBorder.opacity(0.75) : PulseTheme.cardBorder.opacity(0.7), lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onTapGesture {
+            viewModel.toggleResourceOptItem(item.id)
         }
     }
 
